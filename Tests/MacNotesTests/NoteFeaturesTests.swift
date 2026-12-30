@@ -225,6 +225,16 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertNil(saved(note).group)
     }
 
+    /// As when the settings could not be read, or are those of another Mac.
+    func testALabelThatIsOnlyMissingKeepsItsProperties() throws {
+        let note = try note()
+        var missing = NoteLabel(name: "Client", color: .yellow)
+        missing.traits.position = .onTop
+        controller.change(note.id) { $0.setLabel(missing, now: .now) }
+        controller.takeBackDeletedLabels()
+        XCTAssertEqual(saved(note).position, .onTop)
+    }
+
     func testDeletingALabelTakesItsPropertiesBack() throws {
         let labels = controller.preferences.labels
         defer { controller.preferences.labels = labels }

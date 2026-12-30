@@ -143,6 +143,12 @@ extension Preferences {
             room -= 1
             return room >= 0
         }
+        .map { label in
+            // Their names and colours are restored, but what the user made them do stays.
+            var label = label
+            if let current = self.label(label.id) { (label.traits, label.alarm) = (current.traits, current.alarm) }
+            return label
+        }
         labels = standard + own
     }
 

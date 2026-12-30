@@ -108,7 +108,7 @@ Open them from the menu bar icon → **Settings…**
 | Labels | Group | Work or Home, for a note that gets the label | Don’t Change |
 | Labels | Alarm | In 15 minutes, in 1 hour or tomorrow at 09:00, for a note without an alarm that gets the label | Don’t Change |
 | Labels | Pin in the library, Fold to its title | For a note that gets the label | Off |
-| Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones | |
+| Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones with their names and colours. The properties you chose for them stay | |
 | Shortcuts | New note | Works in every app | ⌃⇧N |
 | Shortcuts | Hide or show all notes | Works in every app | ⌃⇧H |
 | Shortcuts | Notes library | Works in every app | ⌃⇧L |

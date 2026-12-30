@@ -17,7 +17,15 @@ final class Preferences {
     var skippedVersion: String? { didSet { save(skippedVersion, "skippedVersion") } }
     var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
-    var labels: [NoteLabel] { didSet { save(labels, "labels") } }
+    var labels: [NoteLabel] {
+        didSet {
+            let ids = Set(labels.map(\.id)), deleted = deletedLabels.union(oldValue.map(\.id)).subtracting(ids)
+            if deleted != deletedLabels { deletedLabels = deleted }
+            save(labels, "labels")
+        }
+    }
+    /// Ids. A label can also be missing because the settings could not be read, or are those of another Mac.
+    private(set) var deletedLabels: Set<String> { didSet { save(deletedLabels, "deletedLabels") } }
     /// Only this group and the notes without one are shown; nil shows all.
     var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
@@ -39,6 +47,7 @@ final class Preferences {
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
         labels = NoteLabel.valid(load("labels") ?? NoteLabel.standard)
+        deletedLabels = load("deletedLabels") ?? []
         let group: String? = load("shownGroup")
         shownGroup = group.flatMap(NoteGroup.init)
         newNotePosition = load("newNotePosition") ?? .desktop

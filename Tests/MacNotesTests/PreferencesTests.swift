@@ -37,6 +37,19 @@ final class PreferencesTests: XCTestCase {
         XCTAssertLessThanOrEqual(few, height())
     }
 
+    func testRestoringLabelsKeepsTheirProperties() {
+        let defaults = UserDefaults(suiteName: "macnotes-restored-labels")!
+        defer { defaults.removePersistentDomain(forName: "macnotes-restored-labels") }
+        let preferences = Preferences(defaults: defaults)
+        preferences.labels[0].traits.position = .onTop
+        preferences.labels[0].alarm = .in1Hour
+        let urgent = preferences.labels[0]
+        preferences.labels.removeLast()
+        preferences.restoreLabels()
+        XCTAssertEqual(preferences.labels.map(\.id), NoteLabel.standard.map(\.id))
+        XCTAssertEqual(preferences.labels[0], urgent)
+    }
+
     func testLabelsAreKeptAndCanBeRestored() {
         let defaults = defaults(), preferences = Preferences(defaults: defaults)
         XCTAssertEqual(preferences.labels, NoteLabel.standard)
