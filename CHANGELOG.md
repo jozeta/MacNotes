@@ -13,6 +13,8 @@ All notable changes to MacNotes are listed here, newest first.
 - Drag the bottom right corner of a note to resize it. The text keeps its size.
 - Hide All Notes, and global shortcuts for new note (⌃⇧N), hide or show all (⌃⇧H) and library (⌃⇧L). They can be
   changed or turned off in Settings.
+- An About page in Settings, and open at login (in the installed app).
+- `install-app.sh` builds MacNotes and installs it in the Applications folder.
 - Settings for word wrap (on by default) and for the default colour of new notes, which can be any colour.
 - A notes library with search, hidden notes and the trash. Press ⌘F in a note to search all of them.
 

@@ -48,9 +48,11 @@ Not planned for the first version: sync, an iPhone app, reminders, images, table
 ## Installation
 
 ```sh
-./run-app.sh        # builds it as a real .app with its icon, and opens the app window (or: claude-update)
-swift build
+./install-app.sh    # builds MacNotes and installs it in /Applications; run it again to update
+./run-app.sh        # for development: starts it from source, with its own separate notes (or: claude-update)
 ```
+
+Your notes are in `~/Library/Application Support/MacNotes` and are kept when you update.
 
 ## Configuration
 

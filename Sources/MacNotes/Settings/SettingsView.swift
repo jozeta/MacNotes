@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 enum SettingsWindow {
     static func make(
-        preferences: Preferences, hotKeys: HotKeys, notesFolder: URL, chooseColor: @escaping () -> Void
+        preferences: Preferences, hotKeys: HotKeys, loginItem: LoginItem, notesFolder: URL, chooseColor: @escaping () -> Void
     ) -> NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
@@ -19,10 +19,11 @@ enum SettingsWindow {
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             tabs.addTabViewItem(item)
         }
-        add("General", "gearshape", GeneralSettings(preferences: preferences, notesFolder: notesFolder))
+        add("General", "gearshape", GeneralSettings(preferences: preferences, loginItem: loginItem, notesFolder: notesFolder))
         add("Note Style", "paintbrush", StyleSettings(preferences: preferences, chooseColor: chooseColor))
         let recorder = ShortcutRecorder(preferences: preferences, hotKeys: hotKeys)
         add("Shortcuts", "keyboard", ShortcutSettings(preferences: preferences, recorder: recorder))
+        add("About", "info.circle", AboutView())
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
@@ -30,15 +31,27 @@ enum SettingsWindow {
         window.center()
         return window
     }
+
+    static func selectAbout(in window: NSWindow) {
+        guard let tabs = window.contentViewController as? NSTabViewController else { return }
+        tabs.selectedTabViewItemIndex = tabs.tabViewItems.count - 1
+    }
 }
 
 private struct GeneralSettings: View {
     @Bindable var preferences: Preferences
+    let loginItem: LoginItem
     let notesFolder: URL
 
     var body: some View {
         Form {
             Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Open at login", isOn: Binding { loginItem.isOn } set: { loginItem.set($0) })
+                        .disabled(!loginItem.isAvailable)
+                    if let message = loginItem.message { Text(message).font(.callout).foregroundStyle(.secondary) }
+                    if loginItem.needsApproval { Button("Open System Settings") { loginItem.openSystemSettings() } }
+                }
                 Toggle("Show icon in the Dock", isOn: $preferences.showDockIcon)
             }
             Section("New notes") {
@@ -59,6 +72,8 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+        // It may have been changed in System Settings.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in loginItem.refresh() }
     }
 }
 

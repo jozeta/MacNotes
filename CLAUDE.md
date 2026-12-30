@@ -16,8 +16,8 @@ replace the starter sections below with the real commands, architecture and rule
 ## Commands
 
 ```sh
-./run-app.sh        # builds it as a real .app with its icon, and opens the app window (or: claude-update)
-swift build
+./run-app.sh        # starts it from source as local.macnotes.dev, with notes in .build/dev-data (or: claude-update)
+./install-app.sh    # release build into /Applications (or another folder as argument); ask before running it
 ```
 
 Tests:
@@ -31,7 +31,7 @@ swiftlint           # if installed (brew install swiftlint)
 
 - `Package.swift`: SwiftPM manifest (macOS 14+)
 - `Sources/MacNotes/`: the app (views and windows)
-- `run-app.sh`: starts it as a real `.app`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
+- `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests
 

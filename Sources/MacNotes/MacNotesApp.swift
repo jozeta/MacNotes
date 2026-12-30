@@ -13,9 +13,11 @@ enum MacNotesApp {
 }
 
 enum DataFolder {
+    static var isInstalledApp: Bool { Bundle.main.bundleIdentifier == "local.macnotes" }
+
     /// Only the installed app uses the real notes. Anything started from source gets a folder of its own.
     static var current: URL {
-        if Bundle.main.bundleIdentifier == "local.macnotes" {
+        if isInstalledApp {
             return URL.applicationSupportDirectory.appending(path: "MacNotes", directoryHint: .isDirectory)
         }
         if let path = ProcessInfo.processInfo.environment["MACNOTES_DATA_DIR"], !path.isEmpty {

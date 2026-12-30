@@ -17,5 +17,9 @@ jobs:
       - run: swift --version
       - name: Lint
         run: if command -v swiftlint >/dev/null; then swiftlint --strict; else echo "SwiftLint not on this runner; skipped."; fi
+      - name: Lint scripts
+        run: if command -v shellcheck >/dev/null; then shellcheck ./*.sh; else echo "ShellCheck not on this runner; skipped."; fi
       - name: Build and test
         run: swift test
+      - name: Build the app
+        run: ./make-app.sh release local.macnotes "$RUNNER_TEMP/MacNotes.app"

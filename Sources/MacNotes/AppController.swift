@@ -114,7 +114,8 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @objc func showSettings(_ sender: Any?) {
         let window = settingsWindow ?? SettingsWindow.make(
-            preferences: preferences, hotKeys: hotKeys, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
+            preferences: preferences, hotKeys: hotKeys, loginItem: LoginItem(),
+            notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
             chooseColor: { [weak self] in self?.chooseDefaultColor() })
         settingsWindow = window
         NSApp.activate()
@@ -196,12 +197,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func chooseColor(for id: String, current: RGB) {
         colors.begin(current: current, noteID: id) { [weak self] color in self?.change(id) { $0.color = color } }
-        colors.show()
-        updateWindows()
-    }
-
-    private func chooseDefaultColor() {
-        colors.begin(current: preferences.newNoteColor, noteID: nil) { [weak self] in self?.preferences.newNoteColor = $0 }
         colors.show()
         updateWindows()
     }
@@ -329,6 +324,16 @@ extension AppController {
     }
 }
 
+// MARK: Default colour
+
+extension AppController {
+    private func chooseDefaultColor() {
+        colors.begin(current: preferences.newNoteColor, noteID: nil) { [weak self] in self?.preferences.newNoteColor = $0 }
+        colors.show()
+        updateWindows()
+    }
+}
+
 // MARK: Menu actions
 
 extension AppController: LibraryActions {
@@ -341,8 +346,8 @@ extension AppController: LibraryActions {
     }
 
     @objc func showAbout(_ sender: Any?) {
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(sender)
+        showSettings(sender)
+        if let settingsWindow { SettingsWindow.selectAbout(in: settingsWindow) }
     }
 
     @objc func quit(_ sender: Any?) { NSApp.terminate(sender) }
