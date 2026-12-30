@@ -13,6 +13,26 @@ VERSION=$(cat VERSION)
 
 OPTIONS=(-c "$CONFIGURATION")
 if [ "${4:-}" = universal ]; then OPTIONS+=(--arch arm64 --arch x86_64); fi
+# Only for the installed app: macOS lists the services and Focus filters of every copy it finds.
+SERVICE=""
+if [ "$BUNDLE_ID" = local.macnotes ]; then
+  # Makes the compiler write down the Focus filter (Sources/MacNotes/FocusFilter.swift), as Xcode does.
+  PROTOCOLS="$PWD/.build/intent-protocols.json"
+  mkdir -p .build
+  echo '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider",
+    "AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider"]' > "$PROTOCOLS"
+  OPTIONS+=(-Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file)
+  OPTIONS+=(-Xswiftc -Xfrontend -Xswiftc "$PROTOCOLS")
+  # The action is newNoteFromSelection(_:userData:error:) in AppController.
+  SERVICE='<key>NSServices</key><array><dict>
+    <key>NSMenuItem</key><dict><key>default</key><string>New MacNotes Note</string></dict>
+    <key>NSMessage</key><string>newNoteFromSelection</string>
+    <key>NSPortName</key><string>MacNotes</string>
+    <key>NSSendTypes</key><array>
+      <string>public.utf8-plain-text</string><string>public.html</string><string>public.rtf</string>
+    </array>
+  </dict></array>'
+fi
 swift build "${OPTIONS[@]}" --product "$PRODUCT"
 BIN=$(swift build "${OPTIONS[@]}" --show-bin-path)
 mkdir -p "$APP/MacOS" "$APP/Resources"
@@ -36,7 +56,32 @@ cat > "$APP/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>© 2026 Johan Zetterström. MIT License.</string>
+  $SERVICE
 </dict></plist>
 PLIST
+plutil -lint -s "$APP/Info.plist"
+
+# Tells macOS about the Focus filter. Needs Xcode; without it everything else works.
+add_intents() {
+  local tool values work
+  tool=$(xcrun --find appintentsmetadataprocessor 2>/dev/null) || return 1
+  work=$(mktemp -d)
+  # The newest file that describes the filter; where the compiler puts it differs between versions.
+  values=$(find "$PWD/.build" -name '*.swiftconstvalues' -exec grep -l NotesFocusFilter {} + | tr '\n' '\0' \
+    | xargs -0 stat -f '%m %N' | sort -rn | head -1 | cut -d' ' -f2-)
+  [ -n "$values" ] || return 1
+  echo "$values" > "$work/values"
+  find "$PWD/Sources/$PRODUCT" -name '*.swift' > "$work/sources"
+  "$tool" --output "$APP/Resources" --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
+    --module-name "$PRODUCT" --sdk-root "$(xcrun --show-sdk-path)" --platform-family macOS --deployment-target 14.0 \
+    --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" --target-triple arm64-apple-macos14.0 \
+    --source-file-list "$work/sources" --swift-const-vals-list "$work/values" --force > "$work/log" 2>&1 \
+    || { cat "$work/log" >&2; return 1; }
+  grep -q FocusConfiguration "$APP/Resources/Metadata.appintents/extract.actionsdata"
+}
+if [ "$BUNDLE_ID" = local.macnotes ]; then
+  rm -rf "$APP/Resources/Metadata.appintents"
+  add_intents || echo "The Focus filter was left out: it needs Xcode." >&2
+fi
 codesign --force --sign - "$3"
 codesign --verify --strict "$3"

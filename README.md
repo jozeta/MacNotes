@@ -4,12 +4,16 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.2.0 · macOS 14 or later
+**Version:** 0.3.0 · macOS 14 or later
 
 <table>
   <tr>
     <td><img src="docs/themes.png" alt="Four notes, one in each theme" width="400"><br>The four themes: Mac, Realistic, Cartoon and Notebook</td>
-    <td><img src="docs/library.png" alt="The notes library with six notes" width="400"><br>The notes library, with search, hidden notes and the trash</td>
+    <td><img src="docs/library.png" alt="The notes library with six notes" width="400"><br>The notes library, with search, pinned and hidden notes, and the trash</td>
+  </tr>
+  <tr>
+    <td><img src="docs/features.png" alt="A note with a picture, a folded note and a note whose alarm rings" width="400"><br>Pictures, highlighted text, a folded note and an alarm you can snooze</td>
+    <td><img src="docs/tasks.png" alt="The list of open tasks in the library" width="400"><br>Every open checkbox in one list</td>
   </tr>
   <tr>
     <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding and colour</td>
@@ -23,9 +27,20 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 
 ## What's new
 
+### 0.3.0
+
+- **Fold a note** to its title, or **fit it** to its text
+- **Pictures** in notes, and **highlighted** text with `==two equals signs==`
+- **Copy and paste with formatting,** between notes and other apps
+- **New note from selected text** in other apps
+- **Snooze** an alarm, or let it **repeat**
+- **Show a note only with one app,** or only at work or at home, also with a Focus
+- **In the library:** pin notes, filter them, and see all open checkboxes in one list
+- **Tidy up** all notes into columns, and undo it
+
 ### 0.2.0
 
-The first version you can use:
+The first version you can use (it was never released by itself):
 
 - **Menu bar app** with global shortcuts; opening at login and a Dock icon are optional
 - **Position per note:** stuck to the desktop (below all app windows), always on top, or a normal window
@@ -83,15 +98,34 @@ Open them from the menu bar icon → **Settings…**
   text you copied.
 - **Format text:** type Markdown, or select text, right-click and choose **Format**. Choosing the same style again
   removes it. **Markdown Help** in the menu lists everything.
+- **Copy and paste:** text from web pages and other apps keeps its formatting. ⇧⌥⌘V pastes only the text. What you copy
+  from a note is formatted in other apps too.
+- **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB). Backspace removes it.
+- **Make a note of selected text** in another app: right-click it and choose **Services → New MacNotes Note**. If it is
+  missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.
 - **Tick a checkbox:** click it, or press ⌘↩ on its line.
 - **Open a link:** ⌘-click it.
 - **Move and resize:** drag the top of the note, or its bottom right corner.
-- **Change one note:** move the pointer over it and click **⋯** (or press ⌥⌘M) for its position, alarm and background.
-- **Set an alarm:** **⋯ → Set Alarm**. The note comes to the front with a sound until you click **Dismiss**. An alarm that
-  was due while MacNotes was closed rings the next time it starts.
+- **Fold a note** to its title: double-click its top, or press ⌥⌘F. The same unfolds it.
+- **Fit a note to its text:** double-click its bottom right corner, or press ⌥⌘T.
+- **Tidy up:** choose **Tidy Up Notes** from the menu bar icon to put the visible notes in columns. **Undo Tidy Up** is
+  there until you move a note.
+- **Change one note:** move the pointer over it and click **⋯** (or press ⌥⌘M) for its position, alarm, background and
+  more.
+- **Set an alarm:** **⋯ → Set Alarm**. The note comes to the front with a sound until you click **Dismiss**, or **Snooze** for
+  ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
+  due while MacNotes was closed rings the next time it starts.
+- **Show a note only with one app:** **⋯ → Show Only with App**, and choose one that is running. The note disappears when you
+  go to another app.
+- **Keep work and home apart:** give notes a group with **⋯ → Group**, then choose what to show under **Showing** in the menu
+  bar menu. Notes without a group are always shown. To let a Focus choose, add the MacNotes filter in System Settings →
+  Focus → your Focus → Focus Filters.
 - **Hide a note:** press ⌘W. It stays in the library, where you open it again with a double-click.
 - **Hide all notes for a moment:** press ⌃⇧H, and again to bring them back.
 - **Find a note:** press ⌘F in a note, or ⌃⇧L anywhere.
+- **Pin a note** to the top of the library: right-click it there and choose **Pin**. The filter button shows only one colour,
+  or notes with an alarm or open checkboxes.
+- **See everything left to do:** open **Open Tasks** in the library. You can tick the boxes there.
 - **Get a note back from the trash:** open **Trash** in the library, right-click the note and choose **Restore**.
 - **Back up your notes:** copy `~/Library/Application Support/MacNotes`.
 - **Update:** MacNotes asks when there is a new version, or choose **Check for Updates…** from the menu.

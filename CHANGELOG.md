@@ -4,13 +4,30 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-30)
+
+The first released version.
+
+- Fold a note to its title: double-click its top, or press ⌥⌘F.
+- Fit a note to its text: double-click its bottom right corner, or press ⌥⌘T.
+- New MacNotes Note in the Services menu of other apps makes a note of the selected text.
+- Snooze an alarm for ten minutes, or let it repeat every day, Monday to Friday, or every week.
+- Show a note only while a certain app is in front.
+- Highlight text with `==two equals signs==` or ⇧⌘H.
+- Pin notes to the top of the library, and filter by colour, alarm or open checkboxes.
+- Open Tasks in the library lists every checkbox that is not ticked.
+- Pictures in notes: paste them or drop image files. They are saved in `Notes/Images`.
+- Tidy Up Notes puts the visible notes in columns, and can be undone.
+- Work and Home groups, chosen in the menu bar menu or by a Focus filter.
+- Copy and paste keep the formatting between notes and other apps. ⇧⌥⌘V pastes only the text.
+- Notes stuck to the desktop stay below all app windows, also when you click them.
+
 ## 0.2.0 (2026-12-30)
 
-The first version you can use.
+The first version you can use. Not released by itself.
 
 - The app lives in the menu bar, with frameless notes that are saved as plain `.md` files.
 - Notes stick to the desktop unless you choose Always on Top or Normal Window in the note's ⋯ menu.
-  Stuck to the desktop, a note stays below all app windows, also when you click it.
 - Alarms on notes, and a background colour per note.
 - Markdown is styled while you type, with checkboxes you can click.
 - Four themes (Mac, Realistic, Cartoon and Notebook), font, text size and shadow for all notes, in a Settings window.

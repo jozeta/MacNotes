@@ -68,7 +68,7 @@ public struct Note: Identifiable, Equatable, Sendable {
         self.alarm = alarm
     }
 
-    public var title: String { plainLines(1).first ?? "New note" }
+    public var title: String { plainLines(1).first ?? (NoteImages.paths(in: text).isEmpty ? "New note" : "Image") }
 
     /// The first few lines after the title, on one line.
     public var excerpt: String { plainLines(6).dropFirst().joined(separator: " ") }

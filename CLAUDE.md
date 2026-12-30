@@ -9,7 +9,7 @@ as you type, and a library for hidden notes. Personal app, macOS 14+, no third-p
 (`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
 Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.
-**Status:** 0.2.0 is the first released version.
+**Status:** 0.3.0 is the first released version. Decisions for it: `docs/superpowers/plans/2026-12-30-macnotes-0.3.md`.
 
 Project type: Swift / macOS app. Created 2026-12-30. **Keep this file up to date** as the project takes shape:
 replace the starter sections below with the real commands, architecture and rules once they exist.
@@ -34,7 +34,8 @@ swiftlint           # if installed (brew install swiftlint)
 - `Sources/MacNotes/`: the app (views and windows)
 - `make-release.sh`: builds and signs the files of a GitHub release (tag `v` + `VERSION`), publishes nothing;
   `Sources/ReleaseTool/`: the signing. Never make a second key: installed copies would refuse all later updates
-- `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
+- `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`, with the service and the Focus filter only
+  for `local.macnotes`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests
 
@@ -43,8 +44,11 @@ swiftlint           # if installed (brew install swiftlint)
 - SwiftUI for the library, settings and note chrome; AppKit for note windows (`NSPanel`), the editor (`NSTextView`)
   and window levels.
 - `MacNotesCore` has no UI: notes, storage, Markdown styling, theme rules. Test it first with `swift test`.
-- Storage in `~/Library/Application Support/MacNotes/`: one `.md` per note with only its text, and `library.json` for
-  the rest. Development runs use a separate folder, never the real notes.
+- Storage in `~/Library/Application Support/MacNotes/`: one `.md` per note with only its text, images in `Notes/Images`, and
+  `library.json` for the rest (new properties must be optional).
+  Development runs use a separate folder, never the real notes.
+- `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
+- Pasted HTML is read by `HTMLReader`, never with WebKit or `NSAttributedString(html:)`, which load remote images.
 - Never lose text: atomic writes, keep both versions on a conflict, hiding is not deleting.
 
 ## Design
@@ -63,7 +67,7 @@ system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one styl
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.2.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.3.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".

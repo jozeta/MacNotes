@@ -22,7 +22,7 @@ The user's data and settings, and the developer's update key (in the Keychain of
 
 ### Untrusted input
 
-Note files changed by other apps, pasted text, links in notes, and what GitHub answers.
+Note files changed by other apps, pasted or dropped text, HTML, RTF and images, text sent by the service, links in notes, and what GitHub answers.
 
 ### Trust boundaries
 
@@ -33,3 +33,5 @@ The app ↔ its notes folder, which other apps can change, and GitHub, where upd
 - A false update: archives are signed (Ed25519) together with their version, and checked before they are unpacked.
 - A crafted note: only `http`, `https` and `mailto` links open, and extreme nesting or length
   neither crashes nor blocks the parser (tested).
+- A crafted image or web page: notes show only images from their own folder, never from the network or through a link, with
+  limits on size and pixels. Pasted HTML is read without loading anything.

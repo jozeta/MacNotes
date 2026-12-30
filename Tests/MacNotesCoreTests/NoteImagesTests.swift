@@ -52,6 +52,11 @@ final class NoteImagesTests: XCTestCase {
         }
     }
 
+    func testANoteWithOnlyAnImageHasATitle() {
+        XCTAssertEqual(Note(id: "a", text: "![](Images/a.png)", created: .now, modified: .now).title, "Image")
+        XCTAssertEqual(Note(id: "a", text: "", created: .now, modified: .now).title, "New note")
+    }
+
     func testAnImageIsSavedAndReadBack() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore(), png = try image()
         let path = try store.addImage(png)
