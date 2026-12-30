@@ -55,7 +55,18 @@ final class NotePanel: NSPanel {
         super.close()
     }
 
-    override var canBecomeKey: Bool { Self.mayTakeFocus }
+    /// Whether macOS may give it the keyboard by itself, such as when another window closes. A note behind other apps must
+    /// not get it that way: you would type in a note you cannot see.
+    var takesKeyboardUnasked: () -> Bool = { true }
+
+    override var canBecomeKey: Bool {
+        Self.mayTakeFocus && (isKeyWindow || takesKeyboardUnasked() || isClick(NSApp.currentEvent))
+    }
+
+    func isClick(_ event: NSEvent?) -> Bool {
+        guard let event, event.windowNumber == windowNumber else { return false }
+        return [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
+    }
 
     /// ⌘W: a frameless window has no close button for the system to press.
     override func performClose(_ sender: Any?) { onClose?() }

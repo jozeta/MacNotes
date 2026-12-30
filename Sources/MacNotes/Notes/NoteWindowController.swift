@@ -15,8 +15,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private var isRinging = false
     /// Has the keyboard.
     private var isEdited = false
-    /// Was made or opened from the menu, the library or a shortcut, and has been in use since.
-    private var isOpened = false
+    /// Only for a note stuck to the desktop: it was opened from the menu, the library or a shortcut, or rang, and has not
+    /// been left since.
+    private var isInFront = false
     private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
@@ -29,6 +30,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         panel.contentView = content
         panel.setFrame(frame, display: false)
         panel.delegate = self
+        panel.takesKeyboardUnasked = { [weak self] in
+            guard let self else { return false }
+            return self.note.position != .desktop || isInFront
+        }
         panel.onClose = { [weak self] in self?.hide() }
         textView.showsSymbolsAtCursor = false
         textView.onTextChange = { [weak self] text in self?.controller.setText(text, for: note.id) }
@@ -53,19 +58,30 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func focus() {
-        isOpened = true
-        if isEdited { updateLevel() }
+        isInFront = true
+        updateLevel()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(textView)
     }
 
+    /// Also while its alarm is chosen or the colour panel is open for it.
+    private var isInUse: Bool {
+        isEdited || alarmPopover?.isShown == true || (controller.colorNoteID == id && NSColorPanel.shared.isVisible)
+    }
+
     /// A note stuck to the desktop stays below the windows of all apps, also when it is clicked. It comes in front only when
-    /// it was opened from elsewhere, or rings. Other notes are in front while they are edited.
+    /// it is opened from elsewhere, or rings. Other notes are in front while they are used.
     private func updateLevel() {
-        let choosesColor = controller.colorNoteID == id && NSColorPanel.shared.isVisible
-        let isInUse = isEdited || alarmPopover?.isShown == true || choosesColor
-        if !isInUse { isOpened = false }
-        panel.apply(position: note.position, raised: isRinging || isOpened || (isInUse && note.position != .desktop))
+        guard note.position == .desktop else { return panel.apply(position: note.position, raised: isRinging || isInUse) }
+        if isRinging { isInFront = true }
+        panel.apply(position: .desktop, raised: isInFront)
+        guard isInFront, !isInUse, !isRinging else { return }
+        // Not at once: the keyboard may be on its way to this note, or back from its alarm window.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !isInUse, !isRinging else { return }
+            isInFront = false
+            panel.apply(position: note.position, raised: false)
+        }
     }
 
     func update(_ note: Note, problem: String?) {
@@ -108,8 +124,12 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func setPosition(_ sender: NSMenuItem) {
         guard let position = sender.representedObject as? PositionMode else { return }
-        isOpened = false
+        isInFront = false
         controller.change(id) { $0.position = position }
+        guard position == .desktop, isEdited else { return }
+        // Gives the keyboard back: the note may now be behind the window of another app.
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
     }
 
     @objc func setBackground(_ sender: NSMenuItem) {
