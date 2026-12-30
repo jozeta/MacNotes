@@ -40,9 +40,11 @@ extension AppController {
 
     /// A window that changes its level, or is shown, comes in front of the others there.
     func keepUsedWindowInFront() {
-        guard areNotesBack else { return }
-        // The keyboard may be in the colour panel, which was opened from the settings.
-        NSApp.orderedWindows.first { Self.isMainWindow($0) && $0.isVisible && $0.level == .normal }?.orderFront(nil)
+        if areNotesBack {
+            // The keyboard may be in the colour panel, which was opened from the settings.
+            NSApp.orderedWindows.first { Self.isMainWindow($0) && $0.isVisible && $0.level == .normal }?.orderFront(nil)
+        }
+        // Also when the notes come forward again: the colour panel of a note floats like they do.
         if let window = NSApp.keyWindow, !(window is NotePanel) { window.orderFront(nil) }
     }
 }
