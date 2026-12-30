@@ -36,6 +36,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         preferences = Preferences(defaults: .standard)
         super.init()
         places.onMove = { [weak self] id, frame in self?.remember(frame, for: id) }
+        places.start()
     }
 
     // MARK: Starting and quitting
@@ -158,6 +159,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
         let note = store.create(text: text, color: preferences.newNoteColor, position: preferences.newNotePosition, frame: frame)
+        store.update(note.id) { $0.displays = places.current }
         open(note.id)
     }
 
@@ -189,12 +191,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     func deletePermanently(_ id: String) {
         store.deletePermanently(id)
         changed()
-    }
-
-    func duplicate(_ id: String) {
-        guard let original = store.notes.first(where: { $0.id == id }), let copy = store.duplicate(id) else { return }
-        store.update(copy.id) { $0.frame = original.frame?.offsetBy(dx: 24, dy: -24) }
-        open(copy.id)
     }
 
     /// For colour, position and alarm.
@@ -241,11 +237,10 @@ final class AppController: NSObject, NSApplicationDelegate {
                 window.update(note, problem: problem(for: note.id))
             } else {
                 let screens = places.screens()
-                let frame = note.frame.map { FramePlacement.visible($0, screens: screens) }
+                let frame = (places.frame(for: note) ?? note.frame).map { FramePlacement.visible($0, screens: screens) }
                     ?? FramePlacement.newNote(on: screens.first ?? .zero, after: nil)
                 let window = NoteWindowController(note: note, frame: frame, controller: self)
                 windows[note.id] = window
-                if frame == note.frame { places.opened(note.id) }
             }
             windows[note.id]?.setVisible(!hiddenForNow.contains(note.id))
         }
@@ -308,17 +303,26 @@ final class AppController: NSObject, NSApplicationDelegate {
 extension AppController {
     func windowMoved(to frame: CGRect, for id: String, byUser: Bool) { places.moved(id, to: frame, byUser: byUser) }
 
+    func duplicate(_ id: String) {
+        guard let original = store.notes.first(where: { $0.id == id }), let copy = store.duplicate(id) else { return }
+        store.update(copy.id) {
+            $0.frame = original.frame?.offsetBy(dx: 24, dy: -24)
+            $0.displays = original.displays
+        }
+        open(copy.id)
+    }
+
     private func remember(_ frame: CGRect, for id: String) {
-        store.update(id) { $0.frame = frame }
+        store.update(id) {
+            $0.frame = frame
+            $0.displays = places.current
+        }
         scheduleSave()
     }
 
     @objc func screensChanged() {
         places.displaysChanged {
-            for (id, window) in windows {
-                let stored = store.notes.first { $0.id == id }?.frame
-                window.place(at: places.isHome(id, stored) ? stored : nil, on: places.screens())
-            }
+            for note in store.notes { windows[note.id]?.place(at: places.frame(for: note), on: places.screens()) }
         }
     }
 }

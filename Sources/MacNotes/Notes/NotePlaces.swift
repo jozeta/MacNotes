@@ -11,56 +11,73 @@ final class NotePlaces {
     var screens: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     /// Whole displays: unlike the usable areas, they stay the same when the Dock changes.
     var displays: () -> [CGRect] = { NSScreen.screens.map(\.frame) }
-    /// How long macOS may go on moving windows around a change of displays.
-    var settleTime: TimeInterval = 2
+    /// Runs something when macOS is done moving windows around a change of displays.
+    var later: (@escaping @MainActor () -> Void) -> Void = { step in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated(step) }
+    }
 
-    private lazy var knownDisplays = displays()
-    /// The displays that were connected when each note got its place.
-    private var homes: [String: [CGRect]] = [:]
-    private var pendingMoves: [String: CGRect] = [:]
-    private var quietUntil = Date.distantPast
+    private var knownDisplays: [CGRect] = []
+    private var pendingMoves: [String: (frame: CGRect, step: Int)] = [:]
+    private var step = 0
+    /// The last change of displays, until macOS is done with it.
+    private var change: Int?
     /// While the app itself moves the notes.
     private var isPlacing = false
 
-    /// A note was opened exactly where it was left.
-    func opened(_ id: String) {
-        if homes[id] == nil { homes[id] = displays() }
-    }
+    /// The connected displays. macOS gives them in any order.
+    var current: [CGRect] { displays().sorted { ($0.minX, $0.minY) < ($1.minX, $1.minY) } }
+
+    func start() { knownDisplays = current }
 
     func moved(_ id: String, to frame: CGRect, byUser: Bool) {
         guard !isPlacing else { return }
         if byUser {
             pendingMoves[id] = nil
-            return remember(id, frame)
+            onMove?(id, frame)
+            return
         }
-        guard displays() == knownDisplays, Date.now >= quietUntil else { return }
+        guard current == knownDisplays, change == nil else { return }
         // Not with the mouse: a window manager, or macOS just before it tells that a display is gone. Wait and see.
-        pendingMoves[id] = frame
-        DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) { [weak self] in self?.commitMoves() }
+        step += 1
+        pendingMoves[id] = (frame, step)
+        later { [weak self, step] in
+            guard let self, pendingMoves[id]?.step == step else { return }
+            commit([id])
+        }
     }
 
-    func commitMoves() {
-        for (id, frame) in pendingMoves { remember(id, frame) }
-        pendingMoves = [:]
+    /// Without waiting any longer, before the app quits.
+    func commitMoves() { commit(Array(pendingMoves.keys)) }
+
+    private func commit(_ ids: [String]) {
+        // The displays changed, but macOS has not told yet.
+        guard current == knownDisplays else { return pendingMoves = [:] }
+        for id in ids {
+            if let move = pendingMoves.removeValue(forKey: id) { onMove?(id, move.frame) }
+        }
     }
 
+    /// Also called when only the usable areas changed.
     func displaysChanged(place: () -> Void) {
-        knownDisplays = displays()
-        pendingMoves = [:]
-        quietUntil = .now + settleTime
+        if current != knownDisplays {
+            knownDisplays = current
+            pendingMoves = [:]
+            step += 1
+            change = step
+            later { [weak self, step] in
+                if self?.change == step { self?.change = nil }
+            }
+        }
         isPlacing = true
         place()
         isPlacing = false
     }
 
-    /// Coordinates depend on the main display, so stored ones only count with the displays they were made for.
-    func isHome(_ id: String, _ stored: CGRect?) -> Bool {
-        guard let stored else { return false }
-        return homes[id].map { $0 == knownDisplays } ?? (FramePlacement.visible(stored, screens: screens()) == stored)
-    }
-
-    private func remember(_ id: String, _ frame: CGRect) {
-        homes[id] = displays()
-        onMove?(id, frame)
+    /// Where a note belongs, or nil if its place was made for other displays.
+    func frame(for note: Note) -> CGRect? {
+        if let move = pendingMoves[note.id] { return move.frame }
+        guard let frame = note.frame else { return nil }
+        let isHome = note.displays.map { $0 == knownDisplays } ?? (FramePlacement.visible(frame, screens: screens()) == frame)
+        return isHome ? frame : nil
     }
 }

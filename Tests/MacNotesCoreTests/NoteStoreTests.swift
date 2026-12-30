@@ -7,11 +7,12 @@ final class NoteStoreTests: XCTestCase {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
         let frame = CGRect(x: 1, y: 2, width: 300, height: 200)
         let note = store.create(text: "Å **b**\n", color: RGB(hex: 0x123456), position: .desktop, frame: frame)
+        store.update(note.id) { $0.displays = [CGRect(x: 0, y: 0, width: 1400, height: 800)] }
         XCTAssertTrue(store.hasUnsavedChanges)
         store.flush()
         XCTAssertFalse(store.hasUnsavedChanges)
         XCTAssertEqual(try fixture.read(note.id), "Å **b**\n")
-        XCTAssertEqual(try fixture.loadedStore().notes, [note])
+        XCTAssertEqual(try fixture.loadedStore().notes, store.notes)
         XCTAssertNotNil(note.id.wholeMatch(of: try Regex("2026-12-30-[0-9a-f]{8}")), note.id)
     }
 

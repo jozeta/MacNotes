@@ -14,6 +14,7 @@ struct LibraryFile: Codable {
         let created, modified: Date
         let state: NoteState
         let frame: CGRect?
+        let displays: [CGRect]?
         let position: PositionMode
         let color: RGB
         let alarm: Date?
@@ -26,6 +27,7 @@ struct LibraryFile: Codable {
             modified = note.modified
             state = note.state
             frame = note.frame
+            displays = note.displays
             position = note.position
             color = note.color
             alarm = note.alarm
@@ -36,9 +38,11 @@ struct LibraryFile: Codable {
         func note(text: String, data: Data, fileDate: Date?) -> Note {
             let changedOutside = textHash.map { $0 != Self.hash(data) } ?? false
             let modified = changedOutside ? fileDate ?? modified : modified
-            return Note(
+            var note = Note(
                 id: id, text: text, created: created, modified: modified, state: state, frame: frame, position: position,
                 color: color, alarm: alarm)
+            note.displays = displays
+            return note
         }
 
         private static func hash(_ data: Data) -> String {

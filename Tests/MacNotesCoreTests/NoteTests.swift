@@ -54,4 +54,10 @@ extension NoteTests {
         XCTAssertLessThan(note.title.count, 500)
         XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
     }
+
+    func testTheTitleOfALongLinkOrBoldLineHasNoSymbols() {
+        func title(_ text: String) -> String { Note(id: "a", text: text, created: .now, modified: .now).title }
+        XCTAssertEqual(title("[Quarterly report](https://example.com/?token=\(String(repeating: "x", count: 3000)))"), "Quarterly report")
+        XCTAssertEqual(title("**\(String(repeating: "x", count: 900))**"), String(repeating: "x", count: 400))
+    }
 }

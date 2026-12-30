@@ -18,6 +18,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var state: NoteState
     /// Where the paper is on screen; nil until the note has been placed.
     public var frame: CGRect?
+    /// The displays that were connected when the note got its place. Its coordinates only mean something with these.
+    public var displays: [CGRect]?
     public var position: PositionMode
     public var color: RGB
     /// Stays set while it rings, until it is dismissed.
@@ -55,8 +57,8 @@ public struct Note: Identifiable, Equatable, Sendable {
         var result: [String] = []
         for wholeLine in text.split(whereSeparator: \.isNewline) {
             if result.count == limit { break }
-            // More than fits anywhere it is shown.
-            let line = wholeLine.prefix(400)
+            // Long enough for a link with a very long address.
+            let line = wholeLine.prefix(10_000)
             let plain = NSMutableString(string: String(line))
             let marks = MarkdownStyler.spans(in: String(line)).filter { span in
                 switch span.kind {
@@ -66,7 +68,8 @@ public struct Note: Identifiable, Equatable, Sendable {
             }
             for mark in marks.sorted(by: { $0.range.location > $1.range.location }) { plain.deleteCharacters(in: mark.range) }
             let trimmed = plain.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { result.append(trimmed) }
+            // More than fits anywhere it is shown.
+            if !trimmed.isEmpty { result.append(String(trimmed.prefix(400))) }
         }
         return result
     }
