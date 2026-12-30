@@ -1,7 +1,6 @@
-# SwiftLint (brew install swiftlint). The copied design system file is left as it is.
+# SwiftLint (brew install swiftlint).
 excluded:
   - .build
-  - Sources/*/DesignSystem/LadaGlass.swift
 disabled_rules:
   - trailing_comma
 line_length: 140

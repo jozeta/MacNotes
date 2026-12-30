@@ -45,7 +45,8 @@ public final class NoteStore {
 
     // MARK: Loading
 
-    /// Reads everything, once: reading again would drop unsaved text. Throws if the folder is there but cannot be read; nothing is changed then.
+    /// Reads everything, once: reading again would drop unsaved text. Throws if the folder is there but cannot be read;
+    /// nothing is changed then.
     public func load() throws {
         precondition(!isLoaded, "Use reloadChangedFiles() after the first load")
         let files = try textFiles()

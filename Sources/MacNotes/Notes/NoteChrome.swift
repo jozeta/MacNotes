@@ -1,0 +1,119 @@
+import AppKit
+import MacNotesCore
+
+/// The strip at the top of a note: drags the window, and shows its buttons while they are useful.
+final class NoteStrip: NSView {
+    let hideButton = NoteStrip.button("xmark", "Hide note")
+    let menuButton = NoteStrip.button("ellipsis", "Note menu")
+    private let buttons = NSStackView()
+
+    init() {
+        super.init(frame: .zero)
+        buttons.orientation = .horizontal
+        buttons.spacing = 4
+        buttons.addView(hideButton, in: .leading)
+        buttons.addView(menuButton, in: .trailing)
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(buttons)
+        NSLayoutConstraint.activate([
+            buttons.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            buttons.topAnchor.constraint(equalTo: topAnchor),
+            buttons.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        setButtonsVisible(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Faded rather than removed, so that VoiceOver always finds the buttons.
+    func setButtonsVisible(_ visible: Bool) { buttons.alphaValue = visible ? 1 : 0 }
+
+    func setTint(_ color: NSColor) {
+        for button in [hideButton, menuButton] { button.contentTintColor = color }
+    }
+
+    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private static func button(_ symbol: String, _ label: String) -> NSButton {
+        let button = FirstClickButton()
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        button.isBordered = false
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        return button
+    }
+}
+
+/// Reacts to the first click also when another app is in front.
+private final class FirstClickButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// A note's content: paper, strip, text, and a message when saving fails.
+final class NoteContentView: NSView {
+    let strip = NoteStrip()
+    let scrollView = NSScrollView()
+    private let problemLabel = NSTextField(wrappingLabelWithString: "")
+    private var isHovered = false { didSet { updateButtons() } }
+    var isFocused = false { didSet { updateButtons() } }
+
+    init(textView: NSTextView) {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 13
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
+
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.documentView = textView
+
+        problemLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        problemLabel.textColor = .white
+        problemLabel.drawsBackground = true
+        problemLabel.backgroundColor = NSColor(srgbRed: 0.7, green: 0.1, blue: 0.1, alpha: 1)
+        problemLabel.isHidden = true
+        problemLabel.maximumNumberOfLines = 3
+
+        let stack = NSStackView(views: [strip, scrollView, problemLabel])
+        stack.orientation = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            strip.heightAnchor.constraint(equalToConstant: FramePlacement.stripHeight),
+            strip.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            problemLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+        ])
+        problemLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func apply(_ style: NoteStyle) {
+        layer?.backgroundColor = NSColor(style.color).cgColor
+        strip.setTint((NoteColors.textIsDark(on: style.color) ? NSColor.black : .white).withAlphaComponent(0.7))
+    }
+
+    func show(problem: String?) {
+        problemLabel.stringValue = problem ?? ""
+        problemLabel.isHidden = problem == nil
+    }
+
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+
+    private func updateButtons() { strip.setButtonsVisible(isHovered || isFocused) }
+}

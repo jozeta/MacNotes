@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds the app and starts it as a real .app bundle, so that the Dock and Finder show its own name and
-# icon. ("swift run" starts a bare program, which macOS shows with the black "exec" tile.) Ctrl-C stops it.
+# Builds the app and starts it as a real .app bundle, so that macOS shows its own name and icon. ("swift run"
+# starts a bare program, which macOS shows with the black "exec" tile.) Ctrl-C stops it.
+# It keeps its own notes in .build/dev-data, apart from the installed app's.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -25,12 +26,15 @@ cat > "$APP/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleExecutable</key><string>$PRODUCT</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIdentifier</key><string>local.macnotes</string>
+  <key>CFBundleIdentifier</key><string>local.macnotes.dev</string>
   <key>CFBundleName</key><string>$NAME</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>LSMultipleInstancesProhibited</key><true/>
+  <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+export MACNOTES_DATA_DIR="${MACNOTES_DATA_DIR:-$PWD/.build/dev-data}"
 exec "$APP/MacOS/$PRODUCT" "$@"
