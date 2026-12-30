@@ -19,13 +19,35 @@ final class NoteImagesTests: XCTestCase {
         return data as Data
     }
 
+    /// A valid black PNG of 12000 × 12000 pixels in a few kilobytes.
+    private func enormousImage() throws -> Data {
+        func bytes(_ number: Int) -> Data { withUnsafeBytes(of: UInt32(number).bigEndian) { Data($0) } }
+        func chunk(_ name: String, _ content: Data) -> Data {
+            let body = Data(name.utf8) + content
+            var crc: UInt32 = 0xffff_ffff
+            for byte in body {
+                crc ^= UInt32(byte)
+                for _ in 0..<8 { crc = crc & 1 == 1 ? (crc >> 1) ^ 0xedb8_8320 : crc >> 1 }
+            }
+            return bytes(content.count) + body + bytes(Int(~crc))
+        }
+        let side = 12_000, rows = Data(count: side * (1 + side / 8))
+        // The checksum of zeros is simple: 1, and their number.
+        let pixels = Data([0x78, 0x9c]) + (try (rows as NSData).compressed(using: .zlib) as Data) + bytes((rows.count % 65_521) << 16 | 1)
+        return Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+            + chunk("IHDR", bytes(side) + bytes(side) + Data([1, 0, 0, 0, 0])) + chunk("IDAT", pixels) + chunk("IEND", Data())
+    }
+
     func testOnlyImagesOfTheAppAreShown() {
         func kinds(_ text: String) -> [MarkdownSpan.Kind] { MarkdownStyler.spans(in: text).map(\.kind) }
         XCTAssertEqual(MarkdownStyler.spans(in: "a ![](Images/a-1.png)"), [
             MarkdownSpan(range: NSRange(location: 2, length: 19), kind: .image("Images/a-1.png")),
         ])
         XCTAssertEqual(kinds("![a cat](Images/a.jpg) **b**"), [.image("Images/a.jpg"), .bold, .symbol, .symbol])
-        for path in ["https://e.org/a.png", "../a.png", "Images/../a.png", "Images/a/b.png", "/etc/a.png", "Images/.a.png", "Images/a.svg", "Images/a.png\n"] {
+        for path in [
+            "https://e.org/a.png", "../a.png", "Images/../a.png", "Images/a/b.png", "/etc/a.png", "Images/.a.png",
+            "Images/a.svg", "Images/a.png\n",
+        ] {
             XCTAssertEqual(NoteImages.paths(in: "![](\(path))"), [], path)
         }
     }
@@ -42,6 +64,10 @@ final class NoteImagesTests: XCTestCase {
             XCTAssertEqual($0 as? NoteImages.Problem, .tooLarge)
         }
         XCTAssertEqual(NoteImages.decode(try image(side: 3000))?.width, 2000)
+        let enormous = try enormousImage()
+        XCTAssertLessThan(enormous.count, 100_000)
+        XCTAssertNil(NoteImages.decode(enormous))
+        XCTAssertThrowsError(try store.addImage(enormous)) { XCTAssertEqual($0 as? NoteImages.Problem, .tooLarge) }
         // Another app may only add files to the folder: a link must not lead out of it.
         let link = fixture.files.appending(path: "Images/link.png")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.files.appending(path: path))

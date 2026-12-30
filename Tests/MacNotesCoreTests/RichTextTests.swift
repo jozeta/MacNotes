@@ -29,7 +29,9 @@ final class RichTextTests: XCTestCase {
     }
 
     func testTextThatLooksLikeMarkdownStaysText() {
-        for text in ["2 * 3 * 4", "snake_case_name", "a # b", "100 = 100"] { XCTAssertEqual(RichText.markdown([RichLine(runs: [RichRun(text)])]), text) }
+        for text in ["2 * 3 * 4", "snake_case_name", "a # b", "100 = 100"] {
+            XCTAssertEqual(RichText.markdown([RichLine(runs: [RichRun(text)])]), text)
+        }
         for text in ["*not italic*", "# not a heading", "- not a list", "1. not a number", "a [b](https://c.org) d", "`x`"] {
             let markdown = RichText.markdown([RichLine(runs: [RichRun(text)])])
             XCTAssertEqual(MarkdownStyler.spans(in: markdown), [], markdown)

@@ -56,7 +56,7 @@ public enum FramePlacement {
     /// Another height with the top where it is, but on the screen: a tall note moves up, and is never taller than the screen.
     public static func resized(_ frame: CGRect, height: CGFloat, on screen: CGRect) -> CGRect {
         let height = min(max(height, minimumSize.height), screen.height)
-        return CGRect(x: frame.minX, y: max(frame.maxY - height, min(frame.minY, screen.minY)), width: frame.width, height: height)
+        return CGRect(x: frame.minX, y: max(frame.maxY - height, screen.minY), width: frame.width, height: height)
     }
 
     /// Puts notes in columns from the top left, in the order they are read now. When the screen is full, the next ones
@@ -65,22 +65,22 @@ public enum FramePlacement {
         let gap: CGFloat = 16
         var result = frames
         var round: CGFloat = 0
-        var x = screen.minX + gap, top = screen.maxY - gap, width: CGFloat = 0
+        var left = screen.minX + gap, top = screen.maxY - gap, width: CGFloat = 0
         let order = frames.indices.sorted { (frames[$0].minX, -frames[$0].maxY, $0) < (frames[$1].minX, -frames[$1].maxY, $1) }
         for index in order {
             let size = frames[index].size
             if width > 0, top - size.height < screen.minY + gap {
-                x += width + gap
+                left += width + gap
                 top = screen.maxY - gap - round * step
                 width = 0
             }
-            if x + size.width > screen.maxX, x > screen.minX + gap + round * step {
+            if left + size.width > screen.maxX, left > screen.minX + gap + round * step {
                 round += 1
-                x = screen.minX + gap + round * step
+                left = screen.minX + gap + round * step
                 top = screen.maxY - gap - round * step
                 width = 0
             }
-            result[index] = visible(CGRect(x: x, y: top - size.height, width: size.width, height: size.height), screens: [screen])
+            result[index] = visible(CGRect(x: left, y: top - size.height, width: size.width, height: size.height), screens: [screen])
             result[index].size = size
             top -= size.height + gap
             width = max(width, size.width)

@@ -8,6 +8,8 @@ public enum NoteImages {
     public static let maximumSize = 20_000_000
     /// Larger images are shown smaller, so that one cannot use up the memory.
     private static let maximumPixels = 2000
+    /// A small file can hold an enormous image, which would take gigabytes to open.
+    private static let maximumArea = 100_000_000
     private static let types: [(type: UTType, name: String)] = [
         (.png, "png"), (.jpeg, "jpg"), (.gif, "gif"), (.heic, "heic"),
     ]
@@ -30,6 +32,7 @@ public enum NoteImages {
     /// The image, made smaller if it is very large.
     public static func decode(_ data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        guard let area = area(source), area <= maximumArea else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: maximumPixels,
@@ -37,10 +40,21 @@ public enum NoteImages {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
+    /// How many pixels an image says it has.
+    private static func area(_ source: CGImageSource) -> Int? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let (area, isTooLarge) = width.multipliedReportingOverflow(by: height)
+        return isTooLarge ? .max : area
+    }
+
     /// What to save: the data itself, or a PNG if notes do not use its type.
     fileprivate static func file(for data: Data) throws -> (data: Data, name: String) {
         guard data.count <= maximumSize else { throw Problem.tooLarge }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = decode(data) else { throw Problem.notAnImage }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let area = area(source) else { throw Problem.notAnImage }
+        guard area <= maximumArea else { throw Problem.tooLarge }
+        guard let image = decode(data) else { throw Problem.notAnImage }
         let type = CGImageSourceGetType(source) as String?
         if let known = types.first(where: { $0.type.identifier == type }) { return (data, known.name) }
         let png = NSMutableData()

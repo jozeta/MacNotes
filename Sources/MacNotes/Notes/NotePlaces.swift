@@ -25,6 +25,8 @@ final class NotePlaces {
     private var step = 0
     /// The last change of displays, until macOS is done with it.
     private var change: Int?
+    /// Where notes were before Tidy Up, until one is moved by hand or the displays change.
+    private(set) var beforeTidy: [String: CGRect] = [:]
     /// While the app itself moves the notes.
     private var isPlacing = false
 
@@ -43,6 +45,7 @@ final class NotePlaces {
     func moved(_ id: String, from old: CGRect?, to frame: CGRect, byUser: Bool) {
         guard !isPlacing else { return }
         if byUser {
+            beforeTidy = [:]
             pendingMoves[id] = nil
             return remember(id, frame)
         }
@@ -54,6 +57,15 @@ final class NotePlaces {
             guard let self, pendingMoves[id]?.step == step else { return }
             commit([id])
         }
+    }
+
+    /// All notes at once, by Tidy Up or its undo.
+    func tidied(_ frames: [String: CGRect], before: [String: CGRect]) {
+        for (id, frame) in frames {
+            pendingMoves[id] = nil
+            remember(id, frame)
+        }
+        beforeTidy = before
     }
 
     /// Without waiting any longer, before the app quits.
@@ -78,6 +90,7 @@ final class NotePlaces {
         let wasGone = sorted(screens()) == knownScreens && pendingMoves.values.contains(where: \.isToOtherDisplay)
         // While macOS is busy, wait again with every news.
         if current != knownDisplays || wasGone || change != nil {
+            beforeTidy = [:]
             pendingMoves = [:]
             step += 1
             change = step

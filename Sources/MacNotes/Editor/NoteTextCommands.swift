@@ -19,6 +19,7 @@ extension NoteTextView {
         apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "~~"))
     }
 
+    @objc func toggleHighlight(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "==")) }
     @objc func toggleCode(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "`")) }
     @objc func makeLink(_ sender: Any?) { apply(MarkdownEditing.link(in: string, selection: selectedRange())) }
 
@@ -51,5 +52,18 @@ extension NoteTextView {
         let actions = item.submenu?.items.compactMap(\.action) ?? []
         return actions.contains(#selector(NSFontManager.orderFrontFontPanel(_:)))
             || actions.contains(#selector(NSTextView.changeLayoutOrientation(_:)))
+    }
+}
+
+// MARK: Lists
+
+extension NoteTextView {
+    override func insertNewline(_ sender: Any?) {
+        if !hasMarkedText(), let edit = MarkdownEditing.newline(in: string, selection: selectedRange()) {
+            apply(edit)
+            scrollRangeToVisible(selectedRange())
+        } else {
+            super.insertNewline(sender)
+        }
     }
 }

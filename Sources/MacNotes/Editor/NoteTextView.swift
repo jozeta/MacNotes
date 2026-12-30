@@ -11,10 +11,14 @@ final class NoteTextView: NSTextView {
 
     var onTextChange: ((String) -> Void)?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// An image that belongs to the note, by its path.
+    var loadImage: (String) -> NSImage? = { _ in nil }
+    /// Keeps an image with the notes, and returns its path. nil if that failed, which the user has been told.
+    var saveImage: (Data) -> String? = { _ in nil }
     /// Off while the note is not in use, so that it looks clean.
     var showsSymbolsAtCursor = true { didSet { if showsSymbolsAtCursor != oldValue { restyleCursorLines() } } }
 
-    private let layout = MarkdownLayout()
+    let layout = MarkdownLayout()
     private var style = NoteStyle.standard
     private var color = RGB.yellow
     /// The lines whose symbols are shown.
@@ -47,6 +51,7 @@ final class NoteTextView: NSTextView {
         isAutomaticLinkDetectionEnabled = false
         isAutomaticDataDetectionEnabled = false
         setAccessibilityLabel("Note text")
+        updateDragTypeRegistration()
         apply(style: style, color: color)
     }
 
@@ -81,7 +86,7 @@ final class NoteTextView: NSTextView {
         if minSize.width > 0 { fill(minSize) }
     }
 
-    private var length: Int { textStorage?.length ?? 0 }
+    var length: Int { textStorage?.length ?? 0 }
 
     // MARK: Styling
 
@@ -176,7 +181,12 @@ final class NoteTextView: NSTextView {
             }
         case .strikethrough: storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
         case .highlight: storage.addAttribute(.backgroundColor, value: paper.highlightColor, range: range)
-        case .image: break
+        case .image(let path):
+            if let image = loadImage(path) {
+                storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
+            } else {
+                storage.addAttribute(.foregroundColor, value: paper.fadedTextColor(0.5), range: range)
+            }
         case .code:
             storage.addAttributes(
                 [.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize * 0.92, weight: .regular),
@@ -224,15 +234,6 @@ final class NoteTextView: NSTextView {
         guard !stillSelecting, changedText == nil, !hasMarkedText() else { return }
         restyleCursorLines()
         typingAttributes = baseAttributes
-    }
-
-    override func insertNewline(_ sender: Any?) {
-        if !hasMarkedText(), let edit = MarkdownEditing.newline(in: string, selection: selectedRange()) {
-            apply(edit)
-            scrollRangeToVisible(selectedRange())
-        } else {
-            super.insertNewline(sender)
-        }
     }
 
     // MARK: Checkboxes and links
@@ -301,7 +302,7 @@ final class NoteTextView: NSTextView {
             element.onPress = { [weak self] in self?.toggleCheckbox(at: box.index) }
             return element
         }
-        return checkboxElements
+        return checkboxElements + imageElements()
     }
 }
 
@@ -329,6 +330,7 @@ extension NoteTextView {
     /// become narrower by itself.
     func fill(_ size: NSSize) {
         minSize = size
+        layout.imageWidth = size.width - 2 * textContainerInset.width - 10 - (style.theme == .notebook ? 28 : 0)
         if style.wrapsText, frame.width != size.width { setFrameSize(NSSize(width: size.width, height: frame.height)) }
         sizeToFit()
         guard !style.wrapsText, let textContainer else { return }

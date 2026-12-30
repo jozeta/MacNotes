@@ -9,7 +9,19 @@ enum NoteFile {
         guard descriptor >= 0 else { throw errno == ENOENT ? CocoaError(.fileReadNoSuchFile) : CocoaError(.fileReadNoPermission) }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var info = stat()
-        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit else { throw CocoaError(.fileReadUnknown) }
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
+        guard info.st_size <= limit else { throw CocoaError(.fileReadTooLarge) }
         return try handle.readToEnd() ?? Data()
     }
+}
+
+/// Parts of the names of files.
+extension NoteStore {
+    static func day(_ date: Date) -> String {
+        date.formatted(.verbatim(
+            "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
+            locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+    }
+
+    static func randomPart() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
 }

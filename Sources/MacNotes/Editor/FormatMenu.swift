@@ -10,6 +10,7 @@ enum FormatMenu {
             MainMenu.item("Bold", #selector(NoteTextView.toggleBold(_:)), "b"),
             MainMenu.item("Italic", #selector(NoteTextView.toggleItalic(_:)), "i"),
             MainMenu.item("Strikethrough", #selector(NoteTextView.toggleStrikethrough(_:)), ""),
+            MainMenu.item("Highlight", #selector(NoteTextView.toggleHighlight(_:)), "h", [.command, .shift]),
             MainMenu.item("Code", #selector(NoteTextView.toggleCode(_:)), ""),
             MainMenu.item("Link", #selector(NoteTextView.makeLink(_:)), ""),
         ]

@@ -4,12 +4,12 @@ import MacNotesCore
 /// One note on screen.
 @MainActor
 final class NoteWindowController: NSWindowController, NSWindowDelegate {
-    private let id: String
-    private unowned let controller: AppController
-    private let panel: NotePanel
+    let id: String
+    unowned let controller: AppController
+    let panel: NotePanel
     private let textView = NoteTextView(size: FramePlacement.defaultSize)
-    private let content: NoteContentView
-    private var note: Note
+    let content: NoteContentView
+    private(set) var note: Note
     private var shownStyle: NoteStyle?
     private var shownColor: RGB?
     private var isRinging = false
@@ -18,12 +18,17 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// Only for a note stuck to the desktop: it was opened from the menu, the library or a shortcut, or rang, and has not
     /// been left since.
     private var isInFront = false
+    /// Of the whole note, also while it is folded.
+    var wholeHeight: CGFloat
+    /// The window changes its size by itself: not a move of the note.
+    var isChangingSize = false
     private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
         id = note.id
         self.note = note
         self.controller = controller
+        wholeHeight = frame.height
         panel = NotePanel(frame: frame)
         content = NoteContentView(textView: textView)
         super.init(window: panel)
@@ -42,7 +47,13 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.strip.menuButton.target = self
         content.strip.menuButton.action = #selector(showNoteMenu(_:))
         content.ringingBar.dismissButton.target = self
-        content.ringingBar.dismissButton.action = #selector(removeAlarm)
+        content.ringingBar.dismissButton.action = #selector(dismissAlarm)
+        content.ringingBar.snoozeButton.target = self
+        content.ringingBar.snoozeButton.action = #selector(snoozeAlarm)
+        content.strip.onDoubleClick = { [weak self] in self?.toggleFold() }
+        content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
+        textView.loadImage = { [weak controller] in controller?.images.image($0) }
+        textView.saveImage = { [weak self] in self?.saveImage($0) }
         update(note, problem: nil)
     }
 
@@ -58,6 +69,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func focus() {
+        if note.isFolded { controller.change(id) { $0.isFolded = false } }
         isInFront = true
         updateLevel()
         panel.makeKeyAndOrderFront(nil)
@@ -90,7 +102,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         let startsToRing = rings && !isRinging
         isRinging = rings
         content.ringingBar.isHidden = !rings
-        content.strip.setAlarm(note.alarm.map { AlarmText.time($0) })
+        content.strip.setAlarm(note.ringsAt.map { AlarmText.time($0) })
+        setFolded(note.isFolded && !rings && problem == nil)
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
@@ -109,7 +122,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     /// At a frame, or where it is now, but always where it can be reached.
     func place(at frame: CGRect?, on screens: [CGRect]) {
-        panel.setFrame(FramePlacement.visible(frame ?? panel.frame, screens: screens), display: true)
+        let whole = FramePlacement.visible(frame ?? wholeFrame, screens: screens)
+        wholeHeight = whole.height
+        panel.setFrame(content.isFolded ? FramePlacement.folded(whole) : whole, display: true)
     }
 
     // MARK: Actions
@@ -117,7 +132,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     @objc func hide() { controller.hide(id) }
 
     @objc func showNoteMenu(_ sender: Any?) {
-        let menu = NoteMenu.make(for: note, target: self, now: .now)
+        let menu = NoteMenu.make(for: note, target: self, now: .now, apps: NoteVisibility.runningApps)
         let button = content.strip.menuButton
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
     }
@@ -141,10 +156,13 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func setAlarmPreset(_ sender: NSMenuItem) {
         guard let preset = sender.representedObject as? AlarmPreset else { return }
-        controller.change(id) { $0.alarm = preset.date(after: .now) }
+        controller.change(id) {
+            $0.setAlarm(nil) // nor its repeats
+            $0.setAlarm(preset.date(after: .now))
+        }
     }
 
-    @objc func removeAlarm() { controller.change(id) { $0.alarm = nil } }
+    @objc func removeAlarm() { controller.change(id) { $0.setAlarm(nil) } }
 
     @objc func chooseAlarm() {
         let picker = AlarmPicker(date: note.alarm.flatMap { $0 > .now ? $0 : nil } ?? AlarmPreset.in1Hour.date(after: .now))
@@ -155,7 +173,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         picker.onDone = { [weak self, weak popover] date in
             popover?.close()
             guard let self, let date else { return }
-            controller.change(id) { $0.alarm = date }
+            controller.change(id) { $0.setAlarm(date) }
         }
         alarmPopover = popover
         updateLevel()
@@ -175,7 +193,11 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Following the user
 
-    private func moved() { controller.windowMoved(to: panel.frame, for: id, byUser: NSEvent.pressedMouseButtons != 0) }
+    private func moved() {
+        guard !isChangingSize else { return }
+        if !content.isFolded { wholeHeight = panel.frame.height }
+        controller.windowMoved(to: wholeFrame, for: id, byUser: NSEvent.pressedMouseButtons != 0)
+    }
 
     func windowDidMove(_ notification: Notification) { moved() }
     func windowDidResize(_ notification: Notification) {

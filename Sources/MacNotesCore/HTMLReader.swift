@@ -7,12 +7,11 @@ extension RichText {
         guard html.utf8.count <= 1_000_000 else { return nil }
         let options: XMLNode.Options = [.documentTidyHTML, .nodeLoadExternalEntitiesNever]
         // The system's reader only knows the elements of HTML 4, and drops others.
-        var known = html.replacingOccurrences(of: "<mark\\b", with: "<span class=\"\(HTMLReader.mark)\"", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "</mark\\b", with: "</span", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(
-                of: "<(/?)(section|article|header|footer|main|figure|aside|nav)\\b", with: "<$1div",
-                options: [.regularExpression, .caseInsensitive])
-        if known.range(of: "<html\\b", options: [.regularExpression, .caseInsensitive]) == nil { known = "<html><body>\(known)</body></html>" }
+        let anyCase: String.CompareOptions = [.regularExpression, .caseInsensitive]
+        var known = html.replacingOccurrences(of: "<mark\\b", with: "<span class=\"\(HTMLReader.mark)\"", options: anyCase)
+            .replacingOccurrences(of: "</mark\\b", with: "</span", options: anyCase)
+            .replacingOccurrences(of: "<(/?)(section|article|header|footer|main|figure|aside|nav)\\b", with: "<$1div", options: anyCase)
+        if known.range(of: "<html\\b", options: anyCase) == nil { known = "<html><body>\(known)</body></html>" }
         guard let root = try? XMLDocument(xmlString: known, options: options).rootElement() else { return nil }
         var reader = HTMLReader()
         reader.read(root, HTMLReader.Context())
@@ -29,6 +28,21 @@ private struct HTMLReader {
         var lists: [String] = []
         var keepsSpaces = false
         var depth = 0
+
+        mutating func apply(_ property: String, _ value: String) {
+            switch property {
+            // Some apps put everything in a <b> that is not bold.
+            case "font-weight": set(.bold, value.hasPrefix("bold") || (Int(value) ?? 0) >= 600)
+            case "font-style": set(.italic, value == "italic" || value == "oblique")
+            case "text-decoration", "text-decoration-line": if value.contains("line-through") { set(.strikethrough, true) }
+            case "white-space": keepsSpaces = value.hasPrefix("pre")
+            default: break
+            }
+        }
+
+        private mutating func set(_ style: RichStyle, _ isOn: Bool) {
+            if isOn { self.style.insert(style) } else { self.style.remove(style) }
+        }
     }
 
     private var lines: [RichLine] = []
@@ -53,61 +67,56 @@ private struct HTMLReader {
         guard context.depth < 200 else { return }
         if node.kind == .text { return add(node.stringValue ?? "", context) }
         guard let element = node as? XMLElement, let name = element.name?.lowercased(), !Self.skipped.contains(name) else { return }
-        var inner = context
-        inner.depth += 1
-        change(&inner, for: name, element)
-        switch name {
-        case "br": return endLine(always: true)
-        case "input":
-            if element.attribute(forName: "type")?.stringValue?.lowercased() == "checkbox" {
-                current.style = .checkbox
-                current.isTicked = element.attribute(forName: "checked") != nil
-            }
-            return
-        case "h1", "h2", "h3", "h4", "h5", "h6":
+        if name == "br" { return endLine(always: true) }
+        if name == "input" { return readInput(element) }
+        let isHeading = Self.headings.contains(name)
+        if isHeading || name == "li" {
             endLine()
-            current.style = .heading(Int(name.dropFirst()) ?? 1)
-        case "li":
+            current.style = isHeading ? .heading(Int(name.dropFirst()) ?? 1) : context.lists.last == "ol" ? .numbered : .bullet
+            current.level = isHeading ? 0 : max(0, context.lists.count - 1)
+            isStarted = !isHeading
+        } else if name == "td" || name == "th" {
+            startCell()
+        } else if Self.blocks.contains(name), !(isStarted && current.runs.isEmpty) {
             endLine()
-            current.style = context.lists.last == "ol" ? .numbered : .bullet
-            current.level = max(0, context.lists.count - 1)
-            isStarted = true
-        case "td", "th": if !current.runs.isEmpty {
-                trimEnd()
-                current.runs.append(RichRun("\t"))
-            }
-        default: if Self.blocks.contains(name), !(isStarted && current.runs.isEmpty) { endLine() }
         }
+        let inner = self.context(in: element, name, context)
         for child in element.children ?? [] { read(child, inner) }
-        if Self.blocks.contains(name) || name == "li" || name.first == "h" && name.count == 2 { endLine() }
+        if isHeading || name == "li" || Self.blocks.contains(name) { endLine() }
     }
 
-    private func change(_ context: inout Context, for name: String, _ element: XMLElement) {
-        switch name {
-        case "b", "strong", "th": context.style.insert(.bold)
-        case "i", "em": context.style.insert(.italic)
-        case "s", "del", "strike": context.style.insert(.strikethrough)
-        case "span": if element.attribute(forName: "class")?.stringValue == Self.mark { context.style.insert(.highlight) }
-        case "code", "kbd", "tt": context.style.insert(.code)
-        case "pre": context.keepsSpaces = true
-        case "a": context.link = element.attribute(forName: "href")?.stringValue ?? context.link
-        case "ul", "ol": context.lists.append(name)
-        default: break
-        }
-        guard let css = element.attribute(forName: "style")?.stringValue?.lowercased() else { return }
-        for rule in css.split(separator: ";") {
+    /// A tab before all but the first of a row.
+    private mutating func startCell() {
+        guard !current.runs.isEmpty else { return }
+        trimEnd()
+        current.runs.append(RichRun("\t"))
+    }
+
+    private mutating func readInput(_ element: XMLElement) {
+        guard element.attribute(forName: "type")?.stringValue?.lowercased() == "checkbox" else { return }
+        current.style = .checkbox
+        current.isTicked = element.attribute(forName: "checked") != nil
+    }
+
+    private static let headings: Set<String> = ["h1", "h2", "h3", "h4", "h5", "h6"]
+    private static let styles: [String: RichStyle] = [
+        "b": .bold, "strong": .bold, "th": .bold, "i": .italic, "em": .italic, "s": .strikethrough, "del": .strikethrough,
+        "strike": .strikethrough, "code": .code, "kbd": .code, "tt": .code,
+    ]
+
+    private func context(in element: XMLElement, _ name: String, _ outer: Context) -> Context {
+        var context = outer
+        context.depth += 1
+        if let style = Self.styles[name] { context.style.insert(style) }
+        if element.attribute(forName: "class")?.stringValue == Self.mark { context.style.insert(.highlight) }
+        if name == "pre" { context.keepsSpaces = true }
+        if name == "a" { context.link = element.attribute(forName: "href")?.stringValue ?? context.link }
+        if name == "ul" || name == "ol" { context.lists.append(name) }
+        for rule in element.attribute(forName: "style")?.stringValue?.lowercased().split(separator: ";") ?? [] {
             let parts = rule.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 2 else { continue }
-            func set(_ style: RichStyle, _ isOn: Bool) { if isOn { context.style.insert(style) } else { context.style.remove(style) } }
-            switch parts[0] {
-            // Some apps put everything in a <b> that is not bold.
-            case "font-weight": set(.bold, parts[1].hasPrefix("bold") || (Int(parts[1]) ?? 0) >= 600)
-            case "font-style": set(.italic, parts[1] == "italic" || parts[1] == "oblique")
-            case "text-decoration", "text-decoration-line": if parts[1].contains("line-through") { set(.strikethrough, true) }
-            case "white-space": context.keepsSpaces = parts[1].hasPrefix("pre")
-            default: break
-            }
+            if parts.count == 2 { context.apply(parts[0], parts[1]) }
         }
+        return context
     }
 
     private mutating func add(_ text: String, _ context: Context) {

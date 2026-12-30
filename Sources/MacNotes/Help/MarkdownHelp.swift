@@ -19,6 +19,7 @@ enum MarkdownHelp {
         Example(name: "Bold", markdown: "**bold**", kind: .bold),
         Example(name: "Italic", markdown: "*italic*", kind: .italic),
         Example(name: "Strikethrough", markdown: "~~done~~", kind: .strikethrough),
+        Example(name: "Highlight", markdown: "==important==", kind: .highlight),
         Example(name: "List", markdown: "- Milk", kind: .bullet),
         Example(name: "Numbered list", markdown: "1. First", kind: .number),
         Example(name: "Checkbox", markdown: "- [ ] Call", kind: .checkbox(false)),
@@ -31,6 +32,8 @@ enum MarkdownHelp {
         ("⌘B", "Bold"), ("⌘I", "Italic"), ("⌘↩", "Tick or clear the checkbox on the line"), ("⌘-click", "Open a link"),
         ("↩", "Continue a list; press it again to end the list"), ("⌘F", "Search all notes"),
         ("Right-click", "Format the selected text"),
+        ("⌘V", "Paste with formatting, or an image"), ("⇧⌥⌘V", "Paste as plain text"),
+        ("⌥⌘F", "Fold the note to its title, or unfold it"), ("⌥⌘T", "Fit the note to its text"),
         ("⌥⌘M", "Open the note’s menu"),
         ("⌘W", "Hide the note"),
     ]

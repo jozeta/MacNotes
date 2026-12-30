@@ -4,58 +4,8 @@ import MacNotesCore
 /// The "⋯" menu of a note.
 @MainActor
 enum NoteMenu {
-    static func make(for note: Note, target: NoteWindowController?, now: Date) -> NSMenu {
-        let menu = NSMenu()
-        func add(_ title: String, _ action: Selector?, to menu: NSMenu, value: Any? = nil, ticked: Bool = false) {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = target
-            item.representedObject = value
-            item.state = ticked ? .on : .off
-            menu.addItem(item)
-        }
-        func addSubmenu(_ title: String, _ submenu: NSMenu) {
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.submenu = submenu
-            menu.addItem(item)
-        }
-
-        let positions: [(String, PositionMode)] = [
-            ("Always on Top", .onTop), ("Stick to Desktop", .desktop), ("Normal Window", .normal),
-        ]
-        for (title, position) in positions {
-            add(title, #selector(NoteWindowController.setPosition(_:)), to: menu, value: position, ticked: note.position == position)
-        }
-        menu.addItem(.separator())
-
-        let alarm = NSMenu()
-        for preset in AlarmPreset.allCases {
-            add(preset.title, #selector(NoteWindowController.setAlarmPreset(_:)), to: alarm, value: preset)
-        }
-        add("Choose Date and Time…", #selector(NoteWindowController.chooseAlarm), to: alarm)
-        if note.alarm != nil {
-            alarm.addItem(.separator())
-            add("Remove Alarm", #selector(NoteWindowController.removeAlarm), to: alarm)
-        }
-        addSubmenu(note.alarm.map { "Alarm: \(AlarmText.time($0, now: now))" } ?? "Set Alarm", alarm)
-
-        let background = NSMenu()
-        let isPreset = NoteColors.presets.contains { $0.rgb == note.color }
-        for (name, color) in NoteColors.presets {
-            add(name, #selector(NoteWindowController.setBackground(_:)), to: background, value: color, ticked: note.color == color)
-            background.items.last?.image = swatch(color)
-        }
-        background.addItem(.separator())
-        add("Other Colour…", #selector(NoteWindowController.chooseBackground), to: background, ticked: !isPreset)
-        addSubmenu("Background", background)
-        menu.addItem(.separator())
-
-        add("Duplicate", #selector(NoteWindowController.duplicate), to: menu)
-        add("Copy as Markdown", #selector(NoteWindowController.copyMarkdown), to: menu)
-        menu.addItem(.separator())
-        add("Hide Note", #selector(NoteWindowController.hide), to: menu)
-        menu.items.last?.keyEquivalent = "w"
-        add("Move to Trash", #selector(NoteWindowController.trash), to: menu)
-        return menu
+    static func make(for note: Note, target: NoteWindowController?, now: Date, apps: [FollowedApp] = []) -> NSMenu {
+        Builder(note: note, target: target).menu(now: now, apps: apps)
     }
 
     static func swatch(_ color: RGB) -> NSImage {
@@ -67,5 +17,105 @@ enum NoteMenu {
             shape.stroke()
             return true
         }
+    }
+}
+
+@MainActor
+private struct Builder {
+    let note: Note
+    let target: NoteWindowController?
+    let result = NSMenu()
+
+    func menu(now: Date, apps: [FollowedApp]) -> NSMenu {
+        let positions: [(String, PositionMode)] = [
+            ("Always on Top", .onTop), ("Stick to Desktop", .desktop), ("Normal Window", .normal),
+        ]
+        for (title, position) in positions {
+            add(title, #selector(NoteWindowController.setPosition(_:)), value: position, ticked: note.position == position)
+        }
+        add(submenu: appMenu(apps), note.app.map { "Only with \($0.name)" } ?? "Show Only with App")
+        result.addItem(.separator())
+        add(submenu: alarmMenu, note.ringsAt.map { "Alarm: \(AlarmText.time($0, now: now))" } ?? "Set Alarm")
+        add(submenu: backgroundMenu, "Background")
+        add(submenu: groupMenu, note.group.map { "Group: \($0.title)" } ?? "Group")
+        result.addItem(.separator())
+        add(note.isFolded ? "Unfold Note" : "Fold Note", #selector(NoteWindowController.toggleFold), key: "f", [.command, .option])
+        if !note.isFolded { add("Fit to Text", #selector(NoteWindowController.fitToText), key: "t", [.command, .option]) }
+        add("Pin in Library", #selector(NoteWindowController.togglePin), ticked: note.isPinned)
+        result.addItem(.separator())
+        add("Duplicate", #selector(NoteWindowController.duplicate))
+        add("Copy as Markdown", #selector(NoteWindowController.copyMarkdown))
+        result.addItem(.separator())
+        add("Hide Note", #selector(NoteWindowController.hide), key: "w")
+        add("Move to Trash", #selector(NoteWindowController.trash))
+        return result
+    }
+
+    private func appMenu(_ apps: [FollowedApp]) -> NSMenu {
+        let menu = NSMenu(), action = #selector(NoteWindowController.setApp(_:))
+        add("Any App", action, to: menu, ticked: note.app == nil)
+        menu.addItem(.separator())
+        // Also the chosen one when it is not running.
+        let isRunning = apps.contains { $0.bundleID == note.app?.bundleID }
+        for app in (isRunning ? [] : [note.app].compactMap(\.self)) + apps {
+            add(app.name, action, to: menu, value: app, ticked: note.app?.bundleID == app.bundleID)
+        }
+        return menu
+    }
+
+    private var alarmMenu: NSMenu {
+        let menu = NSMenu()
+        for preset in AlarmPreset.allCases {
+            add(preset.title, #selector(NoteWindowController.setAlarmPreset(_:)), to: menu, value: preset)
+        }
+        add("Choose Date and Time…", #selector(NoteWindowController.chooseAlarm), to: menu)
+        guard note.alarm != nil else { return menu }
+        menu.addItem(.separator())
+        add("Once", #selector(NoteWindowController.setRepeat(_:)), to: menu, ticked: note.alarmRepeat == nil)
+        for kind in AlarmRepeat.allCases {
+            add(kind.title, #selector(NoteWindowController.setRepeat(_:)), to: menu, value: kind, ticked: note.alarmRepeat == kind)
+        }
+        menu.addItem(.separator())
+        add("Remove Alarm", #selector(NoteWindowController.removeAlarm), to: menu)
+        return menu
+    }
+
+    private var backgroundMenu: NSMenu {
+        let menu = NSMenu()
+        for (name, color) in NoteColors.presets {
+            add(name, #selector(NoteWindowController.setBackground(_:)), to: menu, value: color, ticked: note.color == color)
+            menu.items.last?.image = NoteMenu.swatch(color)
+        }
+        menu.addItem(.separator())
+        let isPreset = NoteColors.presets.contains { $0.rgb == note.color }
+        add("Other Colour…", #selector(NoteWindowController.chooseBackground), to: menu, ticked: !isPreset)
+        return menu
+    }
+
+    private var groupMenu: NSMenu {
+        let menu = NSMenu()
+        add("None", #selector(NoteWindowController.setGroup(_:)), to: menu, ticked: note.group == nil)
+        for kind in NoteGroup.allCases {
+            add(kind.title, #selector(NoteWindowController.setGroup(_:)), to: menu, value: kind, ticked: note.group == kind)
+        }
+        return menu
+    }
+
+    private func add(
+        _ title: String, _ action: Selector, to menu: NSMenu? = nil, value: Any? = nil, ticked: Bool = false,
+        key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
+    ) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        item.target = target
+        item.representedObject = value
+        item.state = ticked ? .on : .off
+        (menu ?? result).addItem(item)
+    }
+
+    private func add(submenu: NSMenu, _ title: String) {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        result.addItem(item)
     }
 }

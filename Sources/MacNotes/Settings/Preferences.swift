@@ -17,6 +17,8 @@ final class Preferences {
     var skippedVersion: String? { didSet { save(skippedVersion, "skippedVersion") } }
     var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
+    /// Only this group and the notes without one are shown; nil shows all.
+    var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
     /// Global shortcuts. One that is missing is turned off.
     var shortcuts: [ShortcutAction: Shortcut] {
@@ -35,6 +37,8 @@ final class Preferences {
         skippedVersion = load("skippedVersion")
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
+        let group: String? = load("shownGroup")
+        shownGroup = group.flatMap(NoteGroup.init)
         newNotePosition = load("newNotePosition") ?? .desktop
         let stored: [String: Shortcut]? = load("shortcuts")
         shortcuts = stored.flatMap(Self.valid) ?? ShortcutAction.defaults

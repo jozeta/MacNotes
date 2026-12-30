@@ -218,14 +218,6 @@ public final class NoteStore {
         }
     }
 
-    static func day(_ date: Date) -> String {
-        date.formatted(.verbatim(
-            "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
-            locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
-    }
-
-    static func randomPart() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
-
     // MARK: Saving
 
     /// Writes every unsaved change. What fails stays unsaved, is reported in `notices` and is tried again next time.

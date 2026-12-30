@@ -23,8 +23,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var ringing: Set<String> = []
     var alarmSound = NSSound(named: "Glass")
     private let hotKeys = HotKeys()
-    /// On screen, but out of sight until Show All or the next start.
-    private var hiddenForNow: Set<String> = []
+    let visibility = NoteVisibility()
+    private(set) lazy var images = NoteImageCache(store: store)
     private let colors = ColorChooser()
     let places = NotePlaces()
     /// The note the colour panel is open for.
@@ -45,6 +45,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         guard loadNotes() else { return NSApp.terminate(nil) }
         statusMenu = StatusMenu(controller: self)
         preferences.onChange = { [weak self] in self?.applyPreferences() }
+        visibility.start { [weak self] in self?.updateWindows() }
+        NSApp.servicesProvider = self
         hotKeys.onPress = { [weak self] in self?.run($0) }
         applyPreferences()
         emptyOldTrash()
@@ -65,6 +67,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }
         checkForUpdatesAtStart()
+        if DataFolder.isInstalledApp { Task { await NotesFocusFilter.readCurrent() } }
     }
 
     /// Asks until the notes are read or the user quits. Going on without them would show an empty app.
@@ -113,6 +116,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             if settingsWindow?.isVisible == true { DispatchQueue.main.async { self.showSettings(nil) } }
         }
         hotKeys.update(preferences.shortcuts)
+        visibility.group = preferences.shownGroup
         changed()
     }
 
@@ -167,7 +171,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// Shows a note and puts the cursor in it.
     func open(_ id: String) {
         store.show(id)
-        hiddenForNow.remove(id)
+        visibility.open(id)
         changed()
         NotePanel.mayTakeFocus = true
         windows[id]?.focus()
@@ -177,21 +181,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         store.hide(id)
         changed()
         saveNow()
-    }
-
-    func trash(_ id: String) {
-        store.trash(id)
-        changed()
-    }
-
-    func restore(_ id: String) {
-        store.restore(id)
-        changed()
-    }
-
-    func deletePermanently(_ id: String) {
-        store.deletePermanently(id)
-        changed()
     }
 
     /// For colour, position and alarm.
@@ -225,10 +214,10 @@ final class AppController: NSObject, NSApplicationDelegate {
         scheduleSave()
     }
 
-    private func updateWindows() {
+    func updateWindows() {
         let shown = store.notes.filter { $0.state == .onScreen }
         let ids = Set(shown.map(\.id))
-        hiddenForNow.formIntersection(ids)
+        visibility.keepOnly(ids)
         for (id, window) in windows where !ids.contains(id) {
             windows[id] = nil
             window.close()
@@ -243,7 +232,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 windows[note.id] = NoteWindowController(note: note, frame: frame, controller: self)
                 if frame == note.frame { places.opened(note.id) }
             }
-            windows[note.id]?.setVisible(!hiddenForNow.contains(note.id))
+            windows[note.id]?.setVisible(visibility.shows(note, isRinging: ringing.contains(note.id)))
         }
     }
 
@@ -251,16 +240,17 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func checkAlarms() {
         let due = Set(store.dueAlarms)
         due.forEach(store.show)
-        hiddenForNow.subtract(due)
+        visibility.hiddenForNow.subtract(due)
+        let isNew = !due.isSubset(of: ringing)
+        ringing = due
         updateWindows()
         if due.isEmpty {
             alarmSound?.stop()
-        } else if !due.isSubset(of: ringing) {
+        } else if isNew {
             alarmSound?.loops = true
             alarmSound?.play()
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.alarmSound?.stop() }
         }
-        ringing = due
         alarmTimer?.invalidate()
         alarmTimer = store.nextAlarm.map { date in
             let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
@@ -323,11 +313,11 @@ extension AppController {
 // MARK: Hide All and global shortcuts
 
 extension AppController {
-    var allNotesAreHidden: Bool { !hiddenForNow.isEmpty }
+    var allNotesAreHidden: Bool { !visibility.hiddenForNow.isEmpty }
 
     /// Temporary: the notes still count as on screen.
     @objc func toggleAllNotes(_ sender: Any?) {
-        hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
+        visibility.hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
         updateWindows()
     }
 
@@ -370,7 +360,7 @@ extension AppController {
 extension AppController: LibraryActions {
     func newNote() { newNote(text: "") }
     @objc func newNote(_ sender: Any?) { newNote() }
-    @objc func newNoteFromClipboard(_ sender: Any?) { newNote(text: NSPasteboard.general.string(forType: .string) ?? "") }
+    @objc func newNoteFromClipboard(_ sender: Any?) { newNote(from: .general) }
 
     @objc func openNoteFromMenu(_ sender: NSMenuItem) {
         if let id = sender.representedObject as? String { open(id) }

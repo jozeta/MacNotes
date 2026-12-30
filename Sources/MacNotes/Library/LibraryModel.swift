@@ -121,7 +121,8 @@ final class LibraryModel {
             return EmptyState(title: title, symbol: "magnifyingglass", text: "Check the spelling or try another word.")
         }
         if !condition.isEmpty {
-            return EmptyState(title: "No Matching Notes", symbol: "line.3.horizontal.decrease.circle", text: "Clear the filter to see more.")
+            let symbol = "line.3.horizontal.decrease.circle"
+            return EmptyState(title: "No Matching Notes", symbol: symbol, text: "Clear the filter to see more.")
         }
         return switch filter {
         case .tasks: EmptyState(title: "No Open Tasks", symbol: "checklist", text: "Checkboxes you have not ticked are listed here.")

@@ -9,6 +9,19 @@ extension NSAttributedString.Key {
     static let bullet = NSAttributedString.Key("MacNotes.bullet")
     /// The address of a link, as written.
     static let noteLink = NSAttributedString.Key("MacNotes.noteLink")
+    /// On the whole "![](Images/…)", an `InlineImage`.
+    static let noteImage = NSAttributedString.Key("MacNotes.noteImage")
+}
+
+/// One for each place, so that two equal images side by side stay two.
+final class InlineImage: NSObject {
+    let image: NSImage
+    let label: String
+
+    init(image: NSImage, label: String) {
+        self.image = image
+        self.label = label
+    }
 }
 
 /// Leaves out hidden symbols and draws checkboxes and bullets, without changing the text itself.
@@ -16,6 +29,15 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     var roundCheckboxes = true
     /// Every line gets exactly this height, whatever its fonts, to stay on the ruled lines of a notebook.
     var fixedLineHeight: CGFloat?
+    /// Images are made smaller to fit. Also when lines do not wrap, and the container is endless.
+    var imageWidth: CGFloat = 200 {
+        didSet {
+            guard imageWidth != oldValue, let storage = textStorage else { return }
+            storage.enumerateAttribute(.noteImage, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+                if value != nil { invalidateLayout(forCharacterRange: range, actualCharacterRange: nil) }
+            }
+        }
+    }
 
     override init() {
         super.init()
@@ -42,6 +64,8 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
             } else if storage.attribute(.checkbox, at: character, effectiveRange: nil) != nil {
                 // The first character makes room for the box, the rest is left out.
                 newProperties[index] = isCheckboxStart(character) ? .controlCharacter : .null
+            } else if storage.attribute(.noteImage, at: character, effectiveRange: nil) != nil {
+                newProperties[index] = isImageStart(character) ? .controlCharacter : .null
             } else if storage.attribute(.bullet, at: character, effectiveRange: nil) != nil, let bullet = Self.bulletGlyph(in: font) {
                 newGlyphs[index] = bullet
             } else {
@@ -58,7 +82,8 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     func layoutManager(
         _ layoutManager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt index: Int
     ) -> NSLayoutManager.ControlCharacterAction {
-        textStorage?.attribute(.checkbox, at: index, effectiveRange: nil) == nil ? action : .whitespace
+        let isDrawn = [.checkbox, .noteImage].contains { textStorage?.attribute($0, at: index, effectiveRange: nil) != nil }
+        return isDrawn ? .whitespace : action
     }
 
     // swiftlint:disable:next function_parameter_count
@@ -66,7 +91,10 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         _ layoutManager: NSLayoutManager, boundingBoxForControlGlyphAt glyphIndex: Int, for textContainer: NSTextContainer,
         proposedLineFragment: NSRect, glyphPosition: NSPoint, characterIndex: Int
     ) -> NSRect {
-        NSRect(x: glyphPosition.x, y: 0, width: boxSize(at: characterIndex) + 2, height: proposedLineFragment.height)
+        if let image = image(at: characterIndex) {
+            return NSRect(origin: CGPoint(x: glyphPosition.x, y: 0), size: size(of: image))
+        }
+        return NSRect(x: glyphPosition.x, y: 0, width: boxSize(at: characterIndex) + 2, height: proposedLineFragment.height)
     }
 
     // swiftlint:disable:next function_parameter_count
@@ -75,6 +103,19 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
         in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange
     ) -> Bool {
+        var tallest: CGFloat = 0
+        let characters = characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+        textStorage?.enumerateAttribute(.noteImage, in: characters) { value, _, _ in
+            if let image = value as? InlineImage { tallest = max(tallest, size(of: image).height + 2 * Self.imageMargin) }
+        }
+        if tallest > lineFragmentRect.pointee.height {
+            // Whole lines, to stay on the ruled lines of a notebook.
+            let height = fixedLineHeight.map { (tallest / $0).rounded(.up) * $0 } ?? tallest.rounded(.up)
+            lineFragmentRect.pointee.size.height = height
+            lineFragmentUsedRect.pointee.size.height = height
+            baselineOffset.pointee = height - Self.imageMargin
+            return true
+        }
         guard let height = fixedLineHeight else { return false }
         lineFragmentRect.pointee.size.height = height
         lineFragmentUsedRect.pointee.size.height = height
@@ -90,6 +131,27 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         return CGRect(x: line.minX + location(forGlyphAt: glyph).x, y: (line.midY - size / 2).rounded(), width: size, height: size)
     }
 
+    private static let imageMargin: CGFloat = 4
+
+    func image(at index: Int) -> InlineImage? {
+        textStorage?.attribute(.noteImage, at: index, effectiveRange: nil) as? InlineImage
+    }
+
+    private func isImageStart(_ index: Int) -> Bool { index == 0 || image(at: index - 1) !== image(at: index) }
+
+    private func size(of inline: InlineImage) -> CGSize {
+        let size = inline.image.size, scale = min(1, max(imageWidth, 20) / max(size.width, 1))
+        return CGSize(width: (size.width * scale).rounded(), height: max(1, (size.height * scale).rounded()))
+    }
+
+    /// Where an image is drawn, in the text container's coordinates.
+    func imageRect(at index: Int) -> CGRect {
+        guard let image = image(at: index) else { return .zero }
+        let glyph = glyphIndexForCharacter(at: index)
+        let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        return CGRect(origin: CGPoint(x: line.minX + location(forGlyphAt: glyph).x, y: line.minY + Self.imageMargin), size: size(of: image))
+    }
+
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage else { return }
@@ -98,6 +160,12 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
             guard let isTicked = value as? Bool, isCheckboxStart(range.location) else { return }
             let color = storage.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? NSColor ?? .black
             drawCheckbox(in: checkboxRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y), isTicked: isTicked, color: color)
+        }
+        storage.enumerateAttribute(.noteImage, in: characters) { value, range, _ in
+            guard let inline = value as? InlineImage, isImageStart(range.location) else { return }
+            inline.image.draw(
+                in: imageRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y), from: .zero, operation: .sourceOver,
+                fraction: 1, respectFlipped: true, hints: nil)
         }
     }
 

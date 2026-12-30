@@ -6,13 +6,17 @@ final class ResizeHandle: NSView {
     static let size: CGFloat = 22
 
     var tint = NSColor.black { didSet { needsDisplay = true } }
+    var onDoubleClick: (() -> Void)?
     private var start: (mouse: NSPoint, frame: CGRect)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 
     // The mouse is followed on the screen, because the window's own coordinates move while it is resized.
-    override func mouseDown(with event: NSEvent) { beginDrag(at: NSEvent.mouseLocation) }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { onDoubleClick?() } else { beginDrag(at: NSEvent.mouseLocation) }
+    }
+
     override func mouseDragged(with event: NSEvent) { drag(to: NSEvent.mouseLocation) }
     override func mouseUp(with event: NSEvent) { start = nil }
 

@@ -35,6 +35,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             shortcut: .hideAll)
         toggle.isEnabled = !shown.isEmpty
         menu.addItem(toggle)
+        if let groups = groupsItem() { menu.addItem(groups) }
+        let undo = !controller.places.beforeTidy.isEmpty
+        let tidy = item(undo ? "Undo Tidy Up" : "Tidy Up Notes", #selector(AppController.tidyNotes(_:)))
+        tidy.isEnabled = !shown.isEmpty
+        menu.addItem(tidy)
         menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:)), shortcut: .library))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
@@ -59,6 +64,26 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             item.keyEquivalent = key.lowercased()
             item.keyEquivalentModifierMask = shortcut.flags
         }
+        return item
+    }
+
+    /// Which notes to show. Only when it makes a difference.
+    private func groupsItem() -> NSMenuItem? {
+        let focus = controller.visibility.focusGroup, chosen = controller.preferences.shownGroup
+        guard focus != nil || chosen != nil || controller.store.notes.contains(where: { $0.group != nil }) else { return nil }
+        let active = focus ?? chosen
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if focus != nil { menu.addItem(.sectionHeader(title: "Set by your Focus")) }
+        for group in [nil] + NoteGroup.allCases.map(Optional.some) {
+            let item = item(group.map { "Only \($0.title)" } ?? "All Notes", #selector(AppController.showGroup(_:)))
+            item.representedObject = group
+            item.state = group == active ? .on : .off
+            item.isEnabled = focus == nil
+            menu.addItem(item)
+        }
+        let item = NSMenuItem(title: active.map { "Showing: \($0.title)" } ?? "Showing: All Notes", action: nil, keyEquivalent: "")
+        item.submenu = menu
         return item
     }
 

@@ -17,7 +17,7 @@ final class MarkdownHelpTests: XCTestCase {
     func testEverySupportedStyleIsExplained() {
         let kinds = MarkdownHelp.examples.map(\.kind)
         for kind in [
-            MarkdownSpan.Kind.heading(1), .heading(2), .heading(3), .bold, .italic, .strikethrough, .code, .bullet, .number,
+            MarkdownSpan.Kind.heading(1), .heading(2), .heading(3), .bold, .italic, .strikethrough, .highlight, .code, .bullet, .number,
             .checkbox(false), .checkbox(true), .link("https://example.com"),
         ] {
             XCTAssertTrue(kinds.contains(kind), "\(kind)")
@@ -29,7 +29,8 @@ final class MarkdownHelpTests: XCTestCase {
             menu.items.lazy.compactMap { $0.title == title ? $0 : $0.submenu.flatMap { item(title, in: $0) } }.first
         }
         let menu = MainMenu.make()
-        for (title, key) in [("Bold", "b"), ("Italic", "i"), ("Tick or Clear Checkbox", "\r"), ("Search Notes", "f")] {
+        for (title, key) in [("Bold", "b"), ("Italic", "i"), ("Tick or Clear Checkbox", "\r"), ("Search Notes", "f"),
+                             ("Paste as Plain Text", "v"), ("Fold or Unfold Note", "f"), ("Fit to Text", "t"), ("Highlight", "h")] {
             XCTAssertEqual(try XCTUnwrap(item(title, in: menu)).keyEquivalent, key)
         }
         XCTAssertNotNil(item("Markdown Help", in: menu))

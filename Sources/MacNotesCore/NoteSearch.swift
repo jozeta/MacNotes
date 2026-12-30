@@ -52,13 +52,13 @@ extension NoteStore {
     /// finds "Räpa".
     public func notes(in filter: Filter, matching query: String = "", where condition: NoteCondition = NoteCondition()) -> [Note] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        func order(_ note: Note) -> (Int, Date, String) { (note.isPinned && filter != .trash ? 1 : 0, note.modified, note.id) }
+        func isPinned(_ note: Note) -> Bool { note.isPinned && filter != .trash }
         return notes
             .filter { note in
                 filter.includes(note) && condition.includes(note)
                     && (query.isEmpty || note.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
             }
-            .sorted { order($0) > order($1) }
+            .sorted { isPinned($0) != isPinned($1) ? isPinned($0) : ($0.modified, $0.id) > ($1.modified, $1.id) }
     }
 
     /// Ticks an open task, if it is still where it was when it was shown.

@@ -6,7 +6,11 @@ final class NoteStrip: NSView {
     let hideButton = NoteStrip.button("xmark", "Hide note")
     let menuButton = NoteStrip.button("ellipsis", "Note menu")
     private let buttons = NSStackView()
-    private let alarmLabel = NSTextField(labelWithString: "")
+    private let label = NSTextField(labelWithString: "")
+    private var alarm: String?
+    /// Shown while the note is folded.
+    var title: String? { didSet { updateLabel() } }
+    var onDoubleClick: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -22,21 +26,31 @@ final class NoteStrip: NSView {
             buttons.topAnchor.constraint(equalTo: topAnchor),
             buttons.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        alarmLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        alarmLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(alarmLabel)
+        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        label.lineBreakMode = .byTruncatingTail
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
         NSLayoutConstraint.activate([
-            alarmLabel.centerXAnchor.constraint(equalTo: centerXAnchor), alarmLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.centerXAnchor.constraint(equalTo: centerXAnchor), label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 32),
         ])
         setButtonsVisible(false)
     }
 
     /// Shown all the time, so that you can see which notes will ring.
     func setAlarm(_ time: String?) {
-        alarmLabel.stringValue = time.map { "⏰ \($0)" } ?? ""
-        alarmLabel.isHidden = time == nil
-        alarmLabel.setAccessibilityLabel(time.map { "Alarm at \($0)" })
+        alarm = time
+        updateLabel()
     }
+
+    private func updateLabel() {
+        label.stringValue = [alarm.map { "⏰ \($0)" }, title].compactMap(\.self).joined(separator: "  ")
+        label.isHidden = label.stringValue.isEmpty
+        label.setAccessibilityLabel([title, alarm.map { "Alarm at \($0)" }].compactMap(\.self).joined(separator: ", "))
+    }
+
+    var labelText: String { label.stringValue }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -46,10 +60,12 @@ final class NoteStrip: NSView {
 
     func setTint(_ color: NSColor) {
         for button in [hideButton, menuButton] { button.contentTintColor = color }
-        alarmLabel.textColor = color
+        label.textColor = color
     }
 
-    override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { onDoubleClick?() } else { window?.performDrag(with: event) }
+    }
 
     /// Everything but the buttons is for dragging. The views in between would swallow the first click on a note in the
     /// background.
@@ -80,14 +96,22 @@ private final class FirstClickButton: NSButton {
 /// Shown while a note's alarm rings.
 final class RingingBar: NSStackView {
     let dismissButton: NSButton = FirstClickButton(title: "Dismiss", target: nil, action: nil)
+    let snoozeButton: NSButton = FirstClickButton(title: "Snooze", target: nil, action: nil)
 
     init() {
         super.init(frame: .zero)
         let label = NSTextField(labelWithString: "Alarm")
         label.font = .systemFont(ofSize: 13, weight: .semibold)
         label.textColor = .white
-        edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 8)
+        edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
+        spacing = 6
+        // On a narrow note the buttons matter more.
+        label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        label.lineBreakMode = .byClipping
+        for button in [snoozeButton, dismissButton] { button.controlSize = .small }
+        snoozeButton.toolTip = "Ring again in \(NoteStore.snoozeMinutes) minutes"
         addView(label, in: .leading)
+        addView(snoozeButton, in: .trailing)
         addView(dismissButton, in: .trailing)
         wantsLayer = true
         layer?.backgroundColor = NSColor(srgbRed: 0.7, green: 0.1, blue: 0.1, alpha: 1).cgColor
@@ -107,6 +131,15 @@ final class NoteContentView: NSView {
     let resizeHandle = ResizeHandle()
     /// Long text stops here rather than at the edge.
     private var bottomMargin: NSLayoutConstraint?
+    private var margin: CGFloat = 0
+    /// Only the strip is shown.
+    var isFolded = false {
+        didSet {
+            scrollView.isHidden = isFolded
+            resizeHandle.isHidden = isFolded
+            bottomMargin?.constant = isFolded ? 0 : margin
+        }
+    }
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
     private var isHovered = false { didSet { updateButtons() } }
     var isFocused = false { didSet { updateButtons() } }
@@ -161,7 +194,8 @@ final class NoteContentView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func apply(_ paper: NotePaper, padding: NotePadding) {
-        bottomMargin?.constant = padding.points - NoteTextView.inset(for: padding).height
+        margin = padding.points - NoteTextView.inset(for: padding).height
+        bottomMargin?.constant = isFolded ? 0 : margin
         paperView.paper = paper
         strip.setTint(paper.fadedTextColor(0.7, contrast: 3))
         resizeHandle.tint = paper.fadedTextColor(0.5, contrast: 3)
@@ -178,6 +212,12 @@ final class NoteContentView: NSView {
         super.layout()
         guard let textView = scrollView.documentView as? NoteTextView else { return }
         textView.fill(scrollView.contentSize)
+    }
+
+    /// The height at which all text is visible, and nothing more.
+    var fittingHeight: CGFloat {
+        layoutSubtreeIfNeeded()
+        return bounds.height - scrollView.frame.height + ((scrollView.documentView as? NoteTextView)?.textHeight ?? 0)
     }
 
     func show(problem: String?) {

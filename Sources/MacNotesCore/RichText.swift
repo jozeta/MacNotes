@@ -143,47 +143,71 @@ public enum RichText {
             .map { line(String($0)) }
     }
 
+    /// What the parser found for each character of a line.
+    private struct Looks {
+        var styles: [RichStyle]
+        var links: [String?]
+        var isHidden: [Bool]
+
+        init(_ count: Int) {
+            styles = Array(repeating: [], count: count)
+            links = Array(repeating: nil, count: count)
+            isHidden = Array(repeating: false, count: count)
+        }
+
+        func isSame(_ first: Int, _ second: Int) -> Bool {
+            styles[first] == styles[second] && links[first] == links[second] && isHidden[first] == isHidden[second]
+        }
+
+        mutating func add(_ kind: MarkdownSpan.Kind, _ range: Range<Int>) {
+            for index in range {
+                switch kind {
+                case .bold: styles[index].insert(.bold)
+                case .italic: styles[index].insert(.italic)
+                case .strikethrough: styles[index].insert(.strikethrough)
+                case .highlight: styles[index].insert(.highlight)
+                case .code: styles[index].insert(.code)
+                case .link(let address): links[index] = address
+                case .image, .symbol: isHidden[index] = true
+                default: break
+                }
+            }
+        }
+    }
+
     private static func line(_ text: String) -> RichLine {
         let string = text as NSString
         var line = RichLine(runs: [])
-        var styles = [RichStyle](repeating: [], count: string.length)
-        var links = [String?](repeating: nil, count: string.length)
-        var isHidden = [Bool](repeating: false, count: string.length)
-        var markerEnd = 0
+        var looks = Looks(string.length)
+        var start = 0
         for span in MarkdownStyler.spans(in: text) {
-            let range = span.range.location..<NSMaxRange(span.range)
-            var style: RichStyle = []
-            switch span.kind {
-            case .heading(let level): line.style = .heading(level)
-            case .bold: style = .bold
-            case .italic: style = .italic
-            case .strikethrough: style = .strikethrough
-            case .highlight: style = .highlight
-            case .code: style = .code
-            case .link(let address): for index in range { links[index] = address }
-            case .image, .symbol: for index in range { isHidden[index] = true }
-            case .bullet, .number, .checkbox:
-                line.style = span.kind == .bullet ? .bullet : span.kind == .number ? .numbered : .checkbox
-                line.isTicked = span.kind == .checkbox(true)
-                markerEnd = min(range.upperBound + 1, string.length)
-            case .doneItem: break
-            }
-            if !style.isEmpty { for index in range { styles[index].insert(style) } }
+            looks.add(span.kind, span.range.location..<NSMaxRange(span.range))
+            guard let style = lineStyle(span.kind) else { continue }
+            line.style = style
+            line.isTicked = span.kind == .checkbox(true)
+            if case .heading = style { continue }
+            start = min(NSMaxRange(span.range) + 1, string.length)
+            line.level = text.prefix { $0 == " " || $0 == "\t" }.reduce(0) { $0 + ($1 == "\t" ? 2 : 1) } / 2
         }
-        if markerEnd > 0 {
-            let indent = text.prefix { $0 == " " || $0 == "\t" }
-            line.level = indent.reduce(0) { $0 + ($1 == "\t" ? 2 : 1) } / 2
-        }
-        var start = markerEnd
         while start < string.length {
             var end = start + 1
-            while end < string.length, styles[end] == styles[start], links[end] == links[start], isHidden[end] == isHidden[start] { end += 1 }
-            if !isHidden[start] {
-                line.runs.append(RichRun(string.substring(with: NSRange(start..<end)), styles[start], link: links[start]))
+            while end < string.length, looks.isSame(start, end) { end += 1 }
+            if !looks.isHidden[start] {
+                line.runs.append(RichRun(string.substring(with: NSRange(start..<end)), looks.styles[start], link: looks.links[start]))
             }
             start = end
         }
         return line
+    }
+
+    private static func lineStyle(_ kind: MarkdownSpan.Kind) -> LineStyle? {
+        switch kind {
+        case .heading(let level): .heading(level)
+        case .bullet: .bullet
+        case .number: .numbered
+        case .checkbox: .checkbox
+        default: nil
+        }
     }
 
     // MARK: To HTML
@@ -220,9 +244,12 @@ public enum RichText {
         return "<meta charset=\"utf-8\">" + result
     }
 
+    private static let tags: [(RichStyle, String)] = [
+        (.code, "code"), (.italic, "i"), (.bold, "b"), (.strikethrough, "s"), (.highlight, "mark"),
+    ]
+
     private static func html(_ run: RichRun) -> String {
         var result = escapedHTML(run.text)
-        let tags: [(RichStyle, String)] = [(.code, "code"), (.italic, "i"), (.bold, "b"), (.strikethrough, "s"), (.highlight, "mark")]
         for (style, tag) in tags where run.style.contains(style) { result = "<\(tag)>\(result)</\(tag)>" }
         if let link = run.link, LinkPolicy.openableURL(link) != nil { result = "<a href=\"\(escapedHTML(link))\">\(result)</a>" }
         return result

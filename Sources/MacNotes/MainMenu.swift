@@ -18,6 +18,9 @@ enum MainMenu {
             item("Hide or Show All Notes", #selector(AppController.toggleAllNotes(_:)), ""),
             item("Notes Library…", #selector(AppController.showLibrary(_:)), ""),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
+            .separator(),
+            item("Fold or Unfold Note", #selector(NoteWindowController.toggleFold), "f", [.command, .option]),
+            item("Fit to Text", #selector(NoteWindowController.fitToText), "t", [.command, .option]),
             item("Note Menu", #selector(NoteWindowController.showNoteMenu(_:)), "m", [.command, .option]),
         ]))
         main.addItem(submenu("Edit", [
@@ -27,6 +30,7 @@ enum MainMenu {
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Paste as Plain Text", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
             item("Search Notes", #selector(AppController.searchNotes(_:)), "f"),

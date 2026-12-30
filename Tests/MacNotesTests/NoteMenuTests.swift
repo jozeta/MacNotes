@@ -16,8 +16,8 @@ final class NoteMenuTests: XCTestCase {
 
     func testItems() {
         XCTAssertEqual(titles(menu()), [
-            "Always on Top", "Stick to Desktop", "Normal Window", "Set Alarm", "Background",
-            "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
+            "Always on Top", "Stick to Desktop", "Normal Window", "Show Only with App", "Set Alarm", "Background", "Group",
+            "Fold Note", "Fit to Text", "Pin in Library", "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
         ])
     }
 
@@ -32,7 +32,22 @@ final class NoteMenuTests: XCTestCase {
         XCTAssertEqual(titles(menu().item(withTitle: "Set Alarm")?.submenu), presets)
         let set = menu { $0.alarm = Date(timeIntervalSince1970: 60) }
         let alarm = set.items.first { $0.title.hasPrefix("Alarm: ") }
-        XCTAssertEqual(titles(alarm?.submenu), presets + ["Remove Alarm"])
+        XCTAssertEqual(titles(alarm?.submenu), presets + ["Once", "Every Day", "Monday to Friday", "Every Week", "Remove Alarm"])
+    }
+
+    func testTheChosenAppIsListedAlsoWhenItIsNotRunning() {
+        let mail = FollowedApp(bundleID: "com.apple.mail", name: "Mail"), safari = FollowedApp(bundleID: "com.apple.Safari", name: "Safari")
+        var note = Note(id: "a", text: "a", created: .now, modified: .now)
+        note.app = mail
+        let apps = NoteMenu.make(for: note, target: nil, now: .now, apps: [safari]).item(withTitle: "Only with Mail")?.submenu
+        XCTAssertEqual(titles(apps), ["Any App", "Mail", "Safari"])
+        XCTAssertEqual(ticked(apps), ["Mail"])
+    }
+
+    func testAFoldedNoteOffersToUnfold() {
+        let items = titles(menu { $0.isFolded = true })
+        XCTAssertTrue(items.contains("Unfold Note"))
+        XCTAssertFalse(items.contains("Fit to Text"))
     }
 
     func testBackgrounds() {

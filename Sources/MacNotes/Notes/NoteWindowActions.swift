@@ -1,0 +1,107 @@
+import AppKit
+import MacNotesCore
+
+// MARK: Folding and size
+
+extension NoteWindowController {
+    /// Where the note is, also while only its strip is shown.
+    var wholeFrame: CGRect { content.isFolded ? FramePlacement.unfolded(panel.frame, height: wholeHeight) : panel.frame }
+
+    private var screen: CGRect {
+        let screens = controller.places.screens()
+        func area(_ screen: CGRect) -> CGFloat {
+            let part = screen.intersection(panel.frame)
+            return part.isNull ? 0 : part.width * part.height
+        }
+        return screens.max { area($0) < area($1) } ?? panel.frame
+    }
+
+    @objc func toggleFold() { controller.change(id) { $0.isFolded.toggle() } }
+
+    func setFolded(_ isFolded: Bool) {
+        let progress = note.progress.map { " (\($0.done)/\($0.total))" } ?? ""
+        content.strip.title = isFolded ? note.title + progress : nil
+        guard isFolded != content.isFolded else { return }
+        let whole = wholeFrame
+        // Typing must not go on in text that is out of sight.
+        if isFolded { panel.makeFirstResponder(nil) }
+        isChangingSize = true
+        content.isFolded = isFolded
+        panel.minSize.height = isFolded ? FramePlacement.stripHeight : FramePlacement.minimumSize.height
+        panel.maxSize.height = isFolded ? FramePlacement.stripHeight : .greatestFiniteMagnitude
+        // At the bottom of the screen there may be no room to unfold downwards.
+        let frame = isFolded ? FramePlacement.folded(whole) : FramePlacement.resized(whole, height: whole.height, on: screen)
+        panel.setFrame(frame, display: true)
+        isChangingSize = false
+    }
+
+    @objc func fitToText() {
+        guard !content.isFolded else { return }
+        resize(to: FramePlacement.resized(panel.frame, height: content.fittingHeight, on: screen))
+    }
+
+    private func resize(to frame: CGRect) {
+        isChangingSize = true
+        panel.setFrame(frame, display: true)
+        isChangingSize = false
+        wholeHeight = frame.height
+        controller.windowMoved(to: frame, for: id, byUser: true)
+    }
+
+    /// By Tidy Up: what is visible goes there. Returns the place of the whole note.
+    func tidy(to frame: CGRect) -> CGRect {
+        isChangingSize = true
+        panel.setFrame(frame, display: true)
+        isChangingSize = false
+        return wholeFrame
+    }
+}
+
+// MARK: Choices in the menu
+
+extension NoteWindowController {
+    @objc func setApp(_ sender: NSMenuItem) {
+        let app = sender.representedObject as? FollowedApp
+        // Still visible until the next change of app, to see what was chosen.
+        controller.visibility.open(id)
+        controller.change(id) {
+            $0.app = app
+            // Below all windows, the app itself would cover the note.
+            if app != nil, $0.position == .desktop { $0.position = .onTop }
+        }
+    }
+
+    @objc func setGroup(_ sender: NSMenuItem) {
+        controller.visibility.open(id)
+        controller.change(id) { $0.group = sender.representedObject as? NoteGroup }
+    }
+
+    @objc func setRepeat(_ sender: NSMenuItem) { controller.change(id) { $0.alarmRepeat = sender.representedObject as? AlarmRepeat } }
+    @objc func togglePin() { controller.change(id) { $0.isPinned.toggle() } }
+
+    @objc func dismissAlarm() {
+        controller.store.dismissAlarm(id)
+        controller.changed()
+    }
+
+    @objc func snoozeAlarm() {
+        controller.store.snoozeAlarm(id)
+        controller.changed()
+    }
+
+    func saveImage(_ data: Data) -> String? {
+        do {
+            return try controller.store.addImage(data)
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The image could not be added"
+            alert.informativeText = switch error as? NoteImages.Problem {
+            case .notAnImage: "MacNotes cannot read this kind of image."
+            case .tooLarge: "Images can be up to \(NoteImages.maximumSize / 1_000_000) MB and 100 megapixels."
+            case nil: error.localizedDescription
+            }
+            alert.beginSheetModal(for: panel)
+            return nil
+        }
+    }
+}
