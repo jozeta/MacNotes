@@ -25,9 +25,12 @@ Nothing below is built yet; the app is still a starter window. The full design i
 
 Not planned for the first version: sync, an iPhone app, reminders, images, tables and user-made themes.
 
-| Planned look | |
-|---|---|
-| ![The four note themes](docs/superpowers/specs/mockups/note-themes.png)<br>Mockup: the four themes | ![Menu, note, library and settings](docs/superpowers/specs/mockups/app-interface.png)<br>Mockup: menu, note, library and settings (the shortcuts are now ⌃⇧) |
+<table>
+  <tr>
+    <td><img src="docs/superpowers/specs/mockups/note-themes.png" alt="The four note themes" width="400"><br>Mockup: the four themes</td>
+    <td><img src="docs/superpowers/specs/mockups/app-interface.png" alt="Menu, note, library and settings" width="400"><br>Mockup: menu, note, library and settings (the shortcuts are now ⌃⇧)</td>
+  </tr>
+</table>
 
 ## Screenshots
 
