@@ -61,6 +61,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(checkAlarms), name: .NSSystemClockDidChange, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
+        places.start() // again: the displays may have changed while the notes were read
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }
         checkForUpdatesAtStart()
@@ -239,8 +240,8 @@ final class AppController: NSObject, NSApplicationDelegate {
                 let screens = places.screens()
                 let frame = (places.frame(for: note) ?? note.frame).map { FramePlacement.visible($0, screens: screens) }
                     ?? FramePlacement.newNote(on: screens.first ?? .zero, after: nil)
-                let window = NoteWindowController(note: note, frame: frame, controller: self)
-                windows[note.id] = window
+                windows[note.id] = NoteWindowController(note: note, frame: frame, controller: self)
+                if frame == note.frame { places.opened(note.id) }
             }
             windows[note.id]?.setVisible(!hiddenForNow.contains(note.id))
         }

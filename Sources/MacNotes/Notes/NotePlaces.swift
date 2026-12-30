@@ -17,6 +17,9 @@ final class NotePlaces {
     }
 
     private var knownDisplays: [CGRect] = []
+    private var knownScreens: [CGRect] = []
+    /// The displays that notes were opened on exactly where they were left. They return there too.
+    private var openedOn: [String: [CGRect]] = [:]
     private var pendingMoves: [String: (frame: CGRect, step: Int)] = [:]
     private var step = 0
     /// The last change of displays, until macOS is done with it.
@@ -27,14 +30,18 @@ final class NotePlaces {
     /// The connected displays. macOS gives them in any order.
     var current: [CGRect] { displays().sorted { ($0.minX, $0.minY) < ($1.minX, $1.minY) } }
 
-    func start() { knownDisplays = current }
+    func start() {
+        knownDisplays = current
+        knownScreens = screens()
+    }
+
+    func opened(_ id: String) { openedOn[id] = current }
 
     func moved(_ id: String, to frame: CGRect, byUser: Bool) {
         guard !isPlacing else { return }
         if byUser {
             pendingMoves[id] = nil
-            onMove?(id, frame)
-            return
+            return remember(id, frame)
         }
         guard current == knownDisplays, change == nil else { return }
         // Not with the mouse: a window manager, or macOS just before it tells that a display is gone. Wait and see.
@@ -53,14 +60,20 @@ final class NotePlaces {
         // The displays changed, but macOS has not told yet.
         guard current == knownDisplays else { return pendingMoves = [:] }
         for id in ids {
-            if let move = pendingMoves.removeValue(forKey: id) { onMove?(id, move.frame) }
+            if let move = pendingMoves.removeValue(forKey: id) { remember(id, move.frame) }
         }
+    }
+
+    private func remember(_ id: String, _ frame: CGRect) {
+        openedOn[id] = nil
+        onMove?(id, frame)
     }
 
     /// Also called when only the usable areas changed.
     func displaysChanged(place: () -> Void) {
-        if current != knownDisplays {
-            knownDisplays = current
+        // If nothing is different, a display was gone for a moment. While macOS is busy, wait again with every news.
+        let onlyAreasChanged = current == knownDisplays && screens() != knownScreens
+        if !onlyAreasChanged || change != nil {
             pendingMoves = [:]
             step += 1
             change = step
@@ -68,6 +81,7 @@ final class NotePlaces {
                 if self?.change == step { self?.change = nil }
             }
         }
+        start()
         isPlacing = true
         place()
         isPlacing = false
@@ -77,7 +91,6 @@ final class NotePlaces {
     func frame(for note: Note) -> CGRect? {
         if let move = pendingMoves[note.id] { return move.frame }
         guard let frame = note.frame else { return nil }
-        let isHome = note.displays.map { $0 == knownDisplays } ?? (FramePlacement.visible(frame, screens: screens()) == frame)
-        return isHome ? frame : nil
+        return note.displays == knownDisplays || openedOn[note.id] == knownDisplays ? frame : nil
     }
 }
