@@ -212,6 +212,22 @@ only styled, never run, and links are limited as above. The threat model goes in
 6. Settings, shortcuts, Dock icon, login item, installer.
 7. Accessibility pass, README with screenshots, version 0.2.0.
 
+## Trial results (2026-12-30, macOS 27.2)
+
+Neither fallback is needed.
+
+- **Desktop note:** a borderless non-activating `NSPanel` one level above `desktopIconWindow`, with `canJoinAllSpaces`
+  and `stationary`, sits above the desktop icons and behind windows. macOS routes clicks there to the note rather than
+  to Finder. It rises to `floating` when it becomes key, drops back when it resigns key, and stays put in Show Desktop.
+  Checked by window order and hit testing; a real mouse click, also during Show Desktop, is still to be tried by hand.
+- **Hidden symbols:** TextKit 1 with an `NSLayoutManagerDelegate` that marks hidden characters as `.null` glyphs. The
+  text itself is untouched, copying gives the full Markdown, and the arrow keys never get stuck.
+- **Checkbox:** the first character of `- [ ]` becomes a control glyph with a fixed width where the box is drawn, and
+  the rest is hidden. The arrow keys step over it as one unit. A click toggles it without moving the cursor, and one
+  undo restores it, although undo moves the cursor to the checkbox.
+- **Watch out:** a panel shown at launch may become key by itself, and the text colour must be set explicitly because
+  the default is white in dark mode.
+
 ## Left to the builder
 
 Text system details (TextKit version, how checkboxes are drawn), exact spacing and colour values within the agreed
