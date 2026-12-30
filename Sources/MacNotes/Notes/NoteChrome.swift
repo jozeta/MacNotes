@@ -96,6 +96,7 @@ final class NoteContentView: NSView {
     let scrollView = NSScrollView()
     private let paperView = PaperView()
     let ringingBar = RingingBar()
+    let resizeHandle = ResizeHandle()
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
     private var isHovered = false { didSet { updateButtons() } }
     var isFocused = false { didSet { updateButtons() } }
@@ -123,6 +124,8 @@ final class NoteContentView: NSView {
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        resizeHandle.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(resizeHandle)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -131,9 +134,14 @@ final class NoteContentView: NSView {
             ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
             problemLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            resizeHandle.trailingAnchor.constraint(equalTo: trailingAnchor),
+            resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
+            resizeHandle.widthAnchor.constraint(equalToConstant: ResizeHandle.size),
+            resizeHandle.heightAnchor.constraint(equalToConstant: ResizeHandle.size),
         ])
         problemLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        updateButtons()
     }
 
     @available(*, unavailable)
@@ -142,6 +150,7 @@ final class NoteContentView: NSView {
     func apply(_ paper: NotePaper) {
         paperView.paper = paper
         strip.setTint(paper.textColor.withAlphaComponent(0.7))
+        resizeHandle.tint = paper.textColor.withAlphaComponent(0.5)
     }
 
     /// The text fills the note, so that a click anywhere puts the cursor in it.
@@ -160,5 +169,9 @@ final class NoteContentView: NSView {
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
-    private func updateButtons() { strip.setButtonsVisible(isHovered || isFocused) }
+    private func updateButtons() {
+        strip.setButtonsVisible(isHovered || isFocused)
+        // Faded, because a hidden view would not get the mouse.
+        resizeHandle.alphaValue = isHovered || isFocused ? 1 : 0
+    }
 }
