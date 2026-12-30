@@ -26,6 +26,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// On screen, but out of sight until Show All or the next start.
     private var hiddenForNow: Set<String> = []
     private let colors = ColorChooser()
+    var screens: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
+    private lazy var knownScreens = screens()
+    /// While the app moves notes because the displays changed.
+    private var isPlacing = false
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
 
@@ -216,11 +220,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         scheduleSave()
     }
 
-    func setFrame(_ frame: CGRect, for id: String) {
-        store.update(id) { $0.frame = frame }
-        scheduleSave()
-    }
-
     // MARK: Keeping up
 
     /// Call after any change to the notes: updates the windows, and saves shortly.
@@ -241,7 +240,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             if let window = windows[note.id] {
                 window.update(note, problem: problem(for: note.id))
             } else {
-                let screens = NSScreen.screens.map(\.visibleFrame)
+                let screens = screens()
                 let frame = note.frame.map { FramePlacement.visible($0, screens: screens) }
                     ?? FramePlacement.newNote(on: screens.first ?? .zero, after: nil)
                 let window = NoteWindowController(note: note, frame: frame, controller: self)
@@ -301,11 +300,29 @@ final class AppController: NSObject, NSApplicationDelegate {
         store.flush()
         updateWindows()
     }
+}
 
-    @objc private func screensChanged() {
-        for window in windows.values { window.moveOntoAScreen() }
+// MARK: Places and displays
+
+extension AppController {
+    /// Remembers where the user puts a note. When a display is disconnected, macOS and the app move its notes to another
+    /// one: that is not remembered, so that they can return.
+    func windowMoved(to frame: CGRect, for id: String, byUser: Bool) {
+        guard !isPlacing else { return }
+        if !byUser {
+            let screens = screens(), stored = store.notes.first { $0.id == id }?.frame
+            guard screens == knownScreens, stored.map({ FramePlacement.visible($0, screens: screens) == $0 }) ?? true else { return }
+        }
+        store.update(id) { $0.frame = frame }
+        scheduleSave()
     }
 
+    @objc func screensChanged() {
+        knownScreens = screens()
+        isPlacing = true
+        for window in windows.values { window.place(on: knownScreens) }
+        isPlacing = false
+    }
 }
 
 // MARK: Hide All and global shortcuts

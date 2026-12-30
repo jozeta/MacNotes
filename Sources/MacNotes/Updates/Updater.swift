@@ -32,7 +32,7 @@ struct GitHubServer: UpdateServer {
 @MainActor @Observable
 final class Updater {
     enum State: Equatable {
-        case idle, checking, upToDate, available(Release), installing(Release), failed(String)
+        case idle, checking, upToDate, available(Release), installing(Release), installed(Release), failed(String)
     }
 
     private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
@@ -44,6 +44,8 @@ final class Updater {
     @ObservationIgnored private let app: URL
     @ObservationIgnored private let publicKey: Data
     @ObservationIgnored private let restart: () -> Void
+    /// Goes up with everything the user does, so that an answer that arrives too late is ignored.
+    @ObservationIgnored private var step = 0
 
     init(preferences: Preferences, server: UpdateServer, current: AppVersion?, app: URL, publicKey: Data, restart: @escaping () -> Void) {
         self.preferences = preferences
@@ -61,19 +63,25 @@ final class Updater {
     /// Without the user asking, only a new version is worth showing.
     func check(byUser: Bool) async {
         if case .installing = state { return }
+        if !byUser, state == .checking { return }
+        step += 1
+        let thisStep = step
         if byUser { state = .checking }
         do {
-            let release = try Release(gitHub: try await server.data(from: Release.latest))
+            let data = try await server.data(from: Release.latest)
+            guard step == thisStep else { return }
+            let release = try Release(gitHub: data)
             guard let current, release.version > current else { return state = byUser ? .upToDate : .idle }
             let isSkipped = preferences.skippedVersion == release.version.description
             state = isSkipped && !byUser ? .idle : .available(release)
         } catch {
-            state = byUser ? .failed(Self.message(for: error)) : .idle
+            if step == thisStep { state = byUser ? .failed(Self.message(for: error)) : .idle }
         }
     }
 
     func install() async {
         guard case .available(let release) = state else { return }
+        step += 1
         state = .installing(release)
         do {
             async let archive = server.data(from: release.archive)
@@ -83,19 +91,27 @@ final class Updater {
             try await Task.detached {
                 try UpdateInstaller.install(data, signature: signatureData, version: release.version, publicKey: publicKey, over: app)
             }.value
+            state = .installed(release)
             restart()
         } catch {
             state = .failed(Self.message(for: error))
         }
     }
 
+    /// Quitting can have been cancelled, for example because a note could not be saved.
+    func restartNow() {
+        if case .installed = state { restart() }
+    }
+
     func skip() {
+        step += 1
         if case .available(let release) = state { preferences.skippedVersion = release.version.description }
         state = .idle
     }
 
     func close() {
         if case .installing = state { return }
+        step += 1
         state = .idle
     }
 

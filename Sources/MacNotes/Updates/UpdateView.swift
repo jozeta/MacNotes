@@ -38,6 +38,13 @@ struct UpdateView: View {
                     ProgressView().controlSize(.small)
                     Text("Installing MacNotes \(release.version.description)…")
                 }
+            case .installed(let release):
+                Text("MacNotes \(release.version.description) is installed").font(.headline)
+                Text("Restart MacNotes to use it.")
+                buttons {
+                    closeButton("Later")
+                    Button("Restart") { updater.restartNow() }.keyboardShortcut(.defaultAction)
+                }
             case .failed(let message):
                 Text("The update did not work").font(.headline)
                 Text(message)

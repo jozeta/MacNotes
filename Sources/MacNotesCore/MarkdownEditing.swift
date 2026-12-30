@@ -81,8 +81,12 @@ public enum MarkdownEditing {
         let whole = NSRange(location: lines[0].location, length: NSMaxRange(lines[lines.count - 1]) - lines[0].location)
         // Empty lines between others stay empty.
         if lines.count > 1 { lines.removeAll { string.substring(with: $0).allSatisfy(\.isWhitespace) } }
-        let markers = lines.map { marker(in: text, line: $0) }
+        var markers = lines.map { marker(in: text, line: $0) }
         let isOn = markers.allSatisfy { self.style(of: string.substring(with: $0)) == style }
+        if case .heading = style, !isOn {
+            // A heading starts at the very beginning of its line.
+            markers = zip(lines, markers).map { NSRange(location: $0.location, length: NSMaxRange($1) - $0.location) }
+        }
 
         let result = NSMutableString(string: string.substring(with: whole))
         var firstMarker = 0
@@ -104,14 +108,16 @@ public enum MarkdownEditing {
 
     /// Makes the selection a link, and selects the part that is still to be filled in.
     public static func link(in text: String, selection: NSRange) -> TextEdit {
-        let selected = (text as NSString).substring(with: selection)
+        // One line only, and without its list marker: a link cannot cross a line break.
+        let part = wrappableParts(of: text as NSString, in: selection).first ?? NSRange(location: selection.location, length: 0)
+        let selected = (text as NSString).substring(with: part)
         let isAddress = LinkPolicy.openableURL(selected) != nil
         let title = isAddress || selected.isEmpty ? "link" : selected
         let address = isAddress ? selected : "https://"
-        let start = selection.location + 1, length = (title as NSString).length
+        let start = part.location + 1, length = (title as NSString).length
         let rest = title == selected
             ? NSRange(location: start + length + 2, length: (address as NSString).length) : NSRange(location: start, length: length)
-        return TextEdit(range: selection, replacement: "[\(title)](\(address))", selection: rest)
+        return TextEdit(range: part, replacement: "[\(title)](\(address))", selection: rest)
     }
 
     /// The heading or list marker of a line, after its indentation. Empty if there is none.
@@ -174,13 +180,18 @@ public enum MarkdownEditing {
     private static func isBlank(_ unit: unichar) -> Bool { unit == 32 || unit == 9 }
 
     /// Whether the symbol is directly around the range. `***` counts as both `*` and `**`, but `**` does not count as `*`.
+    /// Symbols at the ends inside the range count too: `**` that is half selected is not italic.
     private static func isWrapped(_ string: NSString, inside range: NSRange, by symbol: String) -> Bool {
         let unit = (symbol as NSString).character(at: 0)
         var before = 0
         while range.location - before > 0, string.character(at: range.location - before - 1) == unit { before += 1 }
         var after = 0
         while NSMaxRange(range) + after < string.length, string.character(at: NSMaxRange(range) + after) == unit { after += 1 }
-        let count = min(before, after)
+        guard min(before, after) >= (symbol as NSString).length else { return false }
+        var start = range.location, end = NSMaxRange(range)
+        while start < end, string.character(at: start) == unit { start += 1 }
+        while end > start, string.character(at: end - 1) == unit { end -= 1 }
+        let count = min(before + start - range.location, after + NSMaxRange(range) - end)
         return (symbol as NSString).length == 1 ? count % 2 == 1 : count >= 2
     }
 }

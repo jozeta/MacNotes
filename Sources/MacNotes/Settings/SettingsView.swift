@@ -72,7 +72,7 @@ private struct GeneralSettings: View {
                     Text("Never").tag(Int?.none)
                 }
                 LabeledContent("Notes folder") {
-                    Button("Show in Finder") { NSWorkspace.shared.open(notesFolder) }
+                    Button("Show in Finder") { NSWorkspace.shared.open(DataFolder.toShow(notes: notesFolder)) }
                 }
             }
         }

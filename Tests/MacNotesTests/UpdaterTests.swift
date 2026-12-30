@@ -6,10 +6,19 @@ import XCTest
 private final class FakeServer: UpdateServer, @unchecked Sendable {
     var files: [String: Data] = [:]
     var error: Error?
+    private let lock = NSLock()
     private(set) var requests: [String] = []
+    /// Runs while the answer is on its way.
+    var meanwhile: (@MainActor () async -> Void)?
 
     func data(from url: URL) async throws -> Data {
-        requests.append(url.lastPathComponent)
+        // The app asks for the archive and its signature at the same time.
+        let action = lock.withLock {
+            requests.append(url.lastPathComponent)
+            defer { meanwhile = nil }
+            return meanwhile
+        }
+        await action?()
         if let error { throw error }
         guard let data = files[url.lastPathComponent] else { throw UpdateError.noRelease }
         return data
@@ -36,13 +45,20 @@ final class UpdaterTests: XCTestCase {
     }
 
     /// A small signed bundle that stands in for the app.
-    private func makeApp(at url: URL, version: String, id: String = "local.macnotes", signed: Bool = true) throws {
+    private func makeApp(
+        at url: URL, version: String, id: String = "local.macnotes", signed: Bool = true, system: String = "14.0",
+        oneArchitecture: String? = nil
+    ) throws {
         let program = url.appending(path: "Contents/MacOS/MacNotes")
         try FileManager.default.createDirectory(at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: program)
+        if let oneArchitecture {
+            try run("/usr/bin/lipo", "/usr/bin/true", "-thin", oneArchitecture, "-output", program.path)
+        } else {
+            try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: program)
+        }
         let info = [
             "CFBundleIdentifier": id, "CFBundleExecutable": "MacNotes", "CFBundleShortVersionString": version,
-            "CFBundlePackageType": "APPL",
+            "CFBundlePackageType": "APPL", "LSMinimumSystemVersion": system,
         ]
         try PropertyListEncoder().encode(info).write(to: url.appending(path: "Contents/Info.plist"))
         if signed { try run("/usr/bin/codesign", "--force", "--sign", "-", url.path) }
@@ -60,10 +76,10 @@ final class UpdaterTests: XCTestCase {
 
     private func publish(
         _ version: String, contains inner: String? = nil, id: String = "local.macnotes", signed: Bool = true,
-        key: Curve25519.Signing.PrivateKey? = nil
+        key: Curve25519.Signing.PrivateKey? = nil, system: String = "14.0", oneArchitecture: String? = nil
     ) throws {
         let new = folder.appending(path: "new-\(UUID().uuidString)/MacNotes.app"), zip = folder.appending(path: "update.zip")
-        try makeApp(at: new, version: inner ?? version, id: id, signed: signed)
+        try makeApp(at: new, version: inner ?? version, id: id, signed: signed, system: system, oneArchitecture: oneArchitecture)
         try run("/usr/bin/ditto", "-c", "-k", "--keepParent", new.path, zip.path)
         let archive = try Data(contentsOf: zip), name = "MacNotes-\(version).zip"
         let base = "https://github.com/jozeta/MacNotes/releases/download/v\(version)/"
@@ -109,6 +125,8 @@ final class UpdaterTests: XCTestCase {
             ("no signature", { try self.publish("0.2.0"); self.server.files["MacNotes-0.2.0.zip.sig"] = Data() }),
             ("another version inside", { try self.publish("0.2.0", contains: "0.0.9") }),
             ("another app inside", { try self.publish("0.2.0", id: "com.example.other") }),
+            ("a newer macOS needed", { try self.publish("0.2.0", system: "99.0") }),
+            ("for other Macs", { try self.publish("0.2.0", oneArchitecture: Self.otherArchitecture) }),
             ("broken code signature", { try self.publish("0.2.0", signed: false) }),
         ]
         for (name, prepare) in attempts {
@@ -121,6 +139,49 @@ final class UpdaterTests: XCTestCase {
             XCTAssertEqual(try installedVersion(), "0.1.0", name)
             XCTAssertEqual(restarts, 0, name)
         }
+    }
+
+    #if arch(arm64)
+    private static let otherArchitecture = "x86_64"
+    #else
+    private static let otherArchitecture = "arm64e"
+    #endif
+
+    func testTheUserCanRestartLaterIfQuittingWasCancelled() async throws {
+        try publish("0.2.0")
+        var restarts = 0
+        let updater = updater { restarts += 1 }
+        await updater.check(byUser: true)
+        await updater.install()
+        guard case .installed = updater.state else { return XCTFail("\(updater.state)") }
+        updater.restartNow()
+        XCTAssertEqual(restarts, 2)
+        updater.close()
+        XCTAssertEqual(updater.state, .idle)
+    }
+
+    func testALateAnswerDoesNotUndoWhatTheUserDid() async throws {
+        try publish("0.2.0")
+        let updater = updater()
+        server.meanwhile = { updater.close() }
+        await updater.check(byUser: true)
+        XCTAssertEqual(updater.state, .idle, "the window was closed")
+
+        server.meanwhile = {
+            await updater.check(byUser: true)
+            await updater.install()
+        }
+        await updater.check(byUser: false)
+        guard case .installed = updater.state else { return XCTFail("\(updater.state)") }
+
+        updater.close()
+        server.meanwhile = {
+            self.server.error = URLError(.timedOut)
+            await updater.check(byUser: false)
+            self.server.error = nil
+        }
+        await updater.check(byUser: true)
+        guard case .available = updater.state else { return XCTFail("\(updater.state)") }
     }
 
     func testAnOlderOrTheSameVersionIsNotOffered() async throws {

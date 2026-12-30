@@ -63,11 +63,12 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     func update(_ note: Note, problem: String?) {
         self.note = note
         let rings = controller.store.dueAlarms.contains(id)
-        if rings, !isRinging { panel.orderFrontRegardless() }
+        let startsToRing = rings && !isRinging
         isRinging = rings
         content.ringingBar.isHidden = !rings
         content.strip.setAlarm(note.alarm.map { AlarmText.time($0) })
         updateLevel()
+        if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
         content.show(problem: problem)
         let style = controller.preferences.noteStyle
@@ -82,8 +83,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
     }
 
-    func moveOntoAScreen() {
-        panel.setFrame(FramePlacement.visible(panel.frame, screens: NSScreen.screens.map(\.visibleFrame)), display: true)
+    func place(on screens: [CGRect]) {
+        panel.setFrame(FramePlacement.visible(note.frame ?? panel.frame, screens: screens), display: true)
     }
 
     // MARK: Actions
@@ -142,10 +143,12 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Following the user
 
-    func windowDidMove(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
+    private func moved() { controller.windowMoved(to: panel.frame, for: id, byUser: NSEvent.pressedMouseButtons != 0) }
+
+    func windowDidMove(_ notification: Notification) { moved() }
     func windowDidResize(_ notification: Notification) {
         panel.shadowPanel.follow(panel.frame)
-        controller.setFrame(panel.frame, for: id)
+        moved()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

@@ -39,8 +39,9 @@ final class NotePanel: NSPanel {
         }
         let behavior: NSWindow.CollectionBehavior = switch position {
         case .onTop: [.canJoinAllSpaces, .fullScreenAuxiliary]
-        case .normal: []
-        case .desktop: [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        // Raised, it comes to where the user is, also in a full-screen app.
+        case .normal: raised ? [.moveToActiveSpace, .fullScreenAuxiliary] : []
+        case .desktop: [.canJoinAllSpaces, .stationary, .ignoresCycle, raised ? .fullScreenAuxiliary : []]
         }
         for window in [self, shadowPanel] {
             if window.level != level { window.level = level }

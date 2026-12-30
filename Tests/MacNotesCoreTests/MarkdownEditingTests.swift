@@ -123,4 +123,28 @@ final class MarkdownEditingTests: XCTestCase {
         XCTAssertEqual(wrap("|- a\n\n- [ ] b|", "**"), "- **|a**\n\n- [ ] **b|**")
         XCTAssertEqual(wrap("|- **a**\n- **b**|", "**"), "- |a\n- b|")
     }
+
+    func testItalicAndBoldOnASelectionWithItsSymbols() {
+        XCTAssertEqual(wrap("|**word**|", "*"), "*|**word**|*")
+        XCTAssertEqual(wrap("|***word***|", "*"), "|**word**|")
+        XCTAssertEqual(wrap("|***word***|", "**"), "|*word*|")
+        XCTAssertEqual(wrap("|*word*|", "**"), "**|*word*|**")
+        XCTAssertEqual(wrap("**|*word*|**", "*"), "*|*word*|*")
+        XCTAssertEqual(wrap("|**word**|", "**"), "|word|")
+    }
+
+    func testALinkStaysOnItsLine() {
+        func link(_ marked: String) -> String? {
+            let (text, selection) = parse(marked)
+            return apply(MarkdownEditing.link(in: text, selection: selection), to: text)
+        }
+        XCTAssertEqual(link("|- Milk shop\n|next"), "- [Milk shop](|https://|)\nnext")
+        XCTAssertEqual(link("|one\ntwo|"), "[one](|https://|)\ntwo")
+        XCTAssertEqual(link("a|  |b"), "a[|link|](https://)  b")
+    }
+
+    func testAHeadingHasNoIndentation() {
+        XCTAssertEqual(lines("  - Mi|lk", .heading(1)), "# Mi|lk")
+        XCTAssertEqual(lines("|  a\n\t- b|", .heading(2)), "|## a\n## b|")
+    }
 }

@@ -3,7 +3,7 @@ import MacNotesCore
 import Security
 
 enum UpdateError: LocalizedError {
-    case noRelease, badAnswer(Int), notSigned, wrongContents, cannotUnpack
+    case noRelease, badAnswer(Int), notSigned, wrongContents, cannotUnpack, notForThisMac
 
     var errorDescription: String? {
         switch self {
@@ -11,6 +11,7 @@ enum UpdateError: LocalizedError {
         case .badAnswer(let status): "GitHub did not answer as expected (\(status)). Try again later."
         case .notSigned: "The download is not signed by the developer of MacNotes, so it was not installed."
         case .wrongContents: "The download does not contain the expected version of MacNotes, so it was not installed."
+        case .notForThisMac: "This version does not work on your Mac or its version of macOS, so it was not installed."
         case .cannotUnpack: "The download could not be unpacked."
         }
     }
@@ -37,7 +38,23 @@ enum UpdateInstaller {
         guard ditto.terminationStatus == 0 else { throw UpdateError.cannotUnpack }
         let new = unpacked.appending(path: "MacNotes.app", directoryHint: .isDirectory)
         guard isMacNotes(new, version: version) else { throw UpdateError.wrongContents }
+        guard runsHere(new) else { throw UpdateError.notForThisMac }
         _ = try files.replaceItemAt(app, withItemAt: new)
+    }
+
+    /// Without this check an update could replace a working app with one that does not start.
+    private static func runsHere(_ app: URL) -> Bool {
+        guard let bundle = Bundle(url: app) else { return false }
+        #if arch(arm64)
+        let architecture = NSBundleExecutableArchitectureARM64
+        #else
+        let architecture = NSBundleExecutableArchitectureX86_64
+        #endif
+        let needed = bundle.object(forInfoDictionaryKey: "LSMinimumSystemVersion") as? String ?? "0"
+        let parts = needed.split(separator: ".").map { Int($0) ?? .max } + [0, 0]
+        let system = OperatingSystemVersion(majorVersion: parts[0], minorVersion: parts[1], patchVersion: parts[2])
+        return bundle.executableArchitectures?.contains { $0.intValue == architecture } == true
+            && ProcessInfo.processInfo.isOperatingSystemAtLeast(system)
     }
 
     private static func isMacNotes(_ app: URL, version: AppVersion) -> Bool {

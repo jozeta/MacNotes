@@ -178,15 +178,30 @@ private struct LineParser {
     private mutating func parseLink(at index: Int, closeBracket: Int, end: Int, linksFailed: inout Bool) -> Int? {
         guard closeBracket > index + 1, closeBracket + 1 < end, units[closeBracket + 1] == Unit.openParenthesis else { return nil }
         let start = closeBracket + 2
-        guard let close = nextUnit(Unit.closeParenthesis, from: start, to: end) else {
+        guard nextUnit(Unit.closeParenthesis, from: start, to: end) != nil else {
             linksFailed = true
             return nil
         }
-        guard close > start, !units[start..<close].contains(where: Unit.isBlank) else { return nil }
+        guard let close = addressEnd(from: start, to: end), close > start else { return nil }
         add(.link(String(decoding: units[start..<close], as: UTF16.self)), index + 1..<closeBracket)
         addSymbols(index..<index + 1, closeBracket..<close + 1)
         parseInline(index + 1..<closeBracket)
         return close + 1
+    }
+
+    /// The parenthesis that ends an address. Pairs inside belong to the address, as in `Swift_(bird)`.
+    private func addressEnd(from start: Int, to end: Int) -> Int? {
+        var depth = 0
+        // Longer than any real address, and a limit for texts that are full of unfinished links.
+        for index in start..<min(end, start + 2048) where !literal[index] {
+            if Unit.isBlank(units[index]) { return nil }
+            if units[index] == Unit.openParenthesis { depth += 1 }
+            if units[index] == Unit.closeParenthesis {
+                if depth == 0 { return index }
+                depth -= 1
+            }
+        }
+        return nil
     }
 
     /// Returns where to go on: after the styled part, or after the symbols if they style nothing.

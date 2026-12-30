@@ -112,4 +112,16 @@ final class MarkdownStylerTests: XCTestCase {
         _ = MarkdownStyler.spans(in: openers)
         XCTAssertLessThan(Date().timeIntervalSince(start), 1)
     }
+
+    func testAddressesWithParentheses() {
+        func links(_ text: String) -> [String] {
+            MarkdownStyler.spans(in: text).compactMap { if case .link(let address) = $0.kind { address } else { nil } }
+        }
+        XCTAssertEqual(links("[a](https://e.org/Swift_(bird)) and [b](https://b.c)"), ["https://e.org/Swift_(bird)", "https://b.c"])
+        XCTAssertEqual(links("([a](https://b.c))"), ["https://b.c"])
+        XCTAssertEqual(links("[a](https://(x [b](https://b.c)"), ["https://b.c"], "one unfinished link does not stop the next")
+        let start = Date()
+        _ = MarkdownStyler.spans(in: String(repeating: "[a](x", count: 20000))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2)
+    }
 }

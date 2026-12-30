@@ -205,6 +205,21 @@ final class NoteTextViewTests: XCTestCase {
         }
     }
 
+    /// Bradley Hand, the font of the Realistic theme, has only one weight.
+    func testBoldIsVisibleInEveryTheme() throws {
+        for theme in ThemeID.allCases {
+            let view = editor("a **b** c")
+            view.apply(style: NoteStyle(theme: theme), color: .yellow)
+            let storage = try XCTUnwrap(view.textStorage)
+            func look(_ index: Int) -> (font: NSFont?, stroke: Double) {
+                (storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont,
+                 storage.attribute(.strokeWidth, at: index, effectiveRange: nil) as? Double ?? 0)
+            }
+            XCTAssertTrue(look(0).font != look(4).font || look(4).stroke < 0, "\(theme)")
+            XCTAssertEqual(look(0).stroke, 0)
+        }
+    }
+
     func testATextFromDiskCannotBeUndone() {
         let view = editor("a")
         type("b", in: view)

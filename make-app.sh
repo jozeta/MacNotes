@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds MacNotes as a real .app bundle. Used by run-app.sh and install-app.sh.
-# Usage: ./make-app.sh <debug|release> <bundle id> <path of the .app>
+# Usage: ./make-app.sh <debug|release> <bundle id> <path of the .app> [universal]
+# universal: for both Apple silicon and Intel, which needs Xcode. Otherwise only for this Mac.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -10,8 +11,10 @@ APP="$3/Contents"
 PRODUCT="MacNotes"
 VERSION=$(cat VERSION)
 
-swift build -c "$CONFIGURATION" --product "$PRODUCT"
-BIN=$(swift build -c "$CONFIGURATION" --show-bin-path)
+OPTIONS=(-c "$CONFIGURATION")
+if [ "${4:-}" = universal ]; then OPTIONS+=(--arch arm64 --arch x86_64); fi
+swift build "${OPTIONS[@]}" --product "$PRODUCT"
+BIN=$(swift build "${OPTIONS[@]}" --show-bin-path)
 mkdir -p "$APP/MacOS" "$APP/Resources"
 rm -f "$APP/MacOS/$PRODUCT"   # a new file: macOS refuses to start a signed program that was written over
 cp "$BIN/$PRODUCT" "$APP/MacOS/$PRODUCT"

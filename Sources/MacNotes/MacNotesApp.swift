@@ -25,4 +25,13 @@ enum DataFolder {
         }
         return FileManager.default.temporaryDirectory.appending(path: "MacNotes-dev", directoryHint: .isDirectory)
     }
+
+    /// The notes folder, or the one around it as long as there are no notes. It is not created here: if the notes are on
+    /// a disk that is not connected, an empty folder would look as if they had been deleted.
+    static func toShow(notes: URL) -> URL {
+        if FileManager.default.fileExists(atPath: notes.path) { return notes }
+        let data = notes.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        return data
+    }
 }

@@ -160,7 +160,13 @@ final class NoteTextView: NSTextView {
             let scales = style.theme == .notebook ? [1.25, 1.15, 1.05, 1, 1, 1] : [1.5, 1.3, 1.15, 1.05, 1, 1]
             let scale = scales[level - 1]
             changeFont(in: range, of: storage) { .bold($0.withSize(self.baseFont.pointSize * scale)) }
-        case .bold: changeFont(in: range, of: storage, NSFont.bold)
+        case .bold:
+            changeFont(in: range, of: storage) { font in
+                let bold = NSFont.bold(font)
+                // Some handwriting fonts have one weight: draw the letters thicker.
+                if bold == font { storage.addAttribute(.strokeWidth, value: -4, range: range) }
+                return bold
+            }
         case .italic:
             changeFont(in: range, of: storage) { font in
                 let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)

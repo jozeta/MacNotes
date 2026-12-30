@@ -8,10 +8,11 @@ VERSION=$(cat VERSION)
 OUT="$PWD/.build/release-files"
 ZIP="$OUT/MacNotes-$VERSION.zip"
 
-rm -rf "$OUT"
+rm -rf "$OUT" "$PWD/.build/release-app"
 mkdir -p "$OUT"
-./make-app.sh release local.macnotes "$PWD/.build/install/MacNotes.app"
-ditto -c -k --keepParent "$PWD/.build/install/MacNotes.app" "$ZIP"
+./make-app.sh release local.macnotes "$PWD/.build/release-app/MacNotes.app" universal
+lipo "$PWD/.build/release-app/MacNotes.app/Contents/MacOS/MacNotes" -verify_arch arm64 x86_64
+ditto -c -k --keepParent "$PWD/.build/release-app/MacNotes.app" "$ZIP"
 used=$(swift run -c release ReleaseTool sign "$VERSION" "$ZIP")
 if ! grep -qF "\"$used\"" Sources/MacNotes/Updates/Updater.swift; then
   rm -rf "$OUT"
