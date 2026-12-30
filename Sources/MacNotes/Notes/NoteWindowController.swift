@@ -3,13 +3,14 @@ import MacNotesCore
 
 /// One note on screen.
 @MainActor
-final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextViewDelegate {
+final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private let id: String
     private unowned let controller: AppController
     private let panel: NotePanel
-    private let textView: NSTextView
+    private let textView = NoteTextView(size: FramePlacement.defaultSize)
     private let content: NoteContentView
     private var note: Note
+    private var shownStyle: NoteStyle?
     private var isRinging = false
     private var alarmPopover: NSPopover?
 
@@ -18,14 +19,14 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         self.note = note
         self.controller = controller
         panel = NotePanel(frame: frame)
-        textView = Self.makeTextView()
         content = NoteContentView(textView: textView)
         super.init(window: panel)
         panel.contentView = content
         panel.setFrame(frame, display: false)
         panel.delegate = self
         panel.onClose = { [weak self] in self?.hide() }
-        textView.delegate = self
+        textView.showsSymbolsAtCursor = false
+        textView.onTextChange = { [weak self] text in self?.controller.setText(text, for: note.id) }
         content.strip.hideButton.target = self
         content.strip.hideButton.action = #selector(hide)
         content.strip.menuButton.target = self
@@ -37,22 +38,6 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    private static func makeTextView() -> NSTextView {
-        let view = NSTextView(frame: NSRect(origin: .zero, size: FramePlacement.defaultSize))
-        view.autoresizingMask = [.width]
-        view.isVerticallyResizable = true
-        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        view.isRichText = false
-        view.allowsUndo = true
-        view.drawsBackground = false
-        view.textContainerInset = NSSize(width: 11, height: 4)
-        view.isAutomaticQuoteSubstitutionEnabled = false
-        view.isAutomaticDashSubstitutionEnabled = false
-        view.isAutomaticTextReplacementEnabled = false
-        view.setAccessibilityLabel("Note text")
-        return view
-    }
 
     // MARK: Showing
 
@@ -82,14 +67,11 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         panel.title = note.title
         content.apply(note.style)
         content.show(problem: problem)
-        let color: NSColor = NoteColors.textIsDark(on: note.style.color) ? .black : .white
-        textView.font = .systemFont(ofSize: note.style.fontSize)
-        textView.textColor = color
-        textView.insertionPointColor = color
-        if textView.string != note.text, !textView.hasMarkedText() {
-            textView.string = note.text
-            textView.undoManager?.removeAllActions()
+        if shownStyle != note.style {
+            shownStyle = note.style
+            textView.apply(style: note.style)
         }
+        if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
     }
 
     func moveOntoAScreen() {
@@ -152,21 +134,18 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
 
     // MARK: Following the user
 
-    func textDidChange(_ notification: Notification) {
-        // Half-composed characters are not the user's text yet; the next change brings the finished one.
-        if !textView.hasMarkedText() { controller.setText(textView.string, for: id) }
-    }
-
     func windowDidMove(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
     func windowDidResize(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
     func windowDidBecomeKey(_ notification: Notification) {
         content.isFocused = true
+        textView.showsSymbolsAtCursor = true
         updateLevel()
         panel.orderFrontRegardless()
     }
 
     func windowDidResignKey(_ notification: Notification) {
         content.isFocused = false
+        textView.showsSymbolsAtCursor = false
         updateLevel()
         controller.saveNow()
     }

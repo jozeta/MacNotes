@@ -34,6 +34,7 @@ final class NoteStrip: NSView {
     /// Shown all the time, so that you can see which notes will ring.
     func setAlarm(_ time: String?) {
         alarmLabel.stringValue = time.map { "⏰ \($0)" } ?? ""
+        alarmLabel.isHidden = time == nil
         alarmLabel.setAccessibilityLabel(time.map { "Alarm at \($0)" })
     }
 

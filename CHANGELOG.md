@@ -8,6 +8,7 @@ All notable changes to MacNotes are listed here, newest first.
 - The app lives in the menu bar, with frameless notes that are saved as plain `.md` files.
 - Notes stick to the desktop unless you choose Always on Top or Normal Window in the note's ⋯ menu.
 - Alarms on notes, and a background colour per note.
+- Markdown is styled while you type, with checkboxes you can click.
 
 ## 0.1.0 (2026-12-30)
 

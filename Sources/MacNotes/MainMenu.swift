@@ -24,6 +24,11 @@ enum MainMenu {
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ]))
+        main.addItem(submenu("Format", [
+            item("Bold", #selector(NoteTextView.toggleBold(_:)), "b"),
+            item("Italic", #selector(NoteTextView.toggleItalic(_:)), "i"),
+            item("Tick or Clear Checkbox", #selector(NoteTextView.toggleCheckbox(_:)), "\r"),
+        ]))
         return main
     }
 

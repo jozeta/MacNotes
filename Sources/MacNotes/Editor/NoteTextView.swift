@@ -1,0 +1,298 @@
+import AppKit
+import MacNotesCore
+
+/// The text of a note: plain Markdown, styled while you type.
+final class NoteTextView: NSTextView {
+    var onTextChange: ((String) -> Void)?
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Off while the note is not in use, so that it looks clean.
+    var showsSymbolsAtCursor = true { didSet { if showsSymbolsAtCursor != oldValue { restyleCursorLines() } } }
+
+    private let layout = MarkdownLayout()
+    private var style = NoteStyle.standard
+    /// The lines whose symbols are shown.
+    private var shownLines = NSRange(location: 0, length: 0)
+    /// Kept here, because the accessibility system does not hold on to them.
+    private var checkboxElements: [CheckboxElement] = []
+    /// Changed text that has not been styled yet.
+    private var changedText: NSRange?
+
+    init(size: CGSize) {
+        let storage = NSTextStorage()
+        let container = NSTextContainer(size: NSSize(width: size.width, height: .greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        super.init(frame: NSRect(origin: .zero, size: size), textContainer: container)
+        storage.delegate = self
+        autoresizingMask = [.width]
+        isVerticallyResizable = true
+        maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textContainerInset = NSSize(width: 11, height: 4)
+        isRichText = false
+        importsGraphics = false
+        usesFontPanel = false
+        allowsUndo = true
+        drawsBackground = false
+        isAutomaticQuoteSubstitutionEnabled = false
+        isAutomaticDashSubstitutionEnabled = false
+        isAutomaticTextReplacementEnabled = false
+        isAutomaticLinkDetectionEnabled = false
+        isAutomaticDataDetectionEnabled = false
+        setAccessibilityLabel("Note text")
+        apply(style: style)
+    }
+
+    @available(*, unavailable)
+    override init(frame: NSRect, textContainer: NSTextContainer?) { fatalError("not used") }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: Text and style from outside
+
+    func apply(style: NoteStyle) {
+        self.style = style
+        layout.roundCheckboxes = style.theme == .mac
+        insertionPointColor = textColorForStyle
+        typingAttributes = baseAttributes
+        restyle(NSRange(location: 0, length: length))
+    }
+
+    func replaceTextFromDisk(_ text: String) {
+        let cursor = selectedRange().location
+        textStorage?.setAttributedString(NSAttributedString(string: text, attributes: baseAttributes))
+        undoManager?.removeAllActions()
+        changedText = nil
+        setSelectedRange(NSRange(location: min(cursor, length), length: 0))
+        shownLines = cursorLines
+        restyle(NSRange(location: 0, length: length))
+    }
+
+    private var length: Int { textStorage?.length ?? 0 }
+
+    // MARK: Styling
+
+    private var textColorForStyle: NSColor { NoteColors.textIsDark(on: style.color) ? .black : .white }
+    private var baseFont: NSFont { .systemFont(ofSize: style.fontSize) }
+    private var baseAttributes: [NSAttributedString.Key: Any] { [.font: baseFont, .foregroundColor: textColorForStyle] }
+
+    private var cursorLines: NSRange { showsSymbolsAtCursor ? lines(selectedRange()) : NSRange(location: 0, length: 0) }
+
+    private func lines(_ range: NSRange) -> NSRange {
+        let start = min(range.location, length)
+        return (string as NSString).lineRange(for: NSRange(location: start, length: min(range.length, length - start)))
+    }
+
+    /// Shows the symbols where the cursor is now, and hides them where it was.
+    private func restyleCursorLines() {
+        let old = lines(shownLines)
+        let new = cursorLines
+        guard shownLines != new else { return }
+        shownLines = new
+        restyle(old)
+        restyle(new)
+    }
+
+    private func restyle(_ range: NSRange) {
+        guard let storage = textStorage else { return }
+        let range = lines(range)
+        guard range.length > 0 else { return }
+        storage.beginEditing()
+        storage.setAttributes(baseAttributes, range: range)
+        for span in MarkdownStyler.spans(in: string, range: range) { add(span, to: storage) }
+        storage.endEditing()
+        needsDisplay = true
+    }
+
+    // One line per kind of span: long, but not complex.
+    // swiftlint:disable:next cyclomatic_complexity
+    private func add(_ span: MarkdownSpan, to storage: NSTextStorage) {
+        let range = span.range
+        let color = textColorForStyle
+        switch span.kind {
+        case .heading(let level):
+            let scale = [1.5, 1.3, 1.15, 1.05, 1, 1][level - 1]
+            changeFont(in: range, of: storage) { .bold($0.withSize(self.baseFont.pointSize * scale)) }
+        case .bold: changeFont(in: range, of: storage, NSFont.bold)
+        case .italic:
+            changeFont(in: range, of: storage) { font in
+                let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+                // Handwriting fonts have no italic: slant them.
+                if italic == font { storage.addAttribute(.obliqueness, value: 0.2, range: range) }
+                return italic
+            }
+        case .strikethrough: storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+        case .code:
+            storage.addAttributes(
+                [.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize * 0.92, weight: .regular),
+                 .backgroundColor: color.withAlphaComponent(0.08)], range: range)
+        case .link(let address):
+            storage.addAttributes([.noteLink: address, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+        case .symbol:
+            let isShown = NSLocationInRange(range.location, shownLines)
+            storage.addAttributes(isShown ? [.foregroundColor: color.withAlphaComponent(0.5)] : [.hiddenSymbol: true], range: range)
+        case .bullet: storage.addAttribute(.bullet, value: true, range: range)
+        case .number: break
+        case .checkbox(let isTicked): storage.addAttribute(.checkbox, value: isTicked, range: range)
+        case .doneItem:
+            storage.addAttributes(
+                [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: color.withAlphaComponent(0.65)], range: range)
+        }
+    }
+
+    private func changeFont(in range: NSRange, of storage: NSTextStorage, _ change: (NSFont) -> NSFont) {
+        storage.enumerateAttribute(.font, in: range) { value, part, _ in
+            if let font = value as? NSFont { storage.addAttribute(.font, value: change(font), range: part) }
+        }
+    }
+
+    // MARK: Following the user
+
+    override func didChangeText() {
+        super.didChangeText()
+        // Half-composed characters are left alone: styling them would interrupt the input method.
+        guard !hasMarkedText() else { return }
+        let changed = changedText
+        changedText = nil
+        shownLines = NSUnionRange(lines(shownLines), cursorLines)
+        if let changed {
+            // One further, because a new line break also changes the line after it.
+            restyle(NSRange(location: changed.location, length: min(changed.length + 1, length - min(changed.location, length))))
+        }
+        restyleCursorLines()
+        typingAttributes = baseAttributes
+        onTextChange?(string)
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        guard !stillSelecting, changedText == nil, !hasMarkedText() else { return }
+        restyleCursorLines()
+        typingAttributes = baseAttributes
+    }
+
+    private func apply(_ edit: TextEdit) {
+        guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }
+        breakUndoCoalescing()
+        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
+        didChangeText()
+        breakUndoCoalescing()
+        setSelectedRange(edit.selection)
+    }
+
+    override func insertNewline(_ sender: Any?) {
+        if !hasMarkedText(), let edit = MarkdownEditing.newline(in: string, selection: selectedRange()) {
+            apply(edit)
+            scrollRangeToVisible(selectedRange())
+        } else {
+            super.insertNewline(sender)
+        }
+    }
+
+    @objc func toggleBold(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "**")) }
+    @objc func toggleItalic(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "*")) }
+    @objc func toggleCheckbox(_ sender: Any?) { toggleCheckbox(at: selectedRange().location) }
+
+    private func toggleCheckbox(at index: Int) {
+        if let edit = MarkdownEditing.toggleCheckbox(in: string, at: index, selection: selectedRange()) { apply(edit) }
+    }
+
+    // MARK: Checkboxes and links
+
+    struct Checkbox {
+        let index: Int
+        let isTicked: Bool
+        /// In this view's coordinates.
+        let rect: CGRect
+    }
+
+    var checkboxes: [Checkbox] {
+        guard let storage = textStorage, let container = textContainer else { return [] }
+        layout.ensureLayout(for: container)
+        let origin = textContainerOrigin
+        var boxes: [Checkbox] = []
+        storage.enumerateAttribute(.checkbox, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let isTicked = value as? Bool else { return }
+            let rect = layout.checkboxRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y)
+            boxes.append(Checkbox(index: range.location, isTicked: isTicked, rect: rect))
+        }
+        return boxes
+    }
+
+    /// Ticking a box or opening a link works with the first click, also when another app is in front.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let box = checkboxes.first(where: { $0.rect.insetBy(dx: -4, dy: -3).contains(point) }) {
+            toggleCheckbox(at: box.index)
+        } else if event.modifierFlags.contains(.command), openLink(at: characterIndexForInsertion(at: point)) {
+            return
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+
+    @discardableResult
+    func openLink(at index: Int) -> Bool {
+        guard let storage = textStorage, index < storage.length,
+              let address = storage.attribute(.noteLink, at: index, effectiveRange: nil) as? String,
+              let url = LinkPolicy.openableURL(address) else { return false }
+        openURL(url)
+        return true
+    }
+
+    /// The boxes are drawn, so VoiceOver has to be told about them.
+    override func accessibilityChildren() -> [Any]? {
+        checkboxElements = checkboxes.map { box in
+            let line = lines(NSRange(location: box.index, length: 0))
+            let start = min(box.index + 6, NSMaxRange(line))
+            let element = CheckboxElement()
+            element.setAccessibilityRole(.checkBox)
+            element.setAccessibilityParent(self)
+            element.setAccessibilityLabel(
+                (string as NSString).substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
+                    .trimmingCharacters(in: .whitespacesAndNewlines))
+            element.setAccessibilityValue(box.isTicked ? 1 : 0)
+            element.setAccessibilityFrameInParentSpace(box.rect)
+            element.onPress = { [weak self] in self?.toggleCheckbox(at: box.index) }
+            return element
+        }
+        return checkboxElements
+    }
+}
+
+extension NoteTextView: NSTextStorageDelegate {
+    func textStorage(
+        _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range editedRange: NSRange,
+        changeInLength delta: Int
+    ) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        // Grow what is waiting to be styled so that it covers both changes, wherever the new one moved the old one.
+        if let old = changedText {
+            let start = max(0, min(old.location, old.location + delta, editedRange.location))
+            let end = max(NSMaxRange(old), NSMaxRange(old) + delta, NSMaxRange(editedRange))
+            changedText = NSRange(location: start, length: end - start)
+        } else {
+            changedText = editedRange
+        }
+        if editedRange.location < shownLines.location {
+            shownLines.location = max(0, shownLines.location + delta)
+        } else if editedRange.location <= NSMaxRange(shownLines) {
+            shownLines.length = max(0, shownLines.length + delta)
+        }
+    }
+}
+
+private final class CheckboxElement: NSAccessibilityElement {
+    var onPress: (() -> Void)?
+
+    override func accessibilityPerformPress() -> Bool {
+        onPress?()
+        return true
+    }
+}
+
+extension NSFont {
+    static func bold(_ font: NSFont) -> NSFont { NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
+}
