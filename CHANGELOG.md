@@ -13,6 +13,9 @@ All notable changes to MacNotes are listed here, newest first.
 - Drag the bottom right corner of a note to resize it. The text keeps its size.
 - Hide All Notes, and global shortcuts for new note (⌃⇧N), hide or show all (⌃⇧H) and library (⌃⇧L). They can be
   changed or turned off in Settings.
+- Right-click in a note to format text: bold, italic, headings, lists, checkboxes, links and more.
+- MacNotes looks for a new version at startup and offers to install it. You can turn this off in Settings, or check
+  yourself from the menu.
 - Markdown Help in the menu: everything you can write in a note, with examples and keys.
 - A setting for the padding around the text, from small to extra large.
 - An About page in Settings, and open at login (in the installed app).

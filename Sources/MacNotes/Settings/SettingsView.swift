@@ -53,6 +53,11 @@ private struct GeneralSettings: View {
                     if loginItem.needsApproval { Button("Open System Settings") { loginItem.openSystemSettings() } }
                 }
                 Toggle("Show icon in the Dock", isOn: $preferences.showDockIcon)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Check for updates at startup", isOn: $preferences.checksForUpdates)
+                    Text("Asks GitHub for the newest version. Nothing about you or your notes is sent.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             Section("New notes") {
                 Picker("Position", selection: $preferences.newNotePosition) {

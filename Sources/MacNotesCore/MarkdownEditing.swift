@@ -7,6 +7,11 @@ public struct TextEdit: Equatable, Sendable {
     public let selection: NSRange
 }
 
+/// What a whole line is.
+public enum LineStyle: Equatable, Sendable {
+    case plain, heading(Int), bullet, numbered, checkbox
+}
+
 public enum MarkdownEditing {
     /// Ticks or clears the checkbox on the line at `location`; nil if there is none.
     public static func toggleCheckbox(in text: String, at location: Int, selection: NSRange) -> TextEdit? {
@@ -64,6 +69,75 @@ public enum MarkdownEditing {
         return TextEdit(
             range: whole, replacement: result as String,
             selection: NSRange(location: whole.location + outer, length: result.length - 2 * outer))
+    }
+
+    /// Gives the selected lines a style in place of the one they have, or takes it away if all of them have it.
+    public static func toggleLines(in text: String, selection: NSRange, style: LineStyle) -> TextEdit {
+        let string = text as NSString
+        var lines = [contents(of: string, at: selection.location)]
+        while let last = lines.last, case let next = NSMaxRange(string.lineRange(for: last)), next < NSMaxRange(selection) {
+            lines.append(contents(of: string, at: next))
+        }
+        let whole = NSRange(location: lines[0].location, length: NSMaxRange(lines[lines.count - 1]) - lines[0].location)
+        // Empty lines between others stay empty.
+        if lines.count > 1 { lines.removeAll { string.substring(with: $0).allSatisfy(\.isWhitespace) } }
+        let markers = lines.map { marker(in: text, line: $0) }
+        let isOn = markers.allSatisfy { self.style(of: string.substring(with: $0)) == style }
+
+        let result = NSMutableString(string: string.substring(with: whole))
+        var firstMarker = 0
+        for (index, old) in markers.enumerated().reversed() {
+            let oldText = string.substring(with: old)
+            let new = isOn ? "" : newMarker(style, number: index + 1, replacing: oldText)
+            result.replaceCharacters(in: NSRange(location: old.location - whole.location, length: old.length), with: new)
+            firstMarker = (new as NSString).length
+        }
+        if selection.length > 0 {
+            let all = NSRange(location: whole.location, length: result.length)
+            return TextEdit(range: whole, replacement: result as String, selection: all)
+        }
+        // The cursor stays at the same place in the text, and after the marker.
+        let old = markers.first ?? NSRange(location: whole.location, length: 0)
+        let cursor = max(selection.location, NSMaxRange(old)) + firstMarker - old.length
+        return TextEdit(range: whole, replacement: result as String, selection: NSRange(location: cursor, length: 0))
+    }
+
+    /// Makes the selection a link, and selects the part that is still to be filled in.
+    public static func link(in text: String, selection: NSRange) -> TextEdit {
+        let selected = (text as NSString).substring(with: selection)
+        let isAddress = LinkPolicy.openableURL(selected) != nil
+        let title = isAddress || selected.isEmpty ? "link" : selected
+        let address = isAddress ? selected : "https://"
+        let start = selection.location + 1, length = (title as NSString).length
+        let rest = title == selected
+            ? NSRange(location: start + length + 2, length: (address as NSString).length) : NSRange(location: start, length: length)
+        return TextEdit(range: selection, replacement: "[\(title)](\(address))", selection: rest)
+    }
+
+    /// The heading or list marker of a line, after its indentation. Empty if there is none.
+    private static func marker(in text: String, line: NSRange) -> NSRange {
+        let string = text as NSString
+        var start = line.location
+        while start < NSMaxRange(line), isBlank(string.character(at: start)) { start += 1 }
+        let end = lineMarker.firstMatch(in: text, range: line).map { NSMaxRange($0.range) } ?? start
+        return NSRange(location: start, length: end - start)
+    }
+
+    private static func style(of marker: String) -> LineStyle {
+        if marker.isEmpty { return .plain }
+        if marker.hasPrefix("#") { return .heading(marker.filter { $0 == "#" }.count) }
+        if marker.contains("[") { return .checkbox }
+        return marker.first?.isNumber == true ? .numbered : .bullet
+    }
+
+    private static func newMarker(_ style: LineStyle, number: Int, replacing old: String) -> String {
+        switch style {
+        case .plain: ""
+        case .heading(let level): String(repeating: "#", count: level) + " "
+        case .bullet: "- "
+        case .numbered: "\(number). "
+        case .checkbox: old.contains("[") ? old : "- [ ] "
+        }
     }
 
     // Constant patterns, so they cannot fail.

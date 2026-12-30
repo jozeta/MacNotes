@@ -11,6 +11,10 @@ final class Preferences {
     var showDockIcon: Bool { didSet { save(showDockIcon, "showDockIcon") } }
     /// nil keeps notes in the trash until they are deleted by hand.
     var trashDays: Int? { didSet { save(trashDays ?? 0, "trashDays") } }
+    /// Looks for a new version when the app starts.
+    var checksForUpdates: Bool { didSet { save(checksForUpdates, "checksForUpdates") } }
+    /// A version the user does not want to be asked about again.
+    var skippedVersion: String? { didSet { save(skippedVersion, "skippedVersion") } }
     var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
@@ -27,6 +31,8 @@ final class Preferences {
         showDockIcon = load("showDockIcon") ?? false
         let days: Int = load("trashDays") ?? 30
         trashDays = days == 0 ? nil : days > 0 ? days : 30
+        checksForUpdates = load("checksForUpdates") ?? true
+        skippedVersion = load("skippedVersion")
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
         newNotePosition = load("newNotePosition") ?? .desktop

@@ -7,6 +7,7 @@ enum MainMenu {
         let main = NSMenu()
         main.addItem(submenu("MacNotes", [
             item("About MacNotes", #selector(AppController.showAbout(_:)), ""),
+            item("Check for Updates…", #selector(AppController.checkForUpdates(_:)), ""),
             .separator(),
             item("Settings…", #selector(AppController.showSettings(_:)), ","),
             .separator(),
@@ -30,11 +31,9 @@ enum MainMenu {
             .separator(),
             item("Search Notes", #selector(AppController.searchNotes(_:)), "f"),
         ]))
-        main.addItem(submenu("Format", [
-            item("Bold", #selector(NoteTextView.toggleBold(_:)), "b"),
-            item("Italic", #selector(NoteTextView.toggleItalic(_:)), "i"),
-            item("Tick or Clear Checkbox", #selector(NoteTextView.toggleCheckbox(_:)), "\r"),
-        ]))
+        let format = NSMenuItem(title: "Format", action: nil, keyEquivalent: "")
+        format.submenu = FormatMenu.make()
+        main.addItem(format)
         main.addItem(submenu("Help", [
             item("Markdown Help", #selector(AppController.showMarkdownHelp(_:)), ""),
         ]))

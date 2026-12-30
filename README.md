@@ -1,7 +1,8 @@
 # MacNotes
 
 Sticky notes for the Mac that live in the menu bar. Notes float above your other windows, each with its own look,
-and Markdown is formatted as you type. For quick reminders and small to-do lists. Everything stays on your Mac.
+and Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
+thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
 **Version:** 0.1.0 · **Status:** early development. Started 2026-12-30.
 

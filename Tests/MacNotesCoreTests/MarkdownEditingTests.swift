@@ -33,6 +33,37 @@ final class MarkdownEditingTests: XCTestCase {
         return apply(MarkdownEditing.toggleCheckbox(in: text, at: location, selection: selection), to: text)
     }
 
+    private func lines(_ marked: String, _ style: LineStyle) -> String? {
+        let (text, selection) = parse(marked)
+        return apply(MarkdownEditing.toggleLines(in: text, selection: selection, style: style), to: text)
+    }
+
+    func testLineStylesReplaceEachOther() {
+        for (before, style, after) in [
+            ("a|b", LineStyle.heading(1), "# a|b"), ("# a|b", .heading(2), "## a|b"), ("## a|b", .heading(2), "a|b"),
+            ("## a|b", .plain, "a|b"), ("- [x] a|b", .bullet, "- a|b"), ("- a|b", .checkbox, "- [ ] a|b"),
+            ("- [x] a|b", .checkbox, "a|b"), ("  - a|b", .numbered, "  1. a|b"), ("|", .checkbox, "- [ ] |"),
+            ("#| a", .bullet, "- |a"), ("x\na|\ny", .bullet, "x\n- a|\ny"),
+        ] { XCTAssertEqual(lines(before, style), after, before) }
+    }
+
+    func testLineStylesOnSeveralLines() {
+        XCTAssertEqual(lines("|a\n\n# b\nc|\nd", .numbered), "|1. a\n\n2. b\n3. c|\nd")
+        XCTAssertEqual(lines("a|a\r\n- [x] b|b", .checkbox), "|- [ ] aa\r\n- [x] bb|", "a tick is kept")
+        XCTAssertEqual(lines("|- a\n- b\n|c", .bullet), "|a\nb|\nc")
+        XCTAssertEqual(lines("|👩‍👧 å\nb|", .bullet), "|- 👩‍👧 å\n- b|")
+    }
+
+    func testLinks() {
+        func link(_ marked: String) -> String? {
+            let (text, selection) = parse(marked)
+            return apply(MarkdownEditing.link(in: text, selection: selection), to: text)
+        }
+        XCTAssertEqual(link("see |this| now"), "see [this](|https://|) now")
+        XCTAssertEqual(link("see |https://example.com| now"), "see [|link|](https://example.com) now")
+        XCTAssertEqual(link("a |b"), "a [|link|](https://)b")
+    }
+
     func testToggleCheckboxKeepsTheSelection() {
         XCTAssertEqual(toggle("x|y\n- [ ] a", at: 5), "x|y\n- [x] a")
         XCTAssertEqual(toggle("x|y\n  - [X] a", at: 12), "x|y\n  - [ ] a")

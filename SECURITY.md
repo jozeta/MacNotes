@@ -18,16 +18,17 @@ Only the latest version on the `main` branch receives security fixes.
 
 ### Assets
 
-The user's data and settings, and anything kept in the Keychain.
+The user's data and settings, and the developer's update key (in the Keychain of the developer's Mac, never in the app or the repo).
 
 ### Untrusted input
 
-Files the user opens or drops, pasted text and network responses.
+Note files changed by other apps, pasted text, links in notes, and what GitHub answers.
 
 ### Trust boundaries
 
-Sandboxed app ↔ user-chosen files and the network.
+The app ↔ its notes folder, which other apps can change, and GitHub, where updates come from. The app is not sandboxed.
 
 ### Top risks
 
-A crafted file crashing the parser or reading outside what the user picked: parse defensively.
+- A false update: archives are signed (Ed25519) together with their version, and checked before they are unpacked.
+- A crafted note: only `http`, `https` and `mailto` links open, and the parser has no recursion or slow patterns.

@@ -9,6 +9,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var libraryWindow: NSWindow?
     private var helpWindow: NSWindow?
+    private lazy var updater = Updater(preferences: preferences)
+    private lazy var updateWindow = UpdateWindow(updater: updater)
     private lazy var library = LibraryModel(store: store, actions: self)
     private let folder: URL
     private(set) var windows: [String: NoteWindowController] = [:]
@@ -57,6 +59,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }
+        checkForUpdatesAtStart()
     }
 
     /// Asks until the notes are read or the user quits. Going on without them would show an empty app.
@@ -322,6 +325,21 @@ extension AppController {
         case .hideAll: toggleAllNotes(nil)
         case .library: showLibrary(nil)
         }
+    }
+}
+
+// MARK: Updates
+
+extension AppController {
+    /// Not in a development build, which must not be replaced by a release.
+    private func checkForUpdatesAtStart() {
+        guard DataFolder.isInstalledApp else { return }
+        _ = updateWindow
+        Task { await updater.checkAtStart() }
+    }
+
+    @objc func checkForUpdates(_ sender: Any?) {
+        if DataFolder.isInstalledApp { updateWindow.checkNow() }
     }
 }
 

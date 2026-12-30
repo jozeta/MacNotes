@@ -30,6 +30,7 @@ enum MarkdownHelp {
     static let keys = [
         ("⌘B", "Bold"), ("⌘I", "Italic"), ("⌘↩", "Tick or clear the checkbox on the line"), ("⌘-click", "Open a link"),
         ("↩", "Continue a list; press it again to end the list"), ("⌘F", "Search all notes"),
+        ("Right-click", "Format the selected text"),
     ]
 
     static func makeWindow() -> NSWindow {

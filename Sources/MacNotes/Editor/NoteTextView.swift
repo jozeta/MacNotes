@@ -98,7 +98,7 @@ final class NoteTextView: NSTextView {
 
     private var textColorForStyle: NSColor { NotePaper(theme: style.theme, color: color).textColor }
     private var baseFont: NSFont { Self.font(for: style) }
-    private var baseAttributes: [NSAttributedString.Key: Any] {
+    var baseAttributes: [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.font: baseFont, .foregroundColor: textColorForStyle]
         if style.theme == .notebook {
             let paragraph = NSMutableParagraphStyle()
@@ -262,6 +262,20 @@ final class NoteTextView: NSTextView {
         }
     }
 
+    /// The usual menu, with formatting. Fonts and text direction cannot be kept in a plain text file.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let menu = super.menu(for: event)?.copy() as? NSMenu else { return nil }
+        for item in menu.items where Self.isForRichText(item) { menu.removeItem(item) }
+        for (one, next) in zip(menu.items, menu.items.dropFirst()) where one.isSeparatorItem && next.isSeparatorItem {
+            menu.removeItem(one)
+        }
+        let format = NSMenuItem(title: "Format", action: nil, keyEquivalent: "")
+        format.submenu = FormatMenu.make()
+        menu.insertItem(format, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+
     /// The boxes are drawn, so VoiceOver has to be told about them.
     override func accessibilityChildren() -> [Any]? {
         checkboxElements = checkboxes.map { box in
@@ -312,36 +326,6 @@ extension NoteTextView {
         layout.ensureLayout(for: textContainer)
         let used = layout.usedRect(for: textContainer).width + 2 * textContainerInset.width
         setFrameSize(NSSize(width: max(size.width, used.rounded(.up)), height: frame.height))
-    }
-}
-
-// MARK: Commands
-
-extension NoteTextView {
-    private func apply(_ edit: TextEdit) {
-        guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }
-        breakUndoCoalescing()
-        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
-        didChangeText()
-        breakUndoCoalescing()
-        setSelectedRange(edit.selection)
-    }
-
-    @objc func toggleBold(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "**")) }
-    @objc func toggleItalic(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "*")) }
-    @objc func toggleCheckbox(_ sender: Any?) { toggleCheckbox(at: selectedRange().location) }
-
-    private func toggleCheckbox(at index: Int) {
-        if let edit = MarkdownEditing.toggleCheckbox(in: string, at: index, selection: selectedRange()) { apply(edit) }
-    }
-
-    @discardableResult
-    func openLink(at index: Int) -> Bool {
-        guard let storage = textStorage, index < storage.length,
-              let address = storage.attribute(.noteLink, at: index, effectiveRange: nil) as? String,
-              let url = LinkPolicy.openableURL(address) else { return false }
-        openURL(url)
-        return true
     }
 }
 

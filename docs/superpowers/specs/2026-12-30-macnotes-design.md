@@ -20,7 +20,7 @@ so creating a note and typing in it must be instant, and checkboxes must be clic
 - From any app, one shortcut gives a new note with the cursor in it.
 - Notes feel like notes: four distinct themes, a choice of font, size and shadow, and a colour per note.
 - Nothing gets lost: hiding is not deleting, deleting can be undone, and text is stored as plain files.
-- Quiet: no Dock icon by default, note buttons only on hover, no network access.
+- Quiet: no Dock icon by default, note buttons only on hover, no network use but the update check.
 
 ### Not in the first version
 
@@ -168,6 +168,7 @@ colour, a search field and a + button.
 |---|---|---|
 | General | Open at login | Off |
 | General | Show icon in the Dock | Off |
+| General | Check for updates at startup | On |
 | General | Notes folder (Show in Finder) | - |
 | General | Empty trash after (7, 30, 90 days, never) | 30 days |
 | General | Position of new notes | Stuck to the desktop |
@@ -210,7 +211,10 @@ so tests never touch real notes **(call)**. The app starts without a Dock icon (
 
 ## Privacy and security
 
-No network access of its own, no analytics. Note text is untrusted when it comes from files or the clipboard: it is
+No analytics. The only network use is the update check: at startup (can be turned off) or from the menu, it asks GitHub
+for the latest release of `jozeta/MacNotes`. When the user agrees, it downloads the archive, checks an Ed25519 signature
+over the version and the contents, then the bundle id, version and code signature, replaces the app and restarts it.
+Older versions are never offered. The private key is only in the owner's keychain. Note text is untrusted when it comes from files or the clipboard: it is
 only styled, never run, and links are limited as above. The threat model goes in `SECURITY.md`.
 
 ## Testing

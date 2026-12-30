@@ -1,0 +1,175 @@
+import CryptoKit
+import MacNotesCore
+import XCTest
+@testable import MacNotes
+
+private final class FakeServer: UpdateServer, @unchecked Sendable {
+    var files: [String: Data] = [:]
+    var error: Error?
+    private(set) var requests: [String] = []
+
+    func data(from url: URL) async throws -> Data {
+        requests.append(url.lastPathComponent)
+        if let error { throw error }
+        guard let data = files[url.lastPathComponent] else { throw UpdateError.noRelease }
+        return data
+    }
+}
+
+@MainActor
+final class UpdaterTests: XCTestCase {
+    private let server = FakeServer()
+    private let key = Curve25519.Signing.PrivateKey()
+    private var folder: URL!
+    private var preferences: Preferences!
+    private var app: URL { folder.appending(path: "Applications/MacNotes.app") }
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-update-\(UUID().uuidString)")
+        let name = "macnotes-test-\(UUID().uuidString)"
+        preferences = Preferences(defaults: UserDefaults(suiteName: name)!)
+        addTeardownBlock { [folder] in
+            UserDefaults.standard.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: folder!)
+        }
+        try makeApp(at: app, version: "0.1.0")
+    }
+
+    /// A small signed bundle that stands in for the app.
+    private func makeApp(at url: URL, version: String, id: String = "local.macnotes", signed: Bool = true) throws {
+        let program = url.appending(path: "Contents/MacOS/MacNotes")
+        try FileManager.default.createDirectory(at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: program)
+        let info = [
+            "CFBundleIdentifier": id, "CFBundleExecutable": "MacNotes", "CFBundleShortVersionString": version,
+            "CFBundlePackageType": "APPL",
+        ]
+        try PropertyListEncoder().encode(info).write(to: url.appending(path: "Contents/Info.plist"))
+        if signed { try run("/usr/bin/codesign", "--force", "--sign", "-", url.path) }
+    }
+
+    private func run(_ tool: String, _ arguments: String...) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = arguments
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, tool)
+    }
+
+    private func publish(
+        _ version: String, contains inner: String? = nil, id: String = "local.macnotes", signed: Bool = true,
+        key: Curve25519.Signing.PrivateKey? = nil
+    ) throws {
+        let new = folder.appending(path: "new-\(UUID().uuidString)/MacNotes.app"), zip = folder.appending(path: "update.zip")
+        try makeApp(at: new, version: inner ?? version, id: id, signed: signed)
+        try run("/usr/bin/ditto", "-c", "-k", "--keepParent", new.path, zip.path)
+        let archive = try Data(contentsOf: zip), name = "MacNotes-\(version).zip"
+        let base = "https://github.com/jozeta/MacNotes/releases/download/v\(version)/"
+        server.files["latest"] = Data("""
+        {"tag_name":"v\(version)","body":"New things","draft":false,"prerelease":false,"assets":[
+        {"name":"\(name)","browser_download_url":"\(base)\(name)","size":\(archive.count)},
+        {"name":"\(name).sig","browser_download_url":"\(base)\(name).sig","size":64}]}
+        """.utf8)
+        server.files[name] = archive
+        server.files[name + ".sig"] = try UpdateSignature.sign(archive, version: AppVersion(version)!, key: key ?? self.key)
+    }
+
+    private func updater(_ restarts: @escaping () -> Void = {}) -> Updater {
+        Updater(
+            preferences: preferences, server: server, current: AppVersion("0.1.0"), app: app, publicKey: key.publicKey.rawRepresentation,
+            restart: restarts)
+    }
+
+    private func installedVersion() throws -> String? {
+        let data = try Data(contentsOf: app.appending(path: "Contents/Info.plist"))
+        return try PropertyListDecoder().decode([String: String].self, from: data)["CFBundleShortVersionString"]
+    }
+
+    func testFindingAndInstallingANewVersion() async throws {
+        try publish("0.2.0")
+        var restarts = 0
+        let updater = updater { restarts += 1 }
+        await updater.check(byUser: false)
+        guard case .available(let release) = updater.state else { return XCTFail("\(updater.state)") }
+        XCTAssertEqual(release.version.description, "0.2.0")
+        XCTAssertEqual(server.requests, ["latest"], "nothing is downloaded before the user agrees")
+        XCTAssertEqual(try installedVersion(), "0.1.0")
+        await updater.install()
+        XCTAssertEqual(try installedVersion(), "0.2.0")
+        XCTAssertEqual(restarts, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path), ["MacNotes.app"])
+    }
+
+    func testNothingUnexpectedIsInstalled() async throws {
+        let attempts: [(String, () throws -> Void)] = [
+            ("another key", { try self.publish("0.2.0", key: Curve25519.Signing.PrivateKey()) }),
+            ("changed archive", { try self.publish("0.2.0"); self.server.files["MacNotes-0.2.0.zip"]?.append(0) }),
+            ("no signature", { try self.publish("0.2.0"); self.server.files["MacNotes-0.2.0.zip.sig"] = Data() }),
+            ("another version inside", { try self.publish("0.2.0", contains: "0.0.9") }),
+            ("another app inside", { try self.publish("0.2.0", id: "com.example.other") }),
+            ("broken code signature", { try self.publish("0.2.0", signed: false) }),
+        ]
+        for (name, prepare) in attempts {
+            try prepare()
+            var restarts = 0
+            let updater = updater { restarts += 1 }
+            await updater.check(byUser: true)
+            await updater.install()
+            guard case .failed = updater.state else { return XCTFail("\(name): \(updater.state)") }
+            XCTAssertEqual(try installedVersion(), "0.1.0", name)
+            XCTAssertEqual(restarts, 0, name)
+        }
+    }
+
+    func testAnOlderOrTheSameVersionIsNotOffered() async throws {
+        for version in ["0.1.0", "0.0.9"] {
+            try publish(version)
+            let updater = updater()
+            await updater.check(byUser: false)
+            XCTAssertEqual(updater.state, .idle)
+            await updater.check(byUser: true)
+            XCTAssertEqual(updater.state, .upToDate)
+            await updater.install()
+            XCTAssertEqual(try installedVersion(), "0.1.0")
+        }
+    }
+
+    func testASkippedVersionIsOnlyOfferedWhenAsked() async throws {
+        try publish("0.2.0")
+        let updater = updater()
+        await updater.check(byUser: false)
+        updater.skip()
+        XCTAssertEqual(updater.state, .idle)
+        await updater.check(byUser: false)
+        XCTAssertEqual(updater.state, .idle)
+        await updater.check(byUser: true)
+        guard case .available = updater.state else { return XCTFail("\(updater.state)") }
+        try publish("0.3.0")
+        await updater.check(byUser: false)
+        guard case .available(let release) = updater.state else { return XCTFail("\(updater.state)") }
+        XCTAssertEqual(release.version.description, "0.3.0")
+    }
+
+    func testProblemsAreOnlyShownWhenTheUserAsked() async {
+        server.error = URLError(.notConnectedToInternet)
+        let updater = updater()
+        await updater.check(byUser: false)
+        XCTAssertEqual(updater.state, .idle)
+        await updater.check(byUser: true)
+        guard case .failed = updater.state else { return XCTFail("\(updater.state)") }
+    }
+
+    func testCheckingAtStartIsOnUnlessTurnedOff() async throws {
+        XCTAssertTrue(preferences.checksForUpdates)
+        try publish("0.2.0")
+        let updater = updater()
+        preferences.checksForUpdates = false
+        await updater.checkAtStart()
+        XCTAssertEqual(server.requests, [])
+        preferences.checksForUpdates = true
+        await updater.checkAtStart()
+        XCTAssertEqual(server.requests, ["latest"])
+    }
+}

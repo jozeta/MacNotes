@@ -178,6 +178,33 @@ final class NoteTextViewTests: XCTestCase {
         XCTAssertNotNil(element)
     }
 
+    private func formatMenu(_ view: NoteTextView) throws -> NSMenu {
+        let event = try XCTUnwrap(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: view.convert(NSPoint(x: 30, y: 10), to: nil), modifierFlags: [], timestamp: 0,
+            windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        let menu = try XCTUnwrap(view.menu(for: event))
+        for title in ["Font", "Layout Orientation"] { XCTAssertNil(menu.item(withTitle: title), "a note cannot keep it") }
+        XCTAssertGreaterThan(menu.items.count, 3, "the usual items are still there")
+        for (one, next) in zip(menu.items, menu.items.dropFirst()) { XCTAssertFalse(one.isSeparatorItem && next.isSeparatorItem) }
+        return try XCTUnwrap(menu.item(withTitle: "Format")?.submenu)
+    }
+
+    func testTheRightClickMenuFormatsTheSelection() throws {
+        for (title, result) in [
+            ("Bold", "**Call**"), ("Italic", "*Call*"), ("Strikethrough", "~~Call~~"), ("Code", "`Call`"), ("Large Heading", "# Call"),
+            ("Medium Heading", "## Call"), ("Small Heading", "### Call"), ("List", "- Call"), ("Numbered List", "1. Call"),
+            ("Checkbox", "- [ ] Call"), ("Link", "[Call](https://)"),
+        ] {
+            let view = editor("Call")
+            let item = try XCTUnwrap(formatMenu(view).item(withTitle: title), title)
+            view.setSelectedRange(NSRange(location: 0, length: 4))
+            XCTAssertTrue(view.tryToPerform(try XCTUnwrap(item.action), with: item))
+            XCTAssertEqual(view.string, result)
+            view.undoManager?.undo()
+            XCTAssertEqual(view.string, "Call", "undo \(title)")
+        }
+    }
+
     func testATextFromDiskCannotBeUndone() {
         let view = editor("a")
         type("b", in: view)

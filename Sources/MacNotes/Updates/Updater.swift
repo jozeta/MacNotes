@@ -1,0 +1,129 @@
+import AppKit
+import MacNotesCore
+import Observation
+
+protocol UpdateServer: Sendable {
+    func data(from url: URL) async throws -> Data
+}
+
+/// The app's only use of the network. No cookies, no cache, and nothing about the user or their notes is sent.
+struct GitHubServer: UpdateServer {
+    private final class OnlyHTTPS: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest
+        ) async -> URLRequest? { request.url?.scheme == "https" ? request : nil }
+    }
+
+    func data(from url: URL) async throws -> Data {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 30
+        let session = URLSession(configuration: configuration, delegate: OnlyHTTPS(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(from: url)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 404 { throw UpdateError.noRelease }
+        guard status == 200 else { throw UpdateError.badAnswer(status) }
+        return data
+    }
+}
+
+/// Looks for a new version, and installs it when the user agrees.
+@MainActor @Observable
+final class Updater {
+    enum State: Equatable {
+        case idle, checking, upToDate, available(Release), installing(Release), failed(String)
+    }
+
+    private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
+    let current: AppVersion?
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let server: UpdateServer
+    @ObservationIgnored private let app: URL
+    @ObservationIgnored private let publicKey: Data
+    @ObservationIgnored private let restart: () -> Void
+
+    init(preferences: Preferences, server: UpdateServer, current: AppVersion?, app: URL, publicKey: Data, restart: @escaping () -> Void) {
+        self.preferences = preferences
+        self.server = server
+        self.current = current
+        self.app = app
+        self.publicKey = publicKey
+        self.restart = restart
+    }
+
+    func checkAtStart() async {
+        if preferences.checksForUpdates { await check(byUser: false) }
+    }
+
+    /// Without the user asking, only a new version is worth showing.
+    func check(byUser: Bool) async {
+        if case .installing = state { return }
+        if byUser { state = .checking }
+        do {
+            let release = try Release(gitHub: try await server.data(from: Release.latest))
+            guard let current, release.version > current else { return state = byUser ? .upToDate : .idle }
+            let isSkipped = preferences.skippedVersion == release.version.description
+            state = isSkipped && !byUser ? .idle : .available(release)
+        } catch {
+            state = byUser ? .failed(Self.message(for: error)) : .idle
+        }
+    }
+
+    func install() async {
+        guard case .available(let release) = state else { return }
+        state = .installing(release)
+        do {
+            async let archive = server.data(from: release.archive)
+            async let signature = server.data(from: release.signature)
+            let (data, signatureData) = try await (archive, signature)
+            let app = app, publicKey = publicKey
+            try await Task.detached {
+                try UpdateInstaller.install(data, signature: signatureData, version: release.version, publicKey: publicKey, over: app)
+            }.value
+            restart()
+        } catch {
+            state = .failed(Self.message(for: error))
+        }
+    }
+
+    func skip() {
+        if case .available(let release) = state { preferences.skippedVersion = release.version.description }
+        state = .idle
+    }
+
+    func close() {
+        if case .installing = state { return }
+        state = .idle
+    }
+
+    private static func message(for error: Error) -> String {
+        error is Release.Problem ? "The newest version on GitHub is not complete. Try again later." : error.localizedDescription
+    }
+}
+
+extension Updater {
+    /// Only the developer has the private key that belongs to this one.
+    private static let publicKey = Data(base64Encoded: "TG7KuiIX4u1DDIx30Ul/yzg7UCpxeJnfde3m28IvW4U=") ?? Data()
+
+    convenience init(preferences: Preferences) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        self.init(
+            preferences: preferences, server: GitHubServer(), current: version.flatMap(AppVersion.init), app: Bundle.main.bundleURL,
+            publicKey: Self.publicKey, restart: Self.restart)
+    }
+
+    /// Quits normally, so that everything is saved, and opens the new version once this one is gone.
+    private static func restart() {
+        let wait = Process()
+        wait.executableURL = URL(filePath: "/bin/sh")
+        wait.arguments = [
+            "-c", #"for _ in $(seq 300); do kill -0 "$1" 2>/dev/null || exec /usr/bin/open "$2"; sleep 0.2; done"#, "sh",
+            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath,
+        ]
+        try? wait.run()
+        NSApp.terminate(nil)
+    }
+}

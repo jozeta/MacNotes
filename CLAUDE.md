@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 A sticky notes app that lives in the Mac's menu bar: notes on the desktop with four themes, a colour per note and alarms, Markdown styled
-as you type, and a library for hidden notes. Personal app, macOS 14+, no network access, no third-party packages.
+as you type, and a library for hidden notes. Personal app, macOS 14+, no third-party packages. The only network use is the update check
+(`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
 Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.
 **Status:** designed, not built; the source is still the starter scaffold.
@@ -31,6 +32,8 @@ swiftlint           # if installed (brew install swiftlint)
 
 - `Package.swift`: SwiftPM manifest (macOS 14+)
 - `Sources/MacNotes/`: the app (views and windows)
+- `make-release.sh`: builds and signs the files of a GitHub release (tag `v` + `VERSION`), publishes nothing;
+  `Sources/ReleaseTool/`: the signing. Never make a second key: installed copies would refuse all later updates
 - `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests

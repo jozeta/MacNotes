@@ -40,6 +40,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
         menu.addItem(item("Markdown Help", #selector(AppController.showMarkdownHelp(_:))))
         menu.addItem(item("About MacNotes", #selector(AppController.showAbout(_:))))
+        let updates = item("Check for Updates…", #selector(AppController.checkForUpdates(_:)))
+        updates.isEnabled = DataFolder.isInstalledApp
+        menu.addItem(updates)
         menu.addItem(item("Quit MacNotes", #selector(AppController.quit(_:)), key: "q"))
     }
 
