@@ -34,4 +34,9 @@ final class MarkdownHelpTests: XCTestCase {
         }
         XCTAssertNotNil(item("Markdown Help", in: menu))
     }
+
+    /// Without a Dock icon the menu at the top is not visible, so the help must tell how to do without the mouse.
+    func testKeysForTheNoteItselfAreExplained() {
+        XCTAssertTrue(["⌥⌘M", "⌘W"].allSatisfy(MarkdownHelp.keys.map(\.0).contains))
+    }
 }

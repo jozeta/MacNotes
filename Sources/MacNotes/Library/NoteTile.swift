@@ -22,7 +22,7 @@ struct NoteTile: View {
             }
             .font(.caption)
             .labelStyle(TightLabelStyle())
-            .opacity(0.8)
+            .opacity(NoteColors.textOpacity(0.8, on: note.color, contrast: 4.5))
         }
         .foregroundStyle(isDark ? Color.black : .white)
         .padding(12)

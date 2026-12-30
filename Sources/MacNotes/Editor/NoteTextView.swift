@@ -96,7 +96,8 @@ final class NoteTextView: NSTextView {
     /// The distance between the ruled lines of a notebook.
     var lineHeight: CGFloat { (style.fontSize * 1.7).rounded() }
 
-    private var textColorForStyle: NSColor { NotePaper(theme: style.theme, color: color).textColor }
+    private var paper: NotePaper { NotePaper(theme: style.theme, color: color) }
+    private var textColorForStyle: NSColor { paper.textColor }
     private var baseFont: NSFont { Self.font(for: style) }
     var baseAttributes: [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.font: baseFont, .foregroundColor: textColorForStyle]
@@ -176,13 +177,13 @@ final class NoteTextView: NSTextView {
             storage.addAttributes([.noteLink: address, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
         case .symbol:
             let isShown = NSLocationInRange(range.location, shownLines)
-            storage.addAttributes(isShown ? [.foregroundColor: color.withAlphaComponent(0.5)] : [.hiddenSymbol: true], range: range)
+            storage.addAttributes(isShown ? [.foregroundColor: paper.fadedTextColor(0.5)] : [.hiddenSymbol: true], range: range)
         case .bullet: storage.addAttribute(.bullet, value: true, range: range)
         case .number: break
         case .checkbox(let isTicked): storage.addAttribute(.checkbox, value: isTicked, range: range)
         case .doneItem:
             storage.addAttributes(
-                [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: color.withAlphaComponent(0.65)], range: range)
+                [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: paper.fadedTextColor(0.65)], range: range)
         }
     }
 

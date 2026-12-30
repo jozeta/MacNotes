@@ -31,6 +31,8 @@ enum MarkdownHelp {
         ("⌘B", "Bold"), ("⌘I", "Italic"), ("⌘↩", "Tick or clear the checkbox on the line"), ("⌘-click", "Open a link"),
         ("↩", "Continue a list; press it again to end the list"), ("⌘F", "Search all notes"),
         ("Right-click", "Format the selected text"),
+        ("⌥⌘M", "Open the note’s menu"),
+        ("⌘W", "Hide the note"),
     ]
 
     static func makeWindow() -> NSWindow {
@@ -65,7 +67,6 @@ private struct MarkdownHelpView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
             Divider()
@@ -76,7 +77,6 @@ private struct MarkdownHelpView: View {
                         Text(key).font(.body.monospaced())
                         Text(text)
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
         }

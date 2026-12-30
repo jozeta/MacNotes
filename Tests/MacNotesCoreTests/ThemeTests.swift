@@ -86,4 +86,18 @@ final class ThemeTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(contrast, 4.5, "\(color)")
         }
     }
+
+    /// Faded text must still be readable: 4.5:1 for text, 3:1 for buttons (WCAG 2.1 AA).
+    func testFadedTextIsReadable() {
+        let grey = RGB(hex: 0x757575), red = RGB(hex: 0xD02020), night = RGB(hex: 0x1B1B1B)
+        for color in NoteColors.presets.map(\.rgb) + [grey, red, night] {
+            for minimum in [3, 4.5] {
+                let opacity = NoteColors.textOpacity(0.5, on: color, contrast: minimum)
+                XCTAssertGreaterThanOrEqual(NoteColors.textContrast(on: color, opacity: opacity), minimum, "\(color)")
+                XCTAssertTrue((0.5...1).contains(opacity))
+            }
+        }
+        XCTAssertEqual(NoteColors.textOpacity(0.9, on: .yellow, contrast: 4.5), 0.9, "enough already")
+        XCTAssertEqual(NoteColors.textContrast(on: RGB(hex: 0xFFFFFF), opacity: 1), 21, accuracy: 0.01)
+    }
 }

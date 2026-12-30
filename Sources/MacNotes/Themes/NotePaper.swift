@@ -11,6 +11,11 @@ struct NotePaper {
     /// The colour of text and symbols on this paper.
     var textColor: NSColor { NoteColors.textIsDark(on: Theme.paper(theme, color: color)) ? .black : .white }
 
+    /// The text colour, fainter but still readable.
+    func fadedTextColor(_ opacity: Double, contrast: Double = 4.5) -> NSColor {
+        textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: Theme.paper(theme, color: color), contrast: contrast))
+    }
+
     /// The outline of the paper. y goes up.
     func outline(in rect: CGRect) -> NSBezierPath {
         switch theme {

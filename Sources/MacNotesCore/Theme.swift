@@ -117,8 +117,27 @@ public enum NoteColors {
 
     /// Whether black text has a better contrast than white on the colour (WCAG 2 relative luminance).
     public static func textIsDark(on color: RGB) -> Bool {
-        let luminance = 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+        let luminance = luminance(color)
         return (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05)
+    }
+
+    /// The contrast between the colour and its black or white text at an opacity.
+    public static func textContrast(on color: RGB, opacity: Double) -> Double {
+        let text: Double = textIsDark(on: color) ? 0 : 1
+        func mix(_ part: Double) -> Double { text * opacity + part * (1 - opacity) }
+        let paper = luminance(color), ink = luminance(RGB(red: mix(color.red), green: mix(color.green), blue: mix(color.blue)))
+        return (max(paper, ink) + 0.05) / (min(paper, ink) + 0.05)
+    }
+
+    /// The wanted opacity, or as much more as the text needs to be readable.
+    public static func textOpacity(_ wanted: Double, on color: RGB, contrast: Double) -> Double {
+        var opacity = wanted
+        while opacity < 1, textContrast(on: color, opacity: opacity) < contrast { opacity = min(opacity + 0.02, 1) }
+        return opacity
+    }
+
+    private static func luminance(_ color: RGB) -> Double {
+        0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
     }
 
     private static func linear(_ part: Double) -> Double {

@@ -163,8 +163,8 @@ final class NoteContentView: NSView {
     func apply(_ paper: NotePaper, padding: NotePadding) {
         bottomMargin?.constant = padding.points - NoteTextView.inset(for: padding).height
         paperView.paper = paper
-        strip.setTint(paper.textColor.withAlphaComponent(0.7))
-        resizeHandle.tint = paper.textColor.withAlphaComponent(0.5)
+        strip.setTint(paper.fadedTextColor(0.7, contrast: 3))
+        resizeHandle.tint = paper.fadedTextColor(0.5, contrast: 3)
     }
 
     /// A click in the margin is meant for the text.
