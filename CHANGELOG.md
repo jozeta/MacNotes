@@ -4,9 +4,12 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.4.0 (2026-12-30)
+
 - Labels can set properties of a note: its position, colour, group and alarm, and whether it is pinned or folded. Choose them with the
   sliders next to a label in Settings → Labels. A note goes back to how it was when it loses the label.
 - Choosing a custom alarm for a note no longer brings the library or settings in front of other apps.
+- The library no longer stays filtered by a label that you have deleted.
 
 ## 0.3.1 (2026-12-30)
 
