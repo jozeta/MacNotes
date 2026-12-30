@@ -297,8 +297,8 @@ public final class NoteStore {
             return
         }
         // It does not follow the app of the note.
-        let position = note.isOnTopForApp ? .desktop : note.position
-        notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: position, color: note.color))
+        notes.append(Note(
+            id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.chosenPosition, color: note.color))
         knownContents[id] = outside.data
         libraryIsUnsaved = true
     }
@@ -313,10 +313,9 @@ extension NoteStore {
         let original = notes[index]
         let copy = create(text: original.text, color: original.color, position: original.position)
         update(copy.id) {
-            $0.app = original.app
-            $0.isOnTopForApp = original.isOnTopForApp
+            ($0.app, $0.isOnTopForApp) = (original.app, original.isOnTopForApp)
             $0.group = original.group
-            $0.label = original.label
+            ($0.label, $0.labelChange) = (original.label, original.labelChange)
         }
         return self.index(of: copy.id).map { notes[$0] }
     }

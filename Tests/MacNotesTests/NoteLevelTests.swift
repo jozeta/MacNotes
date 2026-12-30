@@ -174,6 +174,11 @@ final class NoteLevelTests: XCTestCase {
         XCTAssertTrue(stepBack(true, colors, [panel, settings]), "for the colour of a label")
         XCTAssertFalse(stepBack(true, colors, [panel, settings], colorsNote: true), "the library behind other apps is not used")
         XCTAssertTrue(stepBack(true, settings, [panel, settings], colorsNote: true))
+        let popover = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        popover.isReleasedWhenClosed = false
+        panel.addChildWindow(popover, ordered: .above)
+        XCTAssertFalse(stepBack(true, popover, [panel, settings]), "the alarm of a note is chosen")
+        panel.removeChildWindow(popover)
         XCTAssertTrue(stepBack(true, settings, [panel, panel.shadowPanel, settings]))
         XCTAssertFalse(stepBack(true, panel, [panel, settings]), "the note is used")
         XCTAssertFalse(stepBack(false, nil, [panel, settings]), "another app is used")

@@ -99,6 +99,11 @@ Open them from the menu bar icon → **Settings…**
 | Note Style | Word wrap | Continues long lines on the next line. When off, you scroll sideways | On |
 | Note Style | Default colour | The colour of new notes: six to choose from, or any other | Yellow |
 | Labels | Colour and name | Changes all notes with that label. Up to 12 labels | Urgent, Important, In Progress, Waiting, Done |
+| Labels | Position | Always on Top, Stick to Desktop or Normal Window, for a note that gets the label | Don’t Change |
+| Labels | Note colour | One of the six standard colours, for a note that gets the label | Don’t Change |
+| Labels | Group | Work or Home, for a note that gets the label | Don’t Change |
+| Labels | Alarm | In 15 minutes, in 1 hour or tomorrow at 09:00, for a note without an alarm that gets the label | Don’t Change |
+| Labels | Pin in the library, Fold to its title | For a note that gets the label | Off |
 | Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones | |
 | Shortcuts | New note | Works in every app | ⌃⇧N |
 | Shortcuts | Hide or show all notes | Works in every app | ⌃⇧H |
@@ -127,6 +132,9 @@ Open them from the menu bar icon → **Settings…**
   and more.
 - **Label a note:** **⋯ → Label**, or click the ribbon to choose another. **Edit Labels…** there opens the settings, where you
   change names and colours and add your own.
+- **Let a label do more:** in **Settings → Labels**, click the sliders next to a label. You can let it put a note on top, give it a
+  colour, group or alarm, pin it, or fold it. This happens when a note gets the label. When the label is changed or removed, the
+  note goes back to how it was, except for what you changed yourself. An alarm stays.
 - **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note
   comes to the front with a sound until you click **Dismiss**, or **Snooze** for ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
   due while MacNotes was closed rings the next time it starts.

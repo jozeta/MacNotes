@@ -17,14 +17,17 @@ extension AppController {
     @objc private func ownWindowsChanged() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            let colorsNote = colorNoteID.map { self.windows[$0] != nil } ?? false
             setNotesStepBack(Self.notesStepBack(
-                isActive: NSApp.isActive, key: NSApp.keyWindow, windows: NSApp.windows, colorsNote: colorNoteID != nil))
+                isActive: NSApp.isActive, key: NSApp.keyWindow, windows: NSApp.windows, colorsNote: colorsNote))
         }
     }
 
     /// `colorsNote` is whether the colour panel is open for a note.
     static func notesStepBack(isActive: Bool, key: NSWindow?, windows: [NSWindow], colorsNote: Bool) -> Bool {
-        let isNoteUsed = key is NotePanel || (colorsNote && key is NSColorPanel)
+        // Its popovers and alerts belong to it.
+        let isOfNote = key is NotePanel || key?.parent is NotePanel || key?.sheetParent is NotePanel
+        let isNoteUsed = isOfNote || (colorsNote && key is NSColorPanel)
         return isActive && !isNoteUsed && windows.contains { isMainWindow($0) && $0.isVisible && $0.level == .normal }
     }
 

@@ -5,14 +5,22 @@ import SwiftUI
 struct LabelSettings: View {
     @Bindable var preferences: Preferences
     let chooseColor: (NoteLabel) -> Void
+    /// The label whose properties are shown.
+    @State var openLabel: String?
 
     var body: some View {
         Form {
             Section {
                 if preferences.labels.isEmpty { Text("No labels").foregroundStyle(.secondary) }
-                ForEach(preferences.labels) { label in row(label) }
+                ForEach(preferences.labels) { label in
+                    row(label)
+                    if openLabel == label.id { LabelProperties(label: binding(label)) }
+                }
             } footer: {
-                Text("Choose a note’s label under Label in its ⋯ menu. A change here changes all notes with that label.")
+                Text("""
+                    Choose a note’s label under Label in its ⋯ menu. A new name or colour changes all notes with that label. \
+                    Its properties are set when a note gets the label, and taken back when it loses it.
+                    """)
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
@@ -26,6 +34,8 @@ struct LabelSettings: View {
             }
         }
         .formStyle(.grouped)
+        // Scrolls when it is longer: the window must fit on a small screen.
+        .frame(maxHeight: 620)
     }
 
     private func row(_ label: NoteLabel) -> some View {
@@ -43,10 +53,23 @@ struct LabelSettings: View {
             TextField("Name", text: name(of: label.id), prompt: Text("Name"))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
+            Button { openLabel = openLabel == label.id ? nil : label.id } label: { Image(systemName: "slider.horizontal.3") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(label.hasProperties || openLabel == label.id ? Color.accentColor : .secondary)
+                .help(openLabel == label.id ? "Hide the properties" : "Show the properties")
+                .accessibilityLabel("Properties of \(label.title)")
+                .accessibilityValue(openLabel == label.id ? "Shown" : "Hidden")
             Button { preferences.labels.removeAll { $0.id == label.id } } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.borderless)
                 .help("Delete this label")
                 .accessibilityLabel("Delete \(label.title)")
+        }
+    }
+
+    private func binding(_ label: NoteLabel) -> Binding<NoteLabel> {
+        Binding { preferences.labels.first { $0.id == label.id } ?? label } set: { new in
+            guard let index = preferences.labels.firstIndex(where: { $0.id == label.id }) else { return }
+            preferences.labels[index] = new
         }
     }
 
@@ -57,6 +80,48 @@ struct LabelSettings: View {
             preferences.labels[index].name = name
         }
     }
+}
+
+/// What a note gets together with the label.
+private struct LabelProperties: View {
+    @Binding var label: NoteLabel
+
+    var body: some View {
+        Picker("Position", selection: $label.traits.position) {
+            unchanged(PositionMode?.none)
+            Text("Always on Top").tag(PositionMode?.some(.onTop))
+            Text("Stick to Desktop").tag(PositionMode?.some(.desktop))
+            Text("Normal Window").tag(PositionMode?.some(.normal))
+        }
+        Picker("Note colour", selection: $label.traits.color) {
+            unchanged(RGB?.none)
+            ForEach(NoteColors.presets, id: \.name) { name, color in
+                Label { Text(name) } icon: { Image(nsImage: NoteMenu.swatch(color)) }.tag(RGB?.some(color))
+            }
+        }
+        Picker("Group", selection: $label.traits.group) {
+            unchanged(NoteGroup?.none)
+            ForEach(NoteGroup.allCases, id: \.self) { Text($0.title).tag(NoteGroup?.some($0)) }
+        }
+        Picker("Alarm", selection: $label.alarm) {
+            unchanged(AlarmPreset?.none)
+            ForEach(AlarmPreset.allCases, id: \.self) { Text($0.title).tag(AlarmPreset?.some($0)) }
+        }
+        .help("Only for a note that has no alarm yet")
+        Toggle("Pin in the library", isOn: isSet(\.isPinned))
+        Toggle("Fold to its title", isOn: isSet(\.isFolded))
+    }
+
+    private func unchanged<Value: Hashable>(_ none: Value) -> some View { Text("Don’t Change").tag(none) }
+
+    /// Off leaves the note as it is.
+    private func isSet(_ property: WritableKeyPath<NoteTraits, Bool?>) -> Binding<Bool> {
+        Binding { label.traits[keyPath: property] == true } set: { label.traits[keyPath: property] = $0 ? true : nil }
+    }
+}
+
+private extension NoteLabel {
+    var hasProperties: Bool { traits != NoteTraits() || alarm != nil }
 }
 
 extension Preferences {

@@ -206,6 +206,25 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertGreaterThan(hide.minX, 150, "not under the ribbon")
     }
 
+    func testALabelFromTheMenuSetsItsProperties() throws {
+        let labels = controller.preferences.labels
+        defer { controller.preferences.labels = labels }
+        controller.preferences.labels[0].traits = NoteTraits(position: .onTop, group: .work, isFolded: true)
+        let note = try note(), item = NSMenuItem()
+        controller.visibility.group = .home
+        item.representedObject = controller.preferences.labels[0]
+        note.setLabel(item)
+        XCTAssertEqual(note.window?.level, .floating)
+        XCTAssertTrue(note.content.isFolded)
+        XCTAssertTrue(isVisible(note), "until the group is changed, to see what was chosen")
+        item.representedObject = nil
+        note.setLabel(item)
+        XCTAssertEqual(saved(note).position, .desktop)
+        XCTAssertNotEqual(note.window?.level, .floating)
+        XCTAssertFalse(note.content.isFolded)
+        XCTAssertNil(saved(note).group)
+    }
+
     func testAFoldedNoteSaysItsLabelInTheStrip() throws {
         let note = try note("Trip")
         controller.change(note.id) { $0.label = "urgent" }

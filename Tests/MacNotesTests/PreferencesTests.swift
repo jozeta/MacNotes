@@ -1,4 +1,5 @@
 import MacNotesCore
+import SwiftUI
 import XCTest
 @testable import MacNotes
 
@@ -17,6 +18,23 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.noteStyle, .standard)
         XCTAssertEqual(preferences.newNoteColor, .yellow)
         XCTAssertEqual(preferences.newNotePosition, .desktop)
+    }
+
+    func testManyLabelsFitOnASmallScreen() {
+        let defaults = UserDefaults(suiteName: "macnotes-many-labels")!
+        defer { defaults.removePersistentDomain(forName: "macnotes-many-labels") }
+        let preferences = Preferences(defaults: defaults)
+        func height() -> CGFloat {
+            let view = LabelSettings(preferences: preferences, chooseColor: { _ in }, openLabel: "urgent")
+            let host = NSHostingController(rootView: view.frame(width: 480).fixedSize(horizontal: false, vertical: true))
+            host.view.layoutSubtreeIfNeeded()
+            return host.view.fittingSize.height
+        }
+        let few = height()
+        for _ in 0..<20 { preferences.addLabel() }
+        XCTAssertGreaterThan(height(), 400)
+        XCTAssertLessThanOrEqual(height(), 640)
+        XCTAssertLessThanOrEqual(few, height())
     }
 
     func testLabelsAreKeptAndCanBeRestored() {

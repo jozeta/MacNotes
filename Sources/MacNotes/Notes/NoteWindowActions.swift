@@ -80,17 +80,7 @@ extension NoteWindowController {
         // Still visible until the next change of app, to see what was chosen.
         controller.visibility.open(id)
         let goesToDesktop = app == nil && note.isOnTopForApp
-        controller.change(id) {
-            $0.app = app
-            // Below all windows, the app itself would cover the note.
-            if app != nil, $0.position == .desktop {
-                $0.position = .onTop
-                $0.isOnTopForApp = true
-            } else if goesToDesktop {
-                $0.position = .desktop
-                $0.isOnTopForApp = false
-            }
-        }
+        controller.change(id) { $0.follow(app) }
         if goesToDesktop { giveKeyboardBack() }
     }
 
@@ -99,7 +89,14 @@ extension NoteWindowController {
         controller.change(id) { $0.group = sender.representedObject as? NoteGroup }
     }
 
-    @objc func setLabel(_ sender: NSMenuItem) { controller.change(id) { $0.label = (sender.representedObject as? NoteLabel)?.id } }
+    @objc func setLabel(_ sender: NSMenuItem) {
+        // Still visible if the label puts it in a group that is not shown, to see what was chosen.
+        controller.visibility.open(id)
+        let old = note.position
+        controller.change(id) { $0.setLabel(sender.representedObject as? NoteLabel, now: .now) }
+        if note.position == .desktop, old != .desktop { giveKeyboardBack() }
+    }
+
     @objc func editLabels() { controller.showLabelSettings() }
 
     func showLabelMenu() {

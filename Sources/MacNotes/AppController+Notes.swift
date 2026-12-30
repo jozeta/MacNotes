@@ -66,6 +66,7 @@ extension AppController {
             preferences.labels[index].color = color
         }
         colors.show()
+        updateWindows()
     }
 
     func showLabelSettings() {

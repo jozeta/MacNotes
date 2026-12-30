@@ -26,6 +26,7 @@ struct LibraryFile: Codable {
         let app: FollowedApp?
         let group: String?
         let label: String?
+        let labelChange: LabelChange?
         /// Of the text as it was last saved, to notice changes made while the app was not running.
         let textHash: String?
 
@@ -48,6 +49,7 @@ struct LibraryFile: Codable {
             app = note.app
             group = note.group?.rawValue
             label = note.label
+            labelChange = note.labelChange
             textHash = savedText.map(Self.hash)
         }
 
@@ -68,6 +70,7 @@ struct LibraryFile: Codable {
             note.isOnTopForApp = isOnTopForApp ?? false
             note.group = group.flatMap(NoteGroup.init)
             note.label = label
+            note.labelChange = labelChange
             return note
         }
 

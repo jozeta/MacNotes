@@ -1,6 +1,6 @@
 import Foundation
 
-public enum AlarmPreset: Int, CaseIterable, Sendable {
+public enum AlarmPreset: Int, Codable, CaseIterable, Sendable {
     case in15Minutes, in1Hour, tomorrowMorning
 
     public var title: String {

@@ -21,7 +21,7 @@ public struct FollowedApp: Codable, Hashable, Sendable {
 }
 
 /// For showing only some notes, by hand or with a Focus.
-public enum NoteGroup: String, CaseIterable, Sendable {
+public enum NoteGroup: String, Codable, CaseIterable, Sendable {
     case work, home
 
     public var title: String { self == .work ? "Work" : "Home" }
@@ -58,6 +58,7 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var group: NoteGroup?
     /// The id of a `NoteLabel`. It may have been deleted since.
     public var label: String?
+    var labelChange: LabelChange?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,

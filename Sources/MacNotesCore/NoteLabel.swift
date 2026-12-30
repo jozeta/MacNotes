@@ -5,11 +5,25 @@ public struct NoteLabel: Codable, Hashable, Identifiable, Sendable {
     public let id: String
     public var name: String
     public var color: RGB
+    /// Set on a note when it gets this label.
+    public var traits = NoteTraits()
+    /// For a note without an alarm.
+    public var alarm: AlarmPreset?
 
     public init(id: String = UUID().uuidString, name: String, color: RGB) {
         self.id = id
         self.name = name
         self.color = color
+    }
+
+    /// The last two are missing before 0.4.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        color = try values.decode(RGB.self, forKey: .color)
+        traits = (try? values.decode(NoteTraits.self, forKey: .traits)) ?? NoteTraits()
+        alarm = try? values.decode(AlarmPreset.self, forKey: .alarm)
     }
 
     /// More than this does not fit in the settings, and makes no sense on a ribbon.
