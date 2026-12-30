@@ -4,6 +4,8 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.3.1 (2026-12-30)
+
 - A label no longer pushes the text of a note down. The lines beside the ribbon are indented instead.
 - The ribbon is matt instead of shiny.
 

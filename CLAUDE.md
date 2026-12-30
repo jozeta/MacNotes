@@ -9,7 +9,7 @@ as you type, and a library for hidden notes. Personal app, macOS 14+, no third-p
 (`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
 Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.
-**Status:** 0.3.0 is the first released version. Decisions for it: `docs/superpowers/plans/2026-12-30-macnotes-0.3.md`.
+**Status:** 0.3.0 was the first released version. Decisions for it: `docs/superpowers/plans/2026-12-30-macnotes-0.3.md`.
 
 Project type: Swift / macOS app. Created 2026-12-30. **Keep this file up to date** as the project takes shape:
 replace the starter sections below with the real commands, architecture and rules once they exist.
@@ -68,7 +68,7 @@ system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one styl
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.3.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.3.1 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".
