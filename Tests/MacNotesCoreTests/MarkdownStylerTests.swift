@@ -93,6 +93,17 @@ final class MarkdownStylerTests: XCTestCase {
         XCTAssertEqual(MarkdownStyler.spans(in: "**a**", range: NSRange(location: 50, length: 3)), [])
     }
 
+    /// A note like this must not crash the app, which would then crash at every start.
+    func testExtremeNestingIsHarmless() {
+        let depth = 20000
+        let start = Date()
+        for (open, close) in [("[", "](https://a.b)"), ("**a *b ", " c* d**"), ("~~a **b ", " c** d~~"), ("*a _b ", " c_ d*")] {
+            let text = String(repeating: open, count: depth) + "x" + String(repeating: close, count: depth)
+            XCTAssertFalse(MarkdownStyler.spans(in: text).isEmpty)
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+    }
+
     func testLongTextsAreFast() {
         let list = String(repeating: "- [x] some **bold** text\n", count: 8000)
         let openers = String(repeating: "*a [b _c ~~d ", count: 16000)

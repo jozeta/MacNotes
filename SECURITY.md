@@ -31,4 +31,5 @@ The app ↔ its notes folder, which other apps can change, and GitHub, where upd
 ### Top risks
 
 - A false update: archives are signed (Ed25519) together with their version, and checked before they are unpacked.
-- A crafted note: only `http`, `https` and `mailto` links open, and the parser has no recursion or slow patterns.
+- A crafted note: only `http`, `https` and `mailto` links open, and extreme nesting or length
+  neither crashes nor blocks the parser (tested).
