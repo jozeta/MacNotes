@@ -4,9 +4,11 @@ import XCTest
 /// What happens when files change, move or vanish behind the app's back.
 @MainActor
 final class NoteStoreSafetyTests: XCTestCase {
+    private let pink = RGB(hex: 0xFFB3C7)
+
     private func saved(_ texts: [String], _ fixture: StoreFixture) throws -> (NoteStore, [String]) {
         let store = try fixture.loadedStore()
-        let ids = texts.map { store.create(text: $0, style: NoteStyle(theme: .cartoon), position: .onTop).id }
+        let ids = texts.map { store.create(text: $0, color: pink, position: .onTop).id }
         store.flush()
         return (store, ids)
     }
@@ -58,24 +60,24 @@ final class NoteStoreSafetyTests: XCTestCase {
             store.setText("mine", for: ids[0])
             store.reloadChangedFiles()
             XCTAssertEqual(store.notes.map(\.id), [newID])
-            XCTAssertEqual(store.notes[0].style.theme, .cartoon)
+            XCTAssertEqual(store.notes[0].color, pink)
             store.flush()
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: fixture.files.path), [newID + ".md"])
             XCTAssertEqual(try fixture.read(newID), "mine")
         }
     }
 
-    func testAMissingNotesFolderKeepsTheStyles() throws {
+    func testAMissingNotesFolderKeepsTheColours() throws {
         let fixture = StoreFixture(self), (_, ids) = try saved(["a"], fixture)
         let elsewhere = fixture.folder.appending(path: "elsewhere")
         try FileManager.default.moveItem(at: fixture.files, to: elsewhere)
         let store = try fixture.loadedStore()
         XCTAssertEqual(store.notices, [.notesFolderMissing])
-        store.create(text: "new", style: .standard, position: .onTop)
+        store.create(text: "new", color: .yellow, position: .onTop)
         store.flush()
         try FileManager.default.moveItem(at: elsewhere.appending(path: ids[0] + ".md"), to: fixture.file(ids[0]))
         let note = try fixture.loadedStore().notes.first { $0.id == ids[0] }
-        XCTAssertEqual(note?.style.theme, .cartoon)
+        XCTAssertEqual(note?.color, pink)
         XCTAssertEqual(note?.state, .onScreen)
     }
 

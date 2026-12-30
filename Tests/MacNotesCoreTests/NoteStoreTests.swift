@@ -5,8 +5,8 @@ import XCTest
 final class NoteStoreTests: XCTestCase {
     func testANoteSurvivesARestart() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
-        let style = NoteStyle(theme: .cartoon, color: RGB(hex: 0x123456), fontName: "Menlo", fontSize: 20, shadow: .strong)
-        let note = store.create(text: "Å **b**\n", style: style, position: .desktop, frame: CGRect(x: 1, y: 2, width: 300, height: 200))
+        let frame = CGRect(x: 1, y: 2, width: 300, height: 200)
+        let note = store.create(text: "Å **b**\n", color: RGB(hex: 0x123456), position: .desktop, frame: frame)
         XCTAssertTrue(store.hasUnsavedChanges)
         store.flush()
         XCTAssertFalse(store.hasUnsavedChanges)
@@ -17,7 +17,7 @@ final class NoteStoreTests: XCTestCase {
 
     func testOnlyTheTextChangesTheModifiedDate() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
-        let note = store.create(text: "a", style: .standard, position: .onTop)
+        let note = store.create(text: "a", color: .yellow, position: .onTop)
         let start = fixture.now
         fixture.now += 60
         store.update(note.id) { $0.position = .normal }
@@ -35,14 +35,14 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(store.notes.map(\.id), ["From elsewhere"])
         XCTAssertEqual(store.notes[0].text, "hello")
         XCTAssertEqual(store.notes[0].state, .hidden)
-        XCTAssertEqual(store.notes[0].style, .standard)
+        XCTAssertEqual(store.notes[0].color, .yellow)
         XCTAssertEqual(store.notices, [])
     }
 
     func testAnEntryWithoutAFileIsDropped() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
-        let gone = store.create(text: "a", style: .standard, position: .onTop)
-        let kept = store.create(text: "b", style: .standard, position: .onTop)
+        let gone = store.create(text: "a", color: .yellow, position: .onTop)
+        let kept = store.create(text: "b", color: .yellow, position: .onTop)
         store.flush()
         try FileManager.default.removeItem(at: fixture.file(gone.id))
         XCTAssertEqual(try fixture.loadedStore().notes.map(\.id), [kept.id])
@@ -68,19 +68,19 @@ final class NoteStoreTests: XCTestCase {
     func testAFileThatIsNotUTF8IsLeftAlone() throws {
         let fixture = StoreFixture(self), latin1 = Data([0x52, 0xE4, 0x70, 0x61])
         let first = try fixture.loadedStore()
-        let note = first.create(text: "a", style: NoteStyle(theme: .notebook), position: .onTop)
+        let note = first.create(text: "a", color: RGB(hex: 0x123456), position: .onTop)
         first.flush()
         try fixture.write(latin1, note.id)
 
         let store = try fixture.loadedStore()
         XCTAssertEqual(store.notes, [])
         XCTAssertEqual(store.notices, [.unreadableFile(note.id + ".md")])
-        _ = store.create(text: "b", style: .standard, position: .onTop)
+        _ = store.create(text: "b", color: .yellow, position: .onTop)
         store.flush()
         XCTAssertEqual(try Data(contentsOf: fixture.file(note.id)), latin1)
 
         try fixture.write("fixed", note.id)
-        XCTAssertEqual(try fixture.loadedStore().notes.first { $0.id == note.id }?.style.theme, .notebook)
+        XCTAssertEqual(try fixture.loadedStore().notes.first { $0.id == note.id }?.color, RGB(hex: 0x123456))
     }
 
     func testLoadingDoesNotChangeAFile() throws {
@@ -94,7 +94,7 @@ final class NoteStoreTests: XCTestCase {
 
     func testEntriesCannotPointOutsideTheFolder() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()
-        let note = first.create(text: "a", style: .standard, position: .onTop)
+        let note = first.create(text: "a", color: .yellow, position: .onTop)
         first.flush()
         let json = try String(contentsOf: fixture.library, encoding: .utf8)
         try Data(json.replacingOccurrences(of: note.id, with: "../secret").utf8).write(to: fixture.library)
@@ -113,7 +113,7 @@ final class NoteStoreTests: XCTestCase {
 
     func testAnUnreadableFolderStopsLoadingAndChangesNothing() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()
-        _ = first.create(text: "a", style: .standard, position: .onTop)
+        _ = first.create(text: "a", color: .yellow, position: .onTop)
         first.flush()
         let library = try Data(contentsOf: fixture.library)
         try fixture.setPermissions(0o000, fixture.files)
@@ -125,7 +125,7 @@ final class NoteStoreTests: XCTestCase {
 
     func testAFailedSaveKeepsTheTextAndIsRetried() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
-        let note = store.create(text: "a", style: .standard, position: .onTop)
+        let note = store.create(text: "a", color: .yellow, position: .onTop)
         store.flush()
         try fixture.setPermissions(0o500, fixture.files)
         store.setText("b", for: note.id)

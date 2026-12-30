@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class NoteStoreStateTests: XCTestCase {
     private func add(_ text: String, to store: NoteStore) -> String {
-        store.create(text: text, style: .standard, position: .onTop).id
+        store.create(text: text, color: .yellow, position: .onTop).id
     }
 
     func testHidingKeepsANoteAndShowBringsItBack() throws {
@@ -78,12 +78,12 @@ final class NoteStoreStateTests: XCTestCase {
 
     func testDuplicate() throws {
         let store = try StoreFixture(self).loadedStore()
-        let note = store.create(text: "a", style: NoteStyle(theme: .cartoon), position: .desktop)
+        let note = store.create(text: "a", color: RGB(hex: 0x123456), position: .desktop)
         store.hide(note.id)
         let copy = try XCTUnwrap(store.duplicate(note.id))
         XCTAssertNotEqual(copy.id, note.id)
         XCTAssertEqual(copy.text, "a")
-        XCTAssertEqual(copy.style, note.style)
+        XCTAssertEqual(copy.color, note.color)
         XCTAssertEqual(copy.position, .desktop)
         XCTAssertEqual(copy.state, .onScreen)
         XCTAssertNil(store.duplicate("missing"))

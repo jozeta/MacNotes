@@ -94,6 +94,7 @@ final class RingingBar: NSStackView {
 final class NoteContentView: NSView {
     let strip = NoteStrip()
     let scrollView = NSScrollView()
+    private let paperView = PaperView()
     let ringingBar = RingingBar()
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
     private var isHovered = false { didSet { updateButtons() } }
@@ -101,10 +102,8 @@ final class NoteContentView: NSView {
 
     init(textView: NSTextView) {
         super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = 13
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+        paperView.autoresizingMask = [.width, .height]
+        addSubview(paperView)
 
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
@@ -140,9 +139,17 @@ final class NoteContentView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func apply(_ style: NoteStyle) {
-        layer?.backgroundColor = NSColor(style.color).cgColor
-        strip.setTint((NoteColors.textIsDark(on: style.color) ? NSColor.black : .white).withAlphaComponent(0.7))
+    func apply(_ paper: NotePaper) {
+        paperView.paper = paper
+        strip.setTint(paper.textColor.withAlphaComponent(0.7))
+    }
+
+    /// The text fills the note, so that a click anywhere puts the cursor in it.
+    override func layout() {
+        super.layout()
+        guard let textView = scrollView.documentView as? NSTextView, textView.minSize != scrollView.contentSize else { return }
+        textView.minSize = scrollView.contentSize
+        textView.sizeToFit()
     }
 
     func show(problem: String?) {

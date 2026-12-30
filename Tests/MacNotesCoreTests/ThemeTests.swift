@@ -5,7 +5,6 @@ final class ThemeTests: XCTestCase {
     func testStandardStyle() {
         let style = NoteStyle.standard
         XCTAssertEqual(style.theme, .mac)
-        XCTAssertEqual(style.color, RGB(hex: 0xFFE677))
         XCTAssertNil(style.fontName)
         XCTAssertEqual(style.fontSize, 14)
         XCTAssertEqual(style.shadow, .medium)
@@ -43,8 +42,17 @@ final class ThemeTests: XCTestCase {
     }
 
     func testTextIsDarkOnPresetsAndLightOnNearBlack() {
-        for preset in NoteColors.presets { XCTAssertTrue(NoteColors.textIsDark(on: preset.rgb), preset.name) }
+        for preset in NoteColors.presets {
+            for theme in ThemeID.allCases { XCTAssertTrue(NoteColors.textIsDark(on: Theme.paper(theme, color: preset.rgb)), preset.name) }
+        }
         XCTAssertFalse(NoteColors.textIsDark(on: RGB(hex: 0x1B1B1B)))
+    }
+
+    func testNotebookPaperIsPaleAndOtherThemesUseTheColourItself() {
+        for theme in [ThemeID.mac, .realistic, .cartoon] {
+            XCTAssertEqual(Theme.paper(theme, color: RGB(hex: 0x123456)), RGB(hex: 0x123456))
+        }
+        XCTAssertTrue(NoteColors.textIsDark(on: Theme.paper(.notebook, color: RGB(red: 0, green: 0, blue: 0))))
     }
 
     func testTextIsReadableOnAnyColour() {

@@ -1,0 +1,211 @@
+import AppKit
+import MacNotesCore
+
+/// How the paper of each theme is drawn.
+struct NotePaper {
+    static let ink = NSColor(srgbRed: 0.106, green: 0.106, blue: 0.106, alpha: 1)
+
+    let theme: ThemeID
+    let color: RGB
+
+    /// The colour of text and symbols on this paper.
+    var textColor: NSColor { NoteColors.textIsDark(on: Theme.paper(theme, color: color)) ? .black : .white }
+
+    /// The outline of the paper. y goes up.
+    func outline(in rect: CGRect) -> NSBezierPath {
+        switch theme {
+        case .mac: return NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13)
+        case .cartoon: return NSBezierPath(roundedRect: rect, xRadius: 18, yRadius: 18)
+        case .notebook: return NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+        case .realistic:
+            // The lower right corner curls up a little.
+            let path = NSBezierPath()
+            path.move(to: NSPoint(x: rect.minX, y: rect.maxY))
+            path.line(to: NSPoint(x: rect.maxX, y: rect.maxY))
+            path.line(to: NSPoint(x: rect.maxX, y: rect.minY + 9))
+            path.curve(
+                to: NSPoint(x: rect.maxX - 50, y: rect.minY), controlPoint1: NSPoint(x: rect.maxX - 8, y: rect.minY + 3),
+                controlPoint2: NSPoint(x: rect.maxX - 26, y: rect.minY))
+            path.line(to: NSPoint(x: rect.minX, y: rect.minY))
+            path.close()
+            return path
+        }
+    }
+
+    /// `opacity` is for the Mac theme, which lets what is behind it shine through.
+    func draw(in rect: CGRect, opacity: CGFloat = 1) {
+        let paper = NSColor(Theme.paper(theme, color: color))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let outline = outline(in: rect)
+        outline.addClip()
+        paper.withAlphaComponent(theme == .mac ? opacity : 1).setFill()
+        outline.fill()
+        switch theme {
+        case .mac: break
+        case .realistic:
+            // The glued edge at the top, and light falling on the curled corner.
+            let top = NSRect(x: rect.minX, y: rect.maxY - rect.height * 0.16, width: rect.width, height: rect.height * 0.16)
+            NSGradient(starting: NSColor.black.withAlphaComponent(0.1), ending: .clear)?.draw(in: top, angle: -90)
+            NSGradient(colorsAndLocations: (.clear, 0), (.clear, 0.6), (NSColor.white.withAlphaComponent(0.28), 0.88),
+                       (NSColor.black.withAlphaComponent(0.08), 1))?.draw(in: rect, angle: -45)
+        case .cartoon:
+            Self.ink.setStroke()
+            outline.lineWidth = 7 // half of it is clipped away
+            outline.stroke()
+        case .notebook:
+            NSColor(srgbRed: 0.85, green: 0.45, blue: 0.45, alpha: 0.8).setFill()
+            NSRect(x: rect.minX + 34, y: rect.minY, width: 1.5, height: rect.height).fill()
+            NSColor.black.withAlphaComponent(0.35).setFill()
+            for hole in stride(from: rect.maxY - 30, to: rect.minY + 14, by: -45) {
+                NSBezierPath(ovalIn: NSRect(x: rect.minX + 12, y: hole - 5, width: 10, height: 10)).fill()
+            }
+        }
+    }
+
+    // MARK: Shadow
+
+    /// Room around the paper for the largest shadow.
+    static let shadowMargin: CGFloat = 40
+
+    /// Draws only outside the paper, so that it does not darken translucent paper.
+    func drawShadow(_ strength: ShadowStrength, around rect: CGRect, in bounds: CGRect) {
+        guard strength != .none else { return }
+        let level = [ShadowStrength.light: 0, .medium: 1, .strong: 2][strength] ?? 1
+        let outline = outline(in: rect)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let outside = NSBezierPath(rect: bounds)
+        outside.append(outline)
+        outside.windingRule = .evenOdd
+        outside.addClip()
+        if theme == .cartoon {
+            let offset: CGFloat = [4, 7, 11][level]
+            outline.transform(using: AffineTransform(translationByX: offset, byY: -offset))
+            Self.ink.setFill()
+            outline.fill()
+            return
+        }
+        softShadow(of: outline, blur: [8, 16, 26][level], drop: [2, 6, 10][level], alpha: [0.25, 0.38, 0.55][level])
+        if theme == .realistic {
+            // The curled corner is further from the wall, so its shadow falls lower.
+            let corner = NSBezierPath()
+            corner.move(to: NSPoint(x: rect.maxX - 110, y: rect.minY + 6))
+            corner.line(to: NSPoint(x: rect.maxX - 5, y: rect.minY + 6))
+            corner.line(to: NSPoint(x: rect.maxX - 9, y: rect.minY - 5))
+            corner.close()
+            softShadow(of: corner, blur: 9, drop: 5, alpha: [0.35, 0.5, 0.65][level])
+        }
+    }
+
+    /// Only the shadow: the shape that casts it is drawn far outside the view.
+    private func softShadow(of path: NSBezierPath, blur: CGFloat, drop: CGFloat, alpha: CGFloat) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let shadow = NSShadow()
+        shadow.shadowBlurRadius = blur
+        shadow.shadowOffset = NSSize(width: Self.farAway, height: -drop)
+        shadow.shadowColor = .black.withAlphaComponent(alpha)
+        shadow.set()
+        NSColor.black.setFill()
+        let caster = NSBezierPath(cgPath: path.cgPath)
+        caster.transform(using: AffineTransform(translationByX: -Self.farAway, byY: 0))
+        caster.fill()
+    }
+
+    private static let farAway: CGFloat = 5000
+}
+
+/// The paper behind a note's text.
+final class PaperView: NSView {
+    var paper = NotePaper(theme: .mac, color: .yellow) { didSet { update() } }
+    private let blur = NSVisualEffectView()
+    private let tint = PaperTintView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        blur.blendingMode = .behindWindow
+        blur.state = .active
+        blur.material = .popover
+        blur.maskImage = Self.mask
+        for view in [blur, tint] {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            addSubview(view)
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(update), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        update()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func update() {
+        let isOpaque = paper.theme != .mac || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        blur.isHidden = isOpaque
+        // A light material behind dark text and the other way round keeps the text readable on any wallpaper.
+        blur.appearance = NSAppearance(named: paper.textColor == .black ? .aqua : .darkAqua)
+        tint.paper = paper
+        tint.opacity = isOpaque ? 1 : 0.85
+        tint.needsDisplay = true
+    }
+
+    private static let mask: NSImage = {
+        let image = NSImage(size: NSSize(width: 27, height: 27), flipped: false) { rect in
+            NSColor.black.setFill()
+            NotePaper(theme: .mac, color: .yellow).outline(in: rect).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: 13, left: 13, bottom: 13, right: 13)
+        image.resizingMode = .stretch
+        return image
+    }()
+}
+
+private final class PaperTintView: NSView {
+    var paper = NotePaper(theme: .mac, color: .yellow)
+    var opacity: CGFloat = 1
+
+    override func draw(_ dirtyRect: NSRect) { paper.draw(in: bounds, opacity: opacity) }
+}
+
+/// The shadow is a window of its own behind the note, so that clicks on it go to whatever is below.
+final class ShadowPanel: NSPanel {
+    private let shadowView = ShadowView()
+
+    init() {
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        ignoresMouseEvents = true
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = false
+        animationBehavior = .none
+        contentView = shadowView
+        setAccessibilityElement(false)
+    }
+
+    override var canBecomeKey: Bool { false }
+
+    func update(paper: NotePaper, strength: ShadowStrength) {
+        shadowView.paper = paper
+        shadowView.strength = strength
+        shadowView.needsDisplay = true
+    }
+
+    func follow(_ frame: CGRect) {
+        setFrame(frame.insetBy(dx: -NotePaper.shadowMargin, dy: -NotePaper.shadowMargin), display: true)
+    }
+}
+
+private final class ShadowView: NSView {
+    var paper = NotePaper(theme: .mac, color: .yellow)
+    var strength = ShadowStrength.medium
+
+    override func draw(_ dirtyRect: NSRect) {
+        let margin = NotePaper.shadowMargin
+        paper.drawShadow(strength, around: bounds.insetBy(dx: margin, dy: margin), in: bounds)
+    }
+}

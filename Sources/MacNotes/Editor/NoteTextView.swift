@@ -10,6 +10,7 @@ final class NoteTextView: NSTextView {
 
     private let layout = MarkdownLayout()
     private var style = NoteStyle.standard
+    private var color = RGB.yellow
     /// The lines whose symbols are shown.
     private var shownLines = NSRange(location: 0, length: 0)
     /// Kept here, because the accessibility system does not hold on to them.
@@ -40,7 +41,7 @@ final class NoteTextView: NSTextView {
         isAutomaticLinkDetectionEnabled = false
         isAutomaticDataDetectionEnabled = false
         setAccessibilityLabel("Note text")
-        apply(style: style)
+        apply(style: style, color: color)
     }
 
     @available(*, unavailable)
@@ -50,9 +51,11 @@ final class NoteTextView: NSTextView {
 
     // MARK: Text and style from outside
 
-    func apply(style: NoteStyle) {
+    func apply(style: NoteStyle, color: RGB) {
         self.style = style
+        self.color = color
         layout.roundCheckboxes = style.theme == .mac
+        layout.fixedLineHeight = style.theme == .notebook ? lineHeight : nil
         insertionPointColor = textColorForStyle
         typingAttributes = baseAttributes
         restyle(NSRange(location: 0, length: length))
@@ -72,9 +75,41 @@ final class NoteTextView: NSTextView {
 
     // MARK: Styling
 
-    private var textColorForStyle: NSColor { NoteColors.textIsDark(on: style.color) ? .black : .white }
-    private var baseFont: NSFont { .systemFont(ofSize: style.fontSize) }
-    private var baseAttributes: [NSAttributedString.Key: Any] { [.font: baseFont, .foregroundColor: textColorForStyle] }
+    /// The chosen font, or the theme's. One that is not installed gives the system font.
+    static func font(for style: NoteStyle) -> NSFont {
+        let system = NSFont.systemFont(ofSize: style.fontSize)
+        guard let name = style.fontName ?? Theme.defaultFontName(style.theme) else { return system }
+        return NSFontManager.shared.font(withFamily: name, traits: [], weight: 5, size: style.fontSize)
+            ?? NSFont(name: name, size: style.fontSize) ?? system
+    }
+
+    /// The distance between the ruled lines of a notebook.
+    var lineHeight: CGFloat { (style.fontSize * 1.7).rounded() }
+
+    private var textColorForStyle: NSColor { NotePaper(theme: style.theme, color: color).textColor }
+    private var baseFont: NSFont { Self.font(for: style) }
+    private var baseAttributes: [NSAttributedString.Key: Any] {
+        var attributes: [NSAttributedString.Key: Any] = [.font: baseFont, .foregroundColor: textColorForStyle]
+        if style.theme == .notebook {
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.minimumLineHeight = lineHeight
+            paragraph.maximumLineHeight = lineHeight
+            // Right of the margin line.
+            paragraph.firstLineHeadIndent = 28
+            paragraph.headIndent = 28
+            attributes[.paragraphStyle] = paragraph
+        }
+        return attributes
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard style.theme == .notebook else { return }
+        NSColor(srgbRed: 0.24, green: 0.39, blue: 0.63, alpha: 0.28).setFill()
+        for line in stride(from: textContainerOrigin.y + lineHeight - 1, to: bounds.maxY, by: lineHeight) {
+            NSRect(x: rect.minX, y: line, width: rect.width, height: 1).intersection(rect).fill()
+        }
+    }
 
     private var cursorLines: NSRange { showsSymbolsAtCursor ? lines(selectedRange()) : NSRange(location: 0, length: 0) }
 
@@ -111,7 +146,8 @@ final class NoteTextView: NSTextView {
         let color = textColorForStyle
         switch span.kind {
         case .heading(let level):
-            let scale = [1.5, 1.3, 1.15, 1.05, 1, 1][level - 1]
+            let scales = style.theme == .notebook ? [1.25, 1.15, 1.05, 1, 1, 1] : [1.5, 1.3, 1.15, 1.05, 1, 1]
+            let scale = scales[level - 1]
             changeFont(in: range, of: storage) { .bold($0.withSize(self.baseFont.pointSize * scale)) }
         case .bold: changeFont(in: range, of: storage, NSFont.bold)
         case .italic:

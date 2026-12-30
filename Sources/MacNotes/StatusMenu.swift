@@ -29,6 +29,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             for note in shown { menu.addItem(noteItem(note)) }
         }
         menu.addItem(.separator())
+        menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
         menu.addItem(item("About MacNotes", #selector(AppController.showAbout(_:))))
         menu.addItem(item("Quit MacNotes", #selector(AppController.quit(_:)), key: "q"))
     }
@@ -43,7 +44,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let title = note.title.count > 40 ? note.title.prefix(39) + "…" : note.title[...]
         let item = item(String(title), #selector(AppController.openNoteFromMenu(_:)))
         item.representedObject = note.id
-        item.image = NoteMenu.swatch(note.style.color)
+        item.image = NoteMenu.swatch(note.color)
         return item
     }
 }

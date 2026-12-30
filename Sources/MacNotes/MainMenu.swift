@@ -8,6 +8,8 @@ enum MainMenu {
         main.addItem(submenu("MacNotes", [
             item("About MacNotes", #selector(AppController.showAbout(_:)), ""),
             .separator(),
+            item("Settings…", #selector(AppController.showSettings(_:)), ","),
+            .separator(),
             item("Quit MacNotes", #selector(NSApplication.terminate(_:)), "q"),
         ]))
         main.addItem(submenu("File", [

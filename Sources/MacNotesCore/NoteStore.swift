@@ -4,7 +4,7 @@ import Observation
 
 /// Something the user should know about their files.
 public enum StoreNotice: Equatable, Sendable {
-    /// library.json could not be read: styles and positions were reset, texts are intact.
+    /// library.json could not be read: colours and positions were reset, texts are intact.
     case libraryReset
     /// A file in the notes folder that is not readable UTF-8 text. It is left as it is.
     case unreadableFile(String)
@@ -177,10 +177,10 @@ public final class NoteStore {
     // MARK: Changing
 
     @discardableResult
-    public func create(text: String = "", style: NoteStyle, position: PositionMode, frame: CGRect? = nil) -> Note {
+    public func create(text: String = "", color: RGB, position: PositionMode, frame: CGRect? = nil) -> Note {
         precondition(isLoaded, "Nothing can be saved before the notes are loaded")
         let date = now()
-        let note = Note(id: newID(date), text: text, created: date, modified: date, frame: frame, position: position, style: style)
+        let note = Note(id: newID(date), text: text, created: date, modified: date, frame: frame, position: position, color: color)
         notes.append(note)
         unsavedTexts.insert(note.id)
         libraryIsUnsaved = true
@@ -195,7 +195,7 @@ public final class NoteStore {
         libraryIsUnsaved = true
     }
 
-    /// For style, position, frame and alarm. Text and state have their own methods, and are not changed here.
+    /// For colour, position, frame and alarm. Text and state have their own methods, and are not changed here.
     public func update(_ id: String, _ change: (inout Note) -> Void) {
         guard let index = index(of: id) else { return }
         var note = notes[index]
@@ -299,7 +299,7 @@ public final class NoteStore {
             report(.unreadableFile(id + ".md"))
             return
         }
-        notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.position, style: note.style))
+        notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.position, color: note.color))
         knownContents[id] = outside.data
         libraryIsUnsaved = true
     }
@@ -311,7 +311,7 @@ extension NoteStore {
     @discardableResult
     public func duplicate(_ id: String) -> Note? {
         guard let index = index(of: id) else { return nil }
-        return create(text: notes[index].text, style: notes[index].style, position: notes[index].position)
+        return create(text: notes[index].text, color: notes[index].color, position: notes[index].position)
     }
 
     public func show(_ id: String) { setState(.onScreen, of: id) { $0 == .hidden } }

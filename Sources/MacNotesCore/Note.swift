@@ -19,13 +19,13 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// Where the paper is on screen; nil until the note has been placed.
     public var frame: CGRect?
     public var position: PositionMode
-    public var style: NoteStyle
+    public var color: RGB
     /// Stays set while it rings, until it is dismissed.
     public var alarm: Date?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,
-        frame: CGRect? = nil, position: PositionMode = .desktop, style: NoteStyle = .standard, alarm: Date? = nil
+        frame: CGRect? = nil, position: PositionMode = .desktop, color: RGB = .yellow, alarm: Date? = nil
     ) {
         self.id = id
         self.text = text
@@ -34,7 +34,7 @@ public struct Note: Identifiable, Equatable, Sendable {
         self.state = state
         self.frame = frame
         self.position = position
-        self.style = style
+        self.color = color
         self.alarm = alarm
     }
 

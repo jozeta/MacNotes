@@ -39,7 +39,7 @@ final class NoteMenuTests: XCTestCase {
         let colors = ["Yellow", "Pink", "Blue", "Green", "Orange", "Grey", "Other Colour…"]
         XCTAssertEqual(titles(menu().item(withTitle: "Background")?.submenu), colors)
         XCTAssertEqual(ticked(menu().item(withTitle: "Background")?.submenu), ["Yellow"])
-        let custom = menu { $0.style.color = RGB(hex: 0x123456) }
+        let custom = menu { $0.color = RGB(hex: 0x123456) }
         XCTAssertEqual(ticked(custom.item(withTitle: "Background")?.submenu), ["Other Colour…"])
     }
 }

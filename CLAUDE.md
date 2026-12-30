@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A sticky notes app that lives in the Mac's menu bar: floating notes with themes and per-note style, Markdown styled
+A sticky notes app that lives in the Mac's menu bar: notes on the desktop with four themes, a colour per note and alarms, Markdown styled
 as you type, and a library for hidden notes. Personal app, macOS 14+, no network access, no third-party packages.
 
 Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.

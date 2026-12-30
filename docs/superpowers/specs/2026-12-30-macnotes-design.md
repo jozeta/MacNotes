@@ -1,7 +1,8 @@
 # MacNotes: design of the first version
 
 Date: 2026-12-30. Status: approved 2026-12-30. Changed the same day at the
-owner's request: notes stick to the desktop by default, and alarms are part of the first version.
+owner's request: notes stick to the desktop by default, alarms are part of the first
+version, and the note style is one setting for all notes instead of one per note.
 
 Points marked **(call)** were proposed while writing this up and approved with the document.
 
@@ -17,7 +18,7 @@ so creating a note and typing in it must be instant, and checkboxes must be clic
 ### Goals
 
 - From any app, one shortcut gives a new note with the cursor in it.
-- Notes feel like notes: four distinct themes, and colour, font and shadow per note.
+- Notes feel like notes: four distinct themes, a choice of font, size and shadow, and a colour per note.
 - Nothing gets lost: hiding is not deleting, deleting can be undone, and text is stored as plain files.
 - Quiet: no Dock icon by default, note buttons only on hover, no network access.
 
@@ -77,8 +78,8 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 ## Notes on screen
 
 - Frameless, resizable, dragged by the top strip. Minimum size 160 × 120, default 260 × 240 **(call)**.
-- Buttons in the top strip show on hover, and also while the note has keyboard focus **(call)**: hide (✕),
-  position (pin), style (half circle) and more (⋯: position, alarm, background,
+- Buttons in the top strip show on hover, and also while the note has keyboard focus **(call)**: hide (✕)
+  and more (⋯: position, alarm, background,
   duplicate, copy as Markdown, hide, move to trash).
 - Without a Dock icon there is no menu bar at the top of the screen, so everything in them is also in the note's ⋯
   menu, which a keyboard shortcut opens. ⌘W hides the focused note **(call)**.
@@ -118,8 +119,9 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 
 ## Look
 
-A theme sets paper, edges, shadow style, checkbox style and default font. The colour is separate, so every colour
-works in every theme.
+A theme sets paper, edges, shadow style, checkbox style and default font. Theme, font, size and shadow are chosen in
+Settings and apply to all notes at once. Each note has its own background colour, which works in every theme. Pictures
+as backgrounds are not planned.
 
 | Theme | Look | Default font |
 |---|---|---|
@@ -168,11 +170,13 @@ colour, a search field and a + button.
 | General | Show icon in the Dock | Off |
 | General | Notes folder (Show in Finder) | - |
 | General | Empty trash after (7, 30, 90 days, never) | 30 days |
-| New Notes | Theme, colour, font, shadow, position | Mac, yellow, theme's font, medium, stuck to the desktop |
+| General | Position and background of new notes | Stuck to the desktop, yellow |
+| Note Style | Theme, font, text size, shadow (all notes) | Mac, theme's font, 14 pt, medium |
 | Shortcuts | The three global shortcuts | As above |
 | About | Version, licence | - |
 
-- New Notes settings apply only to notes made afterwards.
+- The position and background for new notes apply only to notes made afterwards. Note Style changes all notes.
+- Changing when the trash is emptied never deletes anything at once: that happens at the start and once a day.
 - The Dock setting takes effect at once. With the Dock icon hidden, Edit commands and shortcuts still work in notes.
 - Open at login uses the system's own login item service and shows its real state, including when macOS needs the
   user to approve it.

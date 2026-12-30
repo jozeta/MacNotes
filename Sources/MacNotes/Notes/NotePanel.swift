@@ -5,6 +5,7 @@ import MacNotesCore
 /// in gets the keyboard back when the note is hidden.
 final class NotePanel: NSPanel {
     var onClose: (() -> Void)?
+    let shadowPanel = ShadowPanel()
     /// Off while the app starts: macOS would otherwise give the keyboard to a restored note, in the middle of your typing.
     static var mayTakeFocus = false
 
@@ -14,9 +15,16 @@ final class NotePanel: NSPanel {
         hidesOnDeactivate = false
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = true
+        hasShadow = false // the theme draws its own
         minSize = FramePlacement.minimumSize
         animationBehavior = .none
+        shadowPanel.follow(frame)
+        addChildWindow(shadowPanel, ordered: .below)
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(frameRect, display: flag)
+        shadowPanel.follow(frame)
     }
 
     /// Just above the desktop icons: clicks go to the note rather than to Finder.
@@ -34,8 +42,16 @@ final class NotePanel: NSPanel {
         case .normal: []
         case .desktop: [.canJoinAllSpaces, .stationary, .ignoresCycle]
         }
-        if self.level != level { self.level = level }
-        if collectionBehavior != behavior { collectionBehavior = behavior }
+        for window in [self, shadowPanel] {
+            if window.level != level { window.level = level }
+            if window.collectionBehavior != behavior { window.collectionBehavior = behavior }
+        }
+    }
+
+    override func close() {
+        removeChildWindow(shadowPanel)
+        shadowPanel.close()
+        super.close()
     }
 
     override var canBecomeKey: Bool { Self.mayTakeFocus }

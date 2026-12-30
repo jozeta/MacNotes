@@ -5,6 +5,8 @@ import MacNotesCore
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate {
     let store: NoteStore
+    let preferences: Preferences
+    private var settingsWindow: NSWindow?
     private let folder: URL
     private var windows: [String: NoteWindowController] = [:]
     private var statusMenu: StatusMenu?
@@ -12,6 +14,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var saveTimer: Timer?
     private var lastNewFrame: CGRect?
     private var alarmTimer: Timer?
+    private var trashTimer: Timer?
     private var ringing: Set<String> = []
     private let alarmSound = NSSound(named: "Glass")
     /// The note the colour panel is open for.
@@ -20,6 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     init(folder: URL) {
         self.folder = folder
         store = NoteStore(folder: folder)
+        preferences = Preferences(defaults: .standard)
     }
 
     // MARK: Starting and quitting
@@ -27,6 +31,12 @@ final class AppController: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard loadNotes() else { return NSApp.terminate(nil) }
         statusMenu = StatusMenu(controller: self)
+        preferences.onChange = { [weak self] in self?.applyPreferences() }
+        applyPreferences()
+        emptyOldTrash()
+        trashTimer = Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.emptyOldTrash() }
+        }
         watcher = FolderWatcher(folder: folder.appending(path: "Notes")) { [weak self] in self?.reload() }
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(saveNow), name: NSWorkspace.willSleepNotification, object: nil)
@@ -76,13 +86,39 @@ final class AppController: NSObject, NSApplicationDelegate {
         return alert.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 
+    // MARK: Settings
+
+    private func applyPreferences() {
+        let policy: NSApplication.ActivationPolicy = preferences.showDockIcon ? .regular : .accessory
+        if NSApp.activationPolicy() != policy {
+            NSApp.setActivationPolicy(policy)
+            // Changing it sends the app to the back, with the settings the user is looking at.
+            if settingsWindow?.isVisible == true { DispatchQueue.main.async { self.showSettings(nil) } }
+        }
+        changed()
+    }
+
+    /// At the start and once a day, not when the setting changes: trying out "7 days" must not delete anything at once.
+    private func emptyOldTrash() {
+        store.purgeTrash(olderThanDays: preferences.trashDays)
+        changed()
+    }
+
+    @objc func showSettings(_ sender: Any?) {
+        let window = settingsWindow ?? SettingsWindow.make(
+            preferences: preferences, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory))
+        settingsWindow = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
     // MARK: Notes
 
     func newNote(text: String = "") {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
-        let note = store.create(text: text, style: .standard, position: .desktop, frame: frame)
+        let note = store.create(text: text, color: preferences.newNoteColor, position: preferences.newNotePosition, frame: frame)
         open(note.id)
     }
 
@@ -111,7 +147,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         open(copy.id)
     }
 
-    /// For style, position and alarm.
+    /// For colour, position and alarm.
     func change(_ id: String, _ change: (inout Note) -> Void) {
         store.update(id, change)
         changed()
@@ -138,7 +174,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @objc private func colorChosen(_ sender: NSColorPanel) {
         guard let id = colorNoteID, let color = sender.color.usingColorSpace(.sRGB) else { return }
-        change(id) { $0.style.color = RGB(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent) }
+        change(id) { $0.color = RGB(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent) }
     }
 
     func setText(_ text: String, for id: String) {

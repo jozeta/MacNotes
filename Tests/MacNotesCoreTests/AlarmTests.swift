@@ -5,7 +5,7 @@ import XCTest
 final class AlarmTests: XCTestCase {
     private func setUp(_ fixture: StoreFixture) throws -> (NoteStore, String) {
         let store = try fixture.loadedStore()
-        let id = store.create(text: "a", style: .standard, position: .desktop).id
+        let id = store.create(text: "a", color: .yellow, position: .desktop).id
         store.setAlarm(fixture.now + 60, for: id)
         return (store, id)
     }

@@ -297,7 +297,9 @@ Done before Task 8. Brings forward `NotePanel.apply(position:raised:)` from Task
 - [ ] **Step 3: Check in the running app:** two Spaces, a full-screen app, Show Desktop, and disconnecting a second display if there is one
 - [ ] **Step 4: Commit** `Add position modes and Hide All`
 
-### Task 10: Themes and per-note style
+### Task 10: Themes and note style
+
+**Changed by the owner:** the style is one setting for all notes (`Preferences.noteStyle`), and `Note` has only `color`. Built together with the settings window from Task 12. Of Task 12, the shortcuts and the About page are left. The paper is drawn with AppKit (`NotePaper`), and the shadow is a click-through window of its own (`ShadowPanel`).
 
 **Files:** Create `Themes/ThemeBackground.swift`, `Notes/NoteMenu.swift`. Modify `NotePanel.swift`, `NoteTextView.swift`. Test: `Tests/MacNotesTests/NoteStyleTests.swift`
 

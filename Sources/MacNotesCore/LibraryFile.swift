@@ -15,7 +15,7 @@ struct LibraryFile: Codable {
         let state: NoteState
         let frame: CGRect?
         let position: PositionMode
-        let style: NoteStyle
+        let color: RGB
         let alarm: Date?
         /// Of the text as it was last saved, to notice changes made while the app was not running.
         let textHash: String?
@@ -27,7 +27,7 @@ struct LibraryFile: Codable {
             state = note.state
             frame = note.frame
             position = note.position
-            style = note.style
+            color = note.color
             alarm = note.alarm
             textHash = savedText.map(Self.hash)
         }
@@ -38,7 +38,7 @@ struct LibraryFile: Codable {
             let modified = changedOutside ? fileDate ?? modified : modified
             return Note(
                 id: id, text: text, created: created, modified: modified, state: state, frame: frame, position: position,
-                style: style, alarm: alarm)
+                color: color, alarm: alarm)
         }
 
         private static func hash(_ data: Data) -> String {

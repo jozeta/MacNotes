@@ -17,8 +17,9 @@ Nothing below is built yet; the app is still a starter window. The full design i
 [docs/superpowers/specs](docs/superpowers/specs/2026-12-30-macnotes-design.md).
 
 - **Menu bar app** with global shortcuts; open at login and the Dock icon are optional
-- **Position per note:** always on top, normal, or stuck to the desktop
-- **Four themes:** Mac, Realistic, Cartoon and Notebook, with colour, font and shadow per note
+- **Position per note:** stuck to the desktop, always on top, or normal
+- **Alarms** that bring a note to the front
+- **Four themes:** Mac, Realistic, Cartoon and Notebook, with font and shadow for all notes, and a colour per note
 - **Markdown as you type:** headings, bold, italic, strikethrough, lists, links, code and clickable checkboxes
 - **Notes library** with search, hidden notes and a trash you can restore from
 - **Plain files:** each note is a `.md` file on your Mac

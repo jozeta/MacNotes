@@ -39,9 +39,9 @@ enum NoteMenu {
         addSubmenu(note.alarm.map { "Alarm: \(AlarmText.time($0, now: now))" } ?? "Set Alarm", alarm)
 
         let background = NSMenu()
-        let isPreset = NoteColors.presets.contains { $0.rgb == note.style.color }
+        let isPreset = NoteColors.presets.contains { $0.rgb == note.color }
         for (name, color) in NoteColors.presets {
-            add(name, #selector(NoteWindowController.setBackground(_:)), to: background, value: color, ticked: note.style.color == color)
+            add(name, #selector(NoteWindowController.setBackground(_:)), to: background, value: color, ticked: note.color == color)
             background.items.last?.image = swatch(color)
         }
         background.addItem(.separator())

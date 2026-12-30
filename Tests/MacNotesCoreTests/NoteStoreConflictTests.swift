@@ -5,7 +5,7 @@ import XCTest
 final class NoteStoreConflictTests: XCTestCase {
     private func saved(_ text: String, _ fixture: StoreFixture) throws -> (NoteStore, String) {
         let store = try fixture.loadedStore()
-        let id = store.create(text: text, style: .standard, position: .onTop).id
+        let id = store.create(text: text, color: .yellow, position: .onTop).id
         store.flush()
         return (store, id)
     }

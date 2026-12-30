@@ -1,0 +1,165 @@
+import AppKit
+import MacNotesCore
+import SwiftUI
+
+/// The settings window, with a toolbar tab per page like other Mac apps.
+@MainActor
+enum SettingsWindow {
+    static func make(preferences: Preferences, notesFolder: URL) -> NSWindow {
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        func add(_ title: String, _ symbol: String, _ view: some View) {
+            let host = NSHostingController(rootView: view.frame(width: 480).fixedSize(horizontal: false, vertical: true))
+            host.sizingOptions = .preferredContentSize
+            host.title = title
+            let item = NSTabViewItem(viewController: host)
+            item.label = title
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            tabs.addTabViewItem(item)
+        }
+        add("General", "gearshape", GeneralSettings(preferences: preferences, notesFolder: notesFolder))
+        add("Note Style", "paintbrush", StyleSettings(preferences: preferences))
+        let window = NSWindow(contentViewController: tabs)
+        window.styleMask = [.titled, .closable]
+        window.toolbarStyle = .preference
+        window.isReleasedWhenClosed = false
+        window.center()
+        return window
+    }
+}
+
+private struct GeneralSettings: View {
+    @Bindable var preferences: Preferences
+    let notesFolder: URL
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show icon in the Dock", isOn: $preferences.showDockIcon)
+            }
+            Section("New notes") {
+                Picker("Position", selection: $preferences.newNotePosition) {
+                    Text("Stuck to Desktop").tag(PositionMode.desktop)
+                    Text("Always on Top").tag(PositionMode.onTop)
+                    Text("Normal Window").tag(PositionMode.normal)
+                }
+                Picker("Background", selection: $preferences.newNoteColor) {
+                    ForEach(NoteColors.presets, id: \.name) { preset in
+                        Label { Text(preset.name) } icon: { Image(nsImage: NoteMenu.swatch(preset.rgb)) }.tag(preset.rgb)
+                    }
+                }
+            }
+            Section("Files") {
+                Picker("Empty trash after", selection: $preferences.trashDays) {
+                    ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag(Int?.some($0)) }
+                    Text("Never").tag(Int?.none)
+                }
+                LabeledContent("Notes folder") {
+                    Button("Show in Finder") { NSWorkspace.shared.open(notesFolder) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct StyleSettings: View {
+    @Bindable var preferences: Preferences
+    private let families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 2) {
+                    ForEach(ThemeID.allCases, id: \.self) { theme in
+                        ThemeTile(theme: theme, color: preferences.newNoteColor, isSelected: preferences.noteStyle.theme == theme) {
+                            preferences.noteStyle.theme = theme
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            } footer: {
+                Text("The style applies to all notes. Each note keeps its own background colour.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Font", selection: $preferences.noteStyle.fontName) {
+                    Text("Theme’s Font").tag(String?.none)
+                    Divider()
+                    ForEach(families, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                LabeledContent("Text size") {
+                    HStack {
+                        Slider(value: $preferences.noteStyle.fontSize, in: NoteStyle.fontSizes, step: 1) { Text("Text size") }
+                            .labelsHidden()
+                            .frame(width: 180)
+                        Text("\(Int(preferences.noteStyle.fontSize)) pt").monospacedDigit().frame(width: 40, alignment: .trailing)
+                    }
+                }
+                Picker("Shadow", selection: $preferences.noteStyle.shadow) {
+                    Text("None").tag(ShadowStrength.none)
+                    Text("Light").tag(ShadowStrength.light)
+                    Text("Medium").tag(ShadowStrength.medium)
+                    Text("Strong").tag(ShadowStrength.strong)
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// A small note in the look of a theme.
+private struct ThemeTile: View {
+    let theme: ThemeID
+    let color: RGB
+    let isSelected: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        let paper = NotePaper(theme: theme, color: color)
+        Button(action: choose) {
+            VStack(spacing: 6) {
+                Image(size: CGSize(width: 92, height: 84)) { context in
+                    context.withCGContext { cgContext in
+                        cgContext.translateBy(x: 0, y: 84)
+                        cgContext.scaleBy(x: 1, y: -1)
+                        NSGraphicsContext.saveGraphicsState()
+                        NSGraphicsContext.current = NSGraphicsContext(cgContext: cgContext, flipped: false)
+                        let bounds = CGRect(x: 0, y: 0, width: 92, height: 84)
+                        let rect = CGRect(x: 8, y: 12, width: 72, height: 66)
+                        paper.drawShadow(.light, around: rect, in: bounds)
+                        paper.draw(in: rect)
+                        NSGraphicsContext.restoreGraphicsState()
+                    }
+                }
+                .overlay {
+                    Text("Aa")
+                        .font(Font(NoteTextView.font(for: NoteStyle(theme: theme, fontSize: 20)) as CTFont))
+                        .foregroundStyle(Color(nsColor: paper.textColor))
+                        .offset(x: theme == .notebook ? 10 : -2)
+                }
+                Text(theme.title).fontWeight(isSelected ? .semibold : .regular)
+            }
+            .padding(.vertical, 6)
+            .padding(.horizontal, 3)
+            .background(isSelected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: isSelected ? 2 : 0) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(theme.title) theme")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+extension ThemeID {
+    var title: String {
+        switch self {
+        case .mac: "Mac"
+        case .realistic: "Realistic"
+        case .cartoon: "Cartoon"
+        case .notebook: "Notebook"
+        }
+    }
+}

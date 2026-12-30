@@ -14,6 +14,8 @@ extension NSAttributedString.Key {
 /// Leaves out hidden symbols and draws checkboxes and bullets, without changing the text itself.
 final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     var roundCheckboxes = true
+    /// Every line gets exactly this height, whatever its fonts, to stay on the ruled lines of a notebook.
+    var fixedLineHeight: CGFloat?
 
     override init() {
         super.init()
@@ -65,6 +67,19 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         proposedLineFragment: NSRect, glyphPosition: NSPoint, characterIndex: Int
     ) -> NSRect {
         NSRect(x: glyphPosition.x, y: 0, width: boxSize(at: characterIndex) + 2, height: proposedLineFragment.height)
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    func layoutManager(
+        _ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+        lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+        in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange
+    ) -> Bool {
+        guard let height = fixedLineHeight else { return false }
+        lineFragmentRect.pointee.size.height = height
+        lineFragmentUsedRect.pointee.size.height = height
+        baselineOffset.pointee = (height * 0.8).rounded()
+        return true
     }
 
     /// Where the box is drawn, in the text container's coordinates.

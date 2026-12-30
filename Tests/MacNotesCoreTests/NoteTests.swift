@@ -27,10 +27,10 @@ final class NoteTests: XCTestCase {
         XCTAssertNil(note("- a\n- b").progress)
     }
 
-    func testANewNoteIsOnTheDesktopWithTheStandardStyle() {
+    func testANewNoteIsOnTheDesktopInYellow() {
         XCTAssertEqual(note("a").state, .onScreen)
         XCTAssertEqual(note("a").position, .desktop)
-        XCTAssertEqual(note("a").style, .standard)
+        XCTAssertEqual(note("a").color, .yellow)
     }
 }
 

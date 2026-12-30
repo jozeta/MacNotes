@@ -11,6 +11,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private let content: NoteContentView
     private var note: Note
     private var shownStyle: NoteStyle?
+    private var shownColor: RGB?
     private var isRinging = false
     private var alarmPopover: NSPopover?
 
@@ -65,11 +66,15 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.strip.setAlarm(note.alarm.map { AlarmText.time($0) })
         updateLevel()
         panel.title = note.title
-        content.apply(note.style)
         content.show(problem: problem)
-        if shownStyle != note.style {
-            shownStyle = note.style
-            textView.apply(style: note.style)
+        let style = controller.preferences.noteStyle
+        if shownStyle != style || shownColor != note.color {
+            shownStyle = style
+            shownColor = note.color
+            let paper = NotePaper(theme: style.theme, color: note.color)
+            content.apply(paper)
+            panel.shadowPanel.update(paper: paper, strength: style.shadow)
+            textView.apply(style: style, color: note.color)
         }
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
     }
@@ -95,10 +100,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func setBackground(_ sender: NSMenuItem) {
         guard let color = sender.representedObject as? RGB else { return }
-        controller.change(id) { $0.style.color = color }
+        controller.change(id) { $0.color = color }
     }
 
-    @objc func chooseBackground() { controller.chooseColor(for: id, current: note.style.color) }
+    @objc func chooseBackground() { controller.chooseColor(for: id, current: note.color) }
 
     @objc func setAlarmPreset(_ sender: NSMenuItem) {
         guard let preset = sender.representedObject as? AlarmPreset else { return }
@@ -135,7 +140,11 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Following the user
 
     func windowDidMove(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
-    func windowDidResize(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
+    func windowDidResize(_ notification: Notification) {
+        panel.shadowPanel.follow(panel.frame)
+        controller.setFrame(panel.frame, for: id)
+    }
+
     func windowDidBecomeKey(_ notification: Notification) {
         content.isFocused = true
         textView.showsSymbolsAtCursor = true

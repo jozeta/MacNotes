@@ -1,0 +1,35 @@
+import Foundation
+import MacNotesCore
+import Observation
+
+/// The app's settings. Values that make no sense are replaced by the defaults.
+@MainActor @Observable
+final class Preferences {
+    @ObservationIgnored var onChange: (() -> Void)?
+    @ObservationIgnored private let defaults: UserDefaults
+
+    var showDockIcon: Bool { didSet { save(showDockIcon, "showDockIcon") } }
+    /// nil keeps notes in the trash until they are deleted by hand.
+    var trashDays: Int? { didSet { save(trashDays ?? 0, "trashDays") } }
+    var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
+    var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
+    var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
+
+    init(defaults: UserDefaults) {
+        func load<Value: Decodable>(_ key: String) -> Value? {
+            defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+        }
+        self.defaults = defaults
+        showDockIcon = load("showDockIcon") ?? false
+        let days: Int = load("trashDays") ?? 30
+        trashDays = days == 0 ? nil : days > 0 ? days : 30
+        noteStyle = load("noteStyle") ?? .standard
+        newNoteColor = load("newNoteColor") ?? .yellow
+        newNotePosition = load("newNotePosition") ?? .desktop
+    }
+
+    private func save(_ value: some Encodable, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
+        onChange?()
+    }
+}

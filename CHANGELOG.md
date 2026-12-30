@@ -9,6 +9,7 @@ All notable changes to MacNotes are listed here, newest first.
 - Notes stick to the desktop unless you choose Always on Top or Normal Window in the note's ⋯ menu.
 - Alarms on notes, and a background colour per note.
 - Markdown is styled while you type, with checkboxes you can click.
+- Four themes (Mac, Realistic, Cartoon and Notebook), font, text size and shadow for all notes, in a Settings window.
 
 ## 0.1.0 (2026-12-30)
 
