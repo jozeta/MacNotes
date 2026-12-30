@@ -9,7 +9,7 @@ as you type, and a library for hidden notes. Personal app, macOS 14+, no third-p
 (`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
 Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.
-**Status:** designed, not built; the source is still the starter scaffold.
+**Status:** 0.2.0 is the first released version.
 
 Project type: Swift / macOS app. Created 2026-12-30. **Keep this file up to date** as the project takes shape:
 replace the starter sections below with the real commands, architecture and rules once they exist.
@@ -38,7 +38,7 @@ swiftlint           # if installed (brew install swiftlint)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests
 
-## Architecture (planned)
+## Architecture
 
 - SwiftUI for the library, settings and note chrome; AppKit for note windows (`NSPanel`), the editor (`NSTextView`)
   and window levels.
@@ -50,8 +50,7 @@ swiftlint           # if installed (brew install swiftlint)
 ## Design
 
 Own look (`design=own`), not Låda Glass: standard Mac controls, system font and accent colour, light and dark with the
-system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook). `DesignSystem/LadaGlass.swift` is left over
-from the scaffold: don't use it, it is removed in the build. Everything must work by keyboard and with VoiceOver.
+system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one style for all notes, a colour per note. Everything must work by keyboard and with VoiceOver.
 
 ## Working agreements
 
@@ -64,10 +63,11 @@ from the scaffold: don't use it, it is removed in the build. Everything must wor
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.1.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.2.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".
 - The README stays detailed: what it is, installation, configuration and settings, how-tos, and
   screenshots in a grid with a caption under each.
-- There is no GitHub remote yet. Don't push or create repos unless asked.
+- Remote: `jozeta/MacNotes` (public). Don't push or publish releases unless asked. A release is `./make-release.sh`, then a
+  GitHub release with the tag `v` + `VERSION` and both files; installed copies offer it at their next start.

@@ -1,7 +1,5 @@
 # MacNotes First Version Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A menu bar sticky notes app with floating, themed notes, Markdown styled while typing, and a library.
 
 **Architecture:** `MacNotesCore` holds everything testable without a screen: the note model, Markdown parsing and editing, theme rules and file storage. `MacNotes` holds the UI: `NSPanel` note windows with an `NSTextView` editor, and SwiftUI for the library and settings. The UI changes notes only through `NoteStore`.
@@ -12,7 +10,7 @@
 
 ## Global Constraints
 
-- macOS 14 or later. No third-party packages. No network access. English only.
+- macOS 14 or later. No third-party packages. No network use but the update check. English only.
 - Logic in `MacNotesCore`, tested with `swift test`; views and windows in `MacNotes`.
 - Standard Mac controls, system font and accent colour; menus, library and settings follow light and dark mode.
 - Everything works by keyboard; WCAG AA contrast; Reduce Motion and Reduce Transparency respected; 24-hour times.
@@ -361,9 +359,9 @@ enum ShortcutProblem: Equatable { case usedBy(ShortcutAction), usedBySystem, ref
 
 **Files:** Modify `README.md`, `CLAUDE.md`, `CHANGELOG.md`, `SECURITY.md`, `VERSION`; add `docs/*.png`
 
-- [ ] **Step 1: Accessibility pass** with `design:accessibility-review`: VoiceOver labels, full keyboard use, contrast, Reduce Motion. Fix what it finds
-- [ ] **Step 2: Wording pass** with `design:ux-copy` on menus, settings, errors and empty states
+- [ ] **Step 1: Accessibility pass**: VoiceOver labels, full keyboard use, contrast, Reduce Motion. Fix what it finds
+- [ ] **Step 2: Wording pass** on menus, settings, errors and empty states
 - [ ] **Step 3: Documents:** README with every setting and default, how-tos and real screenshots in the grid instead of the mockups; CLAUDE.md with the real commands and layout; threat model in SECURITY.md (untrusted files, clipboard, links)
 - [ ] **Step 4: Version 0.2.0** (minor: new features) in `VERSION`, README and CHANGELOG
-- [ ] **Step 5: Verify:** `swift test`, `swiftlint --strict` if installed, `claude-check --repo .` without failures, every spec section against the running app
-- [ ] **Step 6: Commit**, then `/code-review high` and `/security-review` on the whole branch, fix what is real, and finish with `superpowers:finishing-a-development-branch`
+- [ ] **Step 5: Verify:** `swift test`, `swiftlint --strict` if installed, every spec section against the running app
+- [ ] **Step 6: Commit**, then a code and security review of the whole branch, and fix what is real
