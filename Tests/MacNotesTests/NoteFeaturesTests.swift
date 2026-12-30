@@ -230,13 +230,15 @@ final class NoteFeaturesTests: XCTestCase {
         defer { controller.preferences.labels = labels }
         controller.preferences.labels = NoteLabel.standard
         controller.preferences.labels[0].traits.position = .onTop
-        controller.labelsChanged()
         let note = try note(), other = try self.note(), item = NSMenuItem()
         item.representedObject = controller.preferences.labels[0]
         note.setLabel(item)
         controller.change(other.id) { $0.label = "deleted long ago" }
+        controller.takeBackDeletedLabels()
+        XCTAssertEqual(saved(note).position, .onTop)
+        // Also when the deletion itself was not noticed, such as for a note that could not be read then.
         let label = controller.preferences.labels.removeFirst()
-        controller.labelsChanged()
+        controller.takeBackDeletedLabels()
         XCTAssertEqual(saved(note).position, .desktop)
         XCTAssertEqual(saved(note).label, label.id, "it has its ribbon again when the label is restored")
         XCTAssertEqual(saved(other).label, "deleted long ago")
