@@ -20,9 +20,11 @@ jobs:
       - name: Lint scripts
         run: if command -v shellcheck >/dev/null; then shellcheck ./*.sh; else echo "ShellCheck not on this runner; skipped."; fi
       - name: Build and test
-        run: swift test
+        run: |
+          touch "$RUNNER_TEMP/tests-started"
+          swift test
       - name: Show where it crashed
         if: failure()
-        run: ./.github/crash-reports.sh
+        run: ./.github/crash-reports.sh "$RUNNER_TEMP/tests-started"
       - name: Build the app
         run: ./make-app.sh release local.macnotes "$RUNNER_TEMP/MacNotes.app"
