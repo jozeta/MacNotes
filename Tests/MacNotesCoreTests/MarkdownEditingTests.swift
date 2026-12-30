@@ -138,6 +138,8 @@ final class MarkdownEditingTests: XCTestCase {
             let (text, selection) = parse(marked)
             return apply(MarkdownEditing.link(in: text, selection: selection), to: text)
         }
+        XCTAssertEqual(link("|https://e.org/a_(b)|"), "[|link|](https://e.org/a_(b))")
+        XCTAssertEqual(link("|https://e.org/a(b|"), "[|link|](https://e.org/a%28b)")
         XCTAssertEqual(link("|- Milk shop\n|next"), "- [Milk shop](|https://|)\nnext")
         XCTAssertEqual(link("|one\ntwo|"), "[one](|https://|)\ntwo")
         XCTAssertEqual(link("a|  |b"), "a[|link|](https://)  b")

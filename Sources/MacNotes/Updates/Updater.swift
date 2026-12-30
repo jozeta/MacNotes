@@ -150,5 +150,7 @@ extension Updater {
         ]
         try? wait.run()
         NSApp.terminate(nil)
+        // Still here, so quitting was cancelled.
+        if wait.isRunning { wait.terminate() }
     }
 }

@@ -76,6 +76,8 @@ private struct LineParser {
     private(set) var spans: [MarkdownSpan] = []
     /// Escaped characters and everything in code: never symbols.
     private var literal: [Bool]
+    /// How far to look for the ends of addresses, in all. Only a line full of unfinished links needs more.
+    private var searchSteps: Int
     /// No link can end after this one.
     private let lastParenthesis: Int
     /// Where each code part starts, and its closing backtick.
@@ -84,6 +86,7 @@ private struct LineParser {
     init(units: [unichar], offset: Int) {
         self.units = units
         self.offset = offset
+        searchSteps = 1000 + 8 * units.count
         lastParenthesis = units.lastIndex(of: Unit.closeParenthesis) ?? -1
         literal = Array(repeating: false, count: units.count)
         findLiterals()
@@ -188,19 +191,23 @@ private struct LineParser {
         return close + 1
     }
 
-    /// The parenthesis that ends an address. Pairs inside belong to the address, as in `Swift_(bird)`.
-    private func addressEnd(from start: Int, to end: Int) -> Int? {
+    /// The parenthesis that ends an address. Pairs inside belong to the address, as in `Swift_(bird)`. If they do not
+    /// match up, the first one ends it.
+    private mutating func addressEnd(from start: Int, to end: Int) -> Int? {
         var depth = 0
-        // Longer than any real address, and a limit for texts that are full of unfinished links.
-        for index in start..<min(end, start + 2048) where !literal[index] {
-            if Unit.isBlank(units[index]) { return nil }
+        var first: Int?
+        for index in start..<end {
+            searchSteps -= 1
+            if searchSteps < 0 || Unit.isBlank(units[index]) { break }
+            if literal[index] { continue }
             if units[index] == Unit.openParenthesis { depth += 1 }
             if units[index] == Unit.closeParenthesis {
                 if depth == 0 { return index }
                 depth -= 1
+                first = first ?? index
             }
         }
-        return nil
+        return first
     }
 
     /// Returns where to go on: after the styled part, or after the symbols if they style nothing.

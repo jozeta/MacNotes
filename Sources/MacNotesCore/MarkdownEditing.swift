@@ -113,11 +113,18 @@ public enum MarkdownEditing {
         let selected = (text as NSString).substring(with: part)
         let isAddress = LinkPolicy.openableURL(selected) != nil
         let title = isAddress || selected.isEmpty ? "link" : selected
-        let address = isAddress ? selected : "https://"
+        let address = isAddress ? withMatchingParentheses(selected) : "https://"
         let start = part.location + 1, length = (title as NSString).length
         let rest = title == selected
             ? NSRange(location: start + length + 2, length: (address as NSString).length) : NSRange(location: start, length: length)
         return TextEdit(range: part, replacement: "[\(title)](\(address))", selection: rest)
+    }
+
+    /// An address may hold pairs of parentheses. A single one would end the link too early.
+    private static func withMatchingParentheses(_ address: String) -> String {
+        var depth = 0
+        for character in address where depth >= 0 { depth += character == "(" ? 1 : character == ")" ? -1 : 0 }
+        return depth == 0 ? address : address.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
     }
 
     /// The heading or list marker of a line, after its indentation. Empty if there is none.

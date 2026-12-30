@@ -26,10 +26,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// On screen, but out of sight until Show All or the next start.
     private var hiddenForNow: Set<String> = []
     private let colors = ColorChooser()
-    var screens: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
-    private lazy var knownScreens = screens()
-    /// While the app moves notes because the displays changed.
-    private var isPlacing = false
+    let places = NotePlaces()
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
 
@@ -37,6 +34,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         self.folder = folder
         store = NoteStore(folder: folder)
         preferences = Preferences(defaults: .standard)
+        super.init()
+        places.onMove = { [weak self] id, frame in self?.remember(frame, for: id) }
     }
 
     // MARK: Starting and quitting
@@ -89,6 +88,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     func applicationDidResignActive(_ notification: Notification) { saveNow() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        places.commitMoves()
         saveNow()
         guard store.hasUnsavedChanges else { return .terminateNow }
         let alert = NSAlert()
@@ -240,11 +240,12 @@ final class AppController: NSObject, NSApplicationDelegate {
             if let window = windows[note.id] {
                 window.update(note, problem: problem(for: note.id))
             } else {
-                let screens = screens()
+                let screens = places.screens()
                 let frame = note.frame.map { FramePlacement.visible($0, screens: screens) }
                     ?? FramePlacement.newNote(on: screens.first ?? .zero, after: nil)
                 let window = NoteWindowController(note: note, frame: frame, controller: self)
                 windows[note.id] = window
+                if frame == note.frame { places.opened(note.id) }
             }
             windows[note.id]?.setVisible(!hiddenForNow.contains(note.id))
         }
@@ -305,23 +306,20 @@ final class AppController: NSObject, NSApplicationDelegate {
 // MARK: Places and displays
 
 extension AppController {
-    /// Remembers where the user puts a note. When a display is disconnected, macOS and the app move its notes to another
-    /// one: that is not remembered, so that they can return.
-    func windowMoved(to frame: CGRect, for id: String, byUser: Bool) {
-        guard !isPlacing else { return }
-        if !byUser {
-            let screens = screens(), stored = store.notes.first { $0.id == id }?.frame
-            guard screens == knownScreens, stored.map({ FramePlacement.visible($0, screens: screens) == $0 }) ?? true else { return }
-        }
+    func windowMoved(to frame: CGRect, for id: String, byUser: Bool) { places.moved(id, to: frame, byUser: byUser) }
+
+    private func remember(_ frame: CGRect, for id: String) {
         store.update(id) { $0.frame = frame }
         scheduleSave()
     }
 
     @objc func screensChanged() {
-        knownScreens = screens()
-        isPlacing = true
-        for window in windows.values { window.place(on: knownScreens) }
-        isPlacing = false
+        places.displaysChanged {
+            for (id, window) in windows {
+                let stored = store.notes.first { $0.id == id }?.frame
+                window.place(at: places.isHome(id, stored) ? stored : nil, on: places.screens())
+            }
+        }
     }
 }
 

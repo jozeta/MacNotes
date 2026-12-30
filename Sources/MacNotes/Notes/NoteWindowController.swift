@@ -83,8 +83,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
     }
 
-    func place(on screens: [CGRect]) {
-        panel.setFrame(FramePlacement.visible(note.frame ?? panel.frame, screens: screens), display: true)
+    /// At a frame, or where it is now, but always where it can be reached.
+    func place(at frame: CGRect?, on screens: [CGRect]) {
+        panel.setFrame(FramePlacement.visible(frame ?? panel.frame, screens: screens), display: true)
     }
 
     // MARK: Actions
