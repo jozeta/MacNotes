@@ -7,6 +7,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     let store: NoteStore
     let preferences: Preferences
     private var settingsWindow: NSWindow?
+    private var libraryWindow: NSWindow?
+    private lazy var library = LibraryModel(store: store, actions: self)
     private let folder: URL
     private var windows: [String: NoteWindowController] = [:]
     private var statusMenu: StatusMenu?
@@ -112,9 +114,30 @@ final class AppController: NSObject, NSApplicationDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    // MARK: Library
+
+    @objc func showLibrary(_ sender: Any?) {
+        let window = libraryWindow ?? LibraryWindow.make(model: library)
+        if libraryWindow == nil { window.setFrameAutosaveName("Library") }
+        libraryWindow = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    @objc func searchNotes(_ sender: Any?) {
+        showLibrary(sender)
+        library.isSearching = true
+    }
+
+    /// A click on the Dock icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showLibrary(nil)
+        return false
+    }
+
     // MARK: Notes
 
-    func newNote(text: String = "") {
+    func newNote(text: String) {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
@@ -138,6 +161,16 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func trash(_ id: String) {
         store.trash(id)
+        changed()
+    }
+
+    func restore(_ id: String) {
+        store.restore(id)
+        changed()
+    }
+
+    func deletePermanently(_ id: String) {
+        store.deletePermanently(id)
         changed()
     }
 
@@ -270,8 +303,12 @@ final class AppController: NSObject, NSApplicationDelegate {
         for window in windows.values { window.moveOntoAScreen() }
     }
 
-    // MARK: Menu actions
+}
 
+// MARK: Menu actions
+
+extension AppController: LibraryActions {
+    func newNote() { newNote(text: "") }
     @objc func newNote(_ sender: Any?) { newNote() }
     @objc func newNoteFromClipboard(_ sender: Any?) { newNote(text: NSPasteboard.general.string(forType: .string) ?? "") }
 

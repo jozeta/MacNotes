@@ -14,6 +14,7 @@ enum MainMenu {
         ]))
         main.addItem(submenu("File", [
             item("New Note", #selector(AppController.newNote(_:)), "n"),
+            item("Notes Library…", #selector(AppController.showLibrary(_:)), ""),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Note Menu", #selector(NoteWindowController.showNoteMenu(_:)), "m", [.command, .option]),
         ]))
@@ -25,6 +26,8 @@ enum MainMenu {
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            item("Search Notes", #selector(AppController.searchNotes(_:)), "f"),
         ]))
         main.addItem(submenu("Format", [
             item("Bold", #selector(NoteTextView.toggleBold(_:)), "b"),

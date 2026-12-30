@@ -11,6 +11,7 @@ All notable changes to MacNotes are listed here, newest first.
 - Markdown is styled while you type, with checkboxes you can click.
 - Four themes (Mac, Realistic, Cartoon and Notebook), font, text size and shadow for all notes, in a Settings window.
 - Drag the bottom right corner of a note to resize it. The text keeps its size.
+- A notes library with search, hidden notes and the trash. Press ⌘F in a note to search all of them.
 
 ## 0.1.0 (2026-12-30)
 

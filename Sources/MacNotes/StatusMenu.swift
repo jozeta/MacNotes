@@ -29,6 +29,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             for note in shown { menu.addItem(noteItem(note)) }
         }
         menu.addItem(.separator())
+        menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:))))
+        menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
         menu.addItem(item("About MacNotes", #selector(AppController.showAbout(_:))))
         menu.addItem(item("Quit MacNotes", #selector(AppController.quit(_:)), key: "q"))

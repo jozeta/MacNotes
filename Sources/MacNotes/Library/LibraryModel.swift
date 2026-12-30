@@ -1,0 +1,157 @@
+import MacNotesCore
+import Observation
+import SwiftUI
+
+/// What the library can do to notes. The app also keeps windows and files up to date.
+@MainActor
+protocol LibraryActions: AnyObject {
+    func open(_ id: String)
+    func hide(_ id: String)
+    func trash(_ id: String)
+    func restore(_ id: String)
+    func duplicate(_ id: String)
+    func deletePermanently(_ id: String)
+    func newNote()
+}
+
+/// What the library shows, and which note is selected.
+@MainActor @Observable
+final class LibraryModel {
+    let store: NoteStore
+    @ObservationIgnored private unowned let actions: LibraryActions
+
+    var filter = NoteStore.Filter.all
+    var query = ""
+    var isSearching = false
+    var selection: String?
+    /// Waiting for the user to confirm.
+    var noteToDelete: Note?
+    /// Tiles per row, for the arrow keys.
+    @ObservationIgnored var columns = 1
+
+    init(store: NoteStore, actions: LibraryActions) {
+        self.store = store
+        self.actions = actions
+    }
+
+    var notes: [Note] { store.notes(in: filter, matching: query) }
+
+    // MARK: Selection
+
+    func selectFirst() { selection = notes.first?.id }
+
+    func move(_ direction: MoveCommandDirection) {
+        let notes = notes
+        guard let index = notes.firstIndex(where: { $0.id == selection }) else { return selectFirst() }
+        let next: Int
+        switch direction {
+        case .left: next = max(index - 1, 0)
+        case .right: next = min(index + 1, notes.count - 1)
+        case .up: next = index < columns ? index : index - columns
+        case .down:
+            let isInLastRow = index / columns == (notes.count - 1) / columns
+            next = isInLastRow ? index : min(index + columns, notes.count - 1)
+        @unknown default: next = index
+        }
+        selection = notes[next].id
+    }
+
+    func openSelected() {
+        if let note = notes.first(where: { $0.id == selection }) { open(note) }
+    }
+
+    /// The Delete key: to the trash, or out of it for good.
+    func deleteSelected() {
+        guard let note = notes.first(where: { $0.id == selection }) else { return }
+        if note.isTrashed { noteToDelete = note } else { trash(note) }
+    }
+
+    // MARK: Actions
+
+    /// A note in the trash has to be restored first.
+    func open(_ note: Note) {
+        if !note.isTrashed { actions.open(note.id) }
+    }
+
+    func hide(_ note: Note) { keepingSelection(from: note) { actions.hide(note.id) } }
+    func trash(_ note: Note) { keepingSelection(from: note) { actions.trash(note.id) } }
+    func restore(_ note: Note) { keepingSelection(from: note) { actions.restore(note.id) } }
+    func duplicate(_ note: Note) { actions.duplicate(note.id) }
+    func newNote() { actions.newNote() }
+
+    func confirmDeletion() {
+        guard let note = noteToDelete else { return }
+        noteToDelete = nil
+        keepingSelection(from: note) { actions.deletePermanently(note.id) }
+    }
+
+    /// When the selected note leaves the list, the one that takes its place is selected.
+    private func keepingSelection(from note: Note, _ action: () -> Void) {
+        let index = notes.firstIndex { $0.id == note.id }
+        action()
+        let left = notes
+        guard selection == note.id, let index, !left.contains(where: { $0.id == note.id }) else { return }
+        selection = left.isEmpty ? nil : left[min(index, left.count - 1)].id
+    }
+
+    // MARK: Words
+
+    struct EmptyState {
+        let title: String
+        let symbol: String
+        let text: String
+    }
+
+    var emptyState: EmptyState? {
+        guard notes.isEmpty else { return nil }
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty {
+            let title = "No Results for “\(query)”"
+            return EmptyState(title: title, symbol: "magnifyingglass", text: "Check the spelling or try another word.")
+        }
+        return switch filter {
+        case .all: EmptyState(title: "No Notes Yet", symbol: "note.text", text: "Press ⌘N to write your first note.")
+        case .onScreen: EmptyState(title: "No Notes on Screen", symbol: "macwindow", text: "Double-click a hidden note to show it.")
+        case .hidden: EmptyState(title: "No Hidden Notes", symbol: "eye.slash", text: "Notes you hide are kept here.")
+        case .trash: EmptyState(title: "Trash Is Empty", symbol: "trash", text: "Notes you move to the trash are kept here for a while.")
+        }
+    }
+
+    var messages: [String] { store.notices.compactMap(Self.message) }
+
+    /// nil for what is shown on the note itself.
+    static func message(for notice: StoreNotice) -> String? {
+        switch notice {
+        case .saveFailed: nil
+        case .libraryReset: "The colours, positions and alarms of your notes could not be read and were reset. All texts are intact."
+        case .unreadableFile(let name): "“\(name)” could not be read as text, so it is not shown here. The file has not been changed."
+        case .librarySaveFailed(let message): "Colours, positions and alarms could not be saved: \(message)"
+        case .deleteFailed(_, let message): "A note could not be deleted: \(message)"
+        case .notesFolderMissing: "Your notes folder is missing. If it is on another disk, connect the disk and start MacNotes again."
+        }
+    }
+}
+
+extension Note {
+    var isTrashed: Bool { if case .trashed = state { true } else { false } }
+}
+
+extension NoteStore.Filter {
+    var title: String {
+        switch self {
+        case .all: "All Notes"
+        case .onScreen: "On Screen"
+        case .hidden: "Hidden"
+        case .trash: "Trash"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .all: "note.text"
+        case .onScreen: "macwindow"
+        case .hidden: "eye.slash"
+        case .trash: "trash"
+        }
+    }
+}
