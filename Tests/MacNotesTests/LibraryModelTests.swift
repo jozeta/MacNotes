@@ -17,6 +17,8 @@ private final class Actions: LibraryActions {
     func duplicate(_ id: String) { store.duplicate(id) }
     func deletePermanently(_ id: String) { store.deletePermanently(id) }
     func newNote() { store.create(color: .yellow, position: .desktop) }
+    func setPinned(_ isPinned: Bool, _ id: String) { store.update(id) { $0.isPinned = isPinned } }
+    func tick(_ task: NoteTask, in id: String) { store.tick(task, in: id) }
 }
 
 @MainActor
@@ -142,5 +144,24 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(actions.opened, [ids[1]])
         try await press(51, "\u{7F}")
         XCTAssertEqual(store.notes(in: .trash).map(\.id), [ids[1]])
+    }
+
+    func testPinningAndFiltering() {
+        model.togglePin(store.notes[0])
+        XCTAssertEqual(model.notes.first?.id, ids.last)
+        model.condition.hasAlarm = true
+        XCTAssertEqual(model.emptyState?.title, "No Matching Notes")
+        model.condition = NoteCondition()
+        XCTAssertEqual(model.notes.count, 7)
+    }
+
+    func testOpenTasks() throws {
+        model.filter = .tasks
+        XCTAssertEqual(model.emptyState?.title, "No Open Tasks")
+        store.setText("- [ ] a\n- [ ] b", for: ids[2])
+        XCTAssertEqual(model.count(of: .tasks), 2)
+        let note = try XCTUnwrap(model.notes.first)
+        model.tick(note.openTasks[0], in: note)
+        XCTAssertEqual(model.count(of: .tasks), 1)
     }
 }

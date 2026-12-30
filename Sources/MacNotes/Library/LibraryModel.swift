@@ -12,6 +12,8 @@ protocol LibraryActions: AnyObject {
     func duplicate(_ id: String)
     func deletePermanently(_ id: String)
     func newNote()
+    func setPinned(_ isPinned: Bool, _ id: String)
+    func tick(_ task: NoteTask, in id: String)
 }
 
 /// What the library shows, and which note is selected.
@@ -22,6 +24,7 @@ final class LibraryModel {
 
     var filter = NoteStore.Filter.all
     var query = ""
+    var condition = NoteCondition()
     var isSearching = false
     var selection: String?
     /// Waiting for the user to confirm.
@@ -34,7 +37,7 @@ final class LibraryModel {
         self.actions = actions
     }
 
-    var notes: [Note] { store.notes(in: filter, matching: query) }
+    var notes: [Note] { store.notes(in: filter, matching: query, where: condition) }
 
     // MARK: Selection
 
@@ -78,6 +81,14 @@ final class LibraryModel {
     func restore(_ note: Note) { keepingSelection(from: note) { actions.restore(note.id) } }
     func duplicate(_ note: Note) { actions.duplicate(note.id) }
     func newNote() { actions.newNote() }
+    func togglePin(_ note: Note) { actions.setPinned(!note.isPinned, note.id) }
+    func tick(_ task: NoteTask, in note: Note) { actions.tick(task, in: note.id) }
+
+    /// Beside a place: how much is in it.
+    func count(of filter: NoteStore.Filter) -> Int {
+        let notes = store.notes(in: filter)
+        return filter == .tasks ? notes.reduce(0) { $0 + $1.openTasks.count } : notes.count
+    }
 
     func confirmDeletion() {
         guard let note = noteToDelete else { return }
@@ -109,7 +120,11 @@ final class LibraryModel {
             let title = "No Results for “\(query)”"
             return EmptyState(title: title, symbol: "magnifyingglass", text: "Check the spelling or try another word.")
         }
+        if !condition.isEmpty {
+            return EmptyState(title: "No Matching Notes", symbol: "line.3.horizontal.decrease.circle", text: "Clear the filter to see more.")
+        }
         return switch filter {
+        case .tasks: EmptyState(title: "No Open Tasks", symbol: "checklist", text: "Checkboxes you have not ticked are listed here.")
         case .all: EmptyState(title: "No Notes Yet", symbol: "note.text", text: "Press ⌘N to write your first note.")
         case .onScreen: EmptyState(title: "No Notes on Screen", symbol: "macwindow", text: "Double-click a hidden note to show it.")
         case .hidden: EmptyState(title: "No Hidden Notes", symbol: "eye.slash", text: "Notes you hide are kept here.")
@@ -142,6 +157,7 @@ extension NoteStore.Filter {
         case .all: "All Notes"
         case .onScreen: "On Screen"
         case .hidden: "Hidden"
+        case .tasks: "Open Tasks"
         case .trash: "Trash"
         }
     }
@@ -151,6 +167,7 @@ extension NoteStore.Filter {
         case .all: "note.text"
         case .onScreen: "macwindow"
         case .hidden: "eye.slash"
+        case .tasks: "checklist"
         case .trash: "trash"
         }
     }

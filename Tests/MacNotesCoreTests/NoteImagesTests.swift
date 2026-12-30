@@ -1,0 +1,88 @@
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+import XCTest
+@testable import MacNotesCore
+
+@MainActor
+final class NoteImagesTests: XCTestCase {
+    private func image(_ type: UTType = .png, side: Int = 4) throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let data = NSMutableData()
+        let target = try XCTUnwrap(CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, try XCTUnwrap(context.makeImage()), nil)
+        XCTAssertTrue(CGImageDestinationFinalize(target))
+        return data as Data
+    }
+
+    func testOnlyImagesOfTheAppAreShown() {
+        func kinds(_ text: String) -> [MarkdownSpan.Kind] { MarkdownStyler.spans(in: text).map(\.kind) }
+        XCTAssertEqual(MarkdownStyler.spans(in: "a ![](Images/a-1.png)"), [
+            MarkdownSpan(range: NSRange(location: 2, length: 19), kind: .image("Images/a-1.png")),
+        ])
+        XCTAssertEqual(kinds("![a cat](Images/a.jpg) **b**"), [.image("Images/a.jpg"), .bold, .symbol, .symbol])
+        for path in ["https://e.org/a.png", "../a.png", "Images/../a.png", "Images/a/b.png", "/etc/a.png", "Images/.a.png", "Images/a.svg", "Images/a.png\n"] {
+            XCTAssertEqual(NoteImages.paths(in: "![](\(path))"), [], path)
+        }
+    }
+
+    func testAnImageIsSavedAndReadBack() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), png = try image()
+        let path = try store.addImage(png)
+        XCTAssertTrue(NoteImages.isValid(path) && path.hasSuffix(".png"), path)
+        XCTAssertEqual(store.imageData(path), png)
+        XCTAssertTrue(try store.addImage(image(.tiff)).hasSuffix(".png"))
+        XCTAssertTrue(try store.addImage(image(.jpeg)).hasSuffix(".jpg"))
+        XCTAssertThrowsError(try store.addImage(Data("text".utf8))) { XCTAssertEqual($0 as? NoteImages.Problem, .notAnImage) }
+        XCTAssertThrowsError(try store.addImage(Data(count: NoteImages.maximumSize + 1))) {
+            XCTAssertEqual($0 as? NoteImages.Problem, .tooLarge)
+        }
+        XCTAssertEqual(NoteImages.decode(try image(side: 3000))?.width, 2000)
+        // Another app may only add files to the folder: a link must not lead out of it.
+        let link = fixture.files.appending(path: "Images/link.png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.files.appending(path: path))
+        XCTAssertNil(store.imageData("Images/link.png"))
+    }
+
+    func testAnImagesFolderThatIsALinkIsNotUsed() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let elsewhere = fixture.folder.appending(path: "elsewhere")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: fixture.files, withIntermediateDirectories: true)
+        try image().write(to: elsewhere.appending(path: "a.png"))
+        try FileManager.default.createSymbolicLink(at: fixture.files.appending(path: "Images"), withDestinationURL: elsewhere)
+        XCTAssertNil(store.imageData("Images/a.png"))
+        XCTAssertThrowsError(try store.addImage(image()))
+        let id = store.create(text: "![](Images/a.png)", color: .yellow, position: .desktop).id
+        store.trash(id)
+        store.deletePermanently(id)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: elsewhere.appending(path: "a.png").path))
+    }
+
+    func testAnImageIsDeletedWithTheLastNoteThatUsesIt() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), path = try store.addImage(image())
+        let id = store.create(text: "![](\(path))", color: .yellow, position: .desktop).id
+        let copy = try XCTUnwrap(store.duplicate(id)).id
+        store.trash(id)
+        store.deletePermanently(id)
+        XCTAssertNotNil(store.imageData(path))
+        store.trash(copy)
+        XCTAssertNotNil(store.imageData(path), "it can still be restored")
+        store.deletePermanently(copy)
+        XCTAssertNil(store.imageData(path))
+    }
+
+    func testAnImageIsKeptWhileANoteCannotBeRead() throws {
+        let fixture = StoreFixture(self), path = try fixture.loadedStore().addImage(image())
+        try fixture.write(Data([0xff, 0xfe, 0xff]), "broken")
+        let store = try fixture.loadedStore()
+        let id = store.create(text: "![](\(path))", color: .yellow, position: .desktop).id
+        store.trash(id)
+        store.deletePermanently(id)
+        XCTAssertNotNil(store.imageData(path))
+    }
+}

@@ -9,6 +9,24 @@ public enum PositionMode: String, Codable, CaseIterable, Sendable {
     case onTop, normal, desktop
 }
 
+public struct FollowedApp: Codable, Hashable, Sendable {
+    public let bundleID: String
+    /// To show in menus, also when the app is not running.
+    public let name: String
+
+    public init(bundleID: String, name: String) {
+        self.bundleID = bundleID
+        self.name = name
+    }
+}
+
+/// For showing only some notes, by hand or with a Focus.
+public enum NoteGroup: String, CaseIterable, Sendable {
+    case work, home
+
+    public var title: String { self == .work ? "Work" : "Home" }
+}
+
 public struct Note: Identifiable, Equatable, Sendable {
     /// Also the name of the note's file, without ".md".
     public internal(set) var id: String
@@ -24,6 +42,16 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var color: RGB
     /// Stays set while it rings, until it is dismissed.
     public var alarm: Date?
+    /// When a ringing alarm rings again. The alarm itself keeps its time, so that its repeats do not move.
+    public var snoozedUntil: Date?
+    public var alarmRepeat: AlarmRepeat?
+    /// Only the strip at the top is shown. `frame` stays the one of the whole note.
+    public var isFolded = false
+    /// First in the library.
+    public var isPinned = false
+    /// Shown only while this app is in front.
+    public var app: FollowedApp?
+    public var group: NoteGroup?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,
@@ -52,6 +80,9 @@ public struct Note: Identifiable, Equatable, Sendable {
         return boxes.isEmpty ? nil : (boxes.filter { $0 }.count, boxes.count)
     }
 
+    /// Notes without a group are always shown.
+    public func isShown(in active: NoteGroup?) -> Bool { active == nil || group == nil || group == active }
+
     /// The first lines that say something, without Markdown symbols and list markers.
     private func plainLines(_ limit: Int) -> [String] {
         var result: [String] = []
@@ -59,18 +90,23 @@ public struct Note: Identifiable, Equatable, Sendable {
             if result.count == limit { break }
             // Long enough for a link with a very long address.
             let line = wholeLine.prefix(10_000)
-            let plain = NSMutableString(string: String(line))
-            let marks = MarkdownStyler.spans(in: String(line)).filter { span in
-                switch span.kind {
-                case .symbol, .bullet, .number, .checkbox: true
-                default: false
-                }
-            }
-            for mark in marks.sorted(by: { $0.range.location > $1.range.location }) { plain.deleteCharacters(in: mark.range) }
-            let trimmed = plain.trimmingCharacters(in: .whitespaces)
+            let trimmed = Self.plain(String(line))
             // More than fits anywhere it is shown.
             if !trimmed.isEmpty { result.append(String(trimmed.prefix(400))) }
         }
         return result
+    }
+
+    /// A line without Markdown symbols and list markers.
+    static func plain(_ line: String) -> String {
+        let plain = NSMutableString(string: line)
+        let marks = MarkdownStyler.spans(in: line).filter { span in
+            switch span.kind {
+            case .symbol, .bullet, .number, .checkbox, .image: true
+            default: false
+            }
+        }
+        for mark in marks.sorted(by: { $0.range.location > $1.range.location }) { plain.deleteCharacters(in: mark.range) }
+        return plain.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

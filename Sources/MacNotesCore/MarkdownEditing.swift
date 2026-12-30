@@ -121,7 +121,7 @@ public enum MarkdownEditing {
     }
 
     /// An address may hold pairs of parentheses. A single one would end the link too early.
-    private static func withMatchingParentheses(_ address: String) -> String {
+    static func withMatchingParentheses(_ address: String) -> String {
         var depth = 0
         for character in address where depth >= 0 { depth += character == "(" ? 1 : character == ")" ? -1 : 0 }
         return depth == 0 ? address : address.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")

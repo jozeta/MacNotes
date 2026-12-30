@@ -22,7 +22,7 @@ public final class NoteStore {
     public private(set) var notes: [Note] = []
     public private(set) var notices: [StoreNotice] = []
 
-    @ObservationIgnored private let folder: URL
+    @ObservationIgnored let folder: URL
     @ObservationIgnored private let now: () -> Date
     /// Nothing is written before a successful load, so that a failed one cannot replace the library with an empty one.
     @ObservationIgnored private var isLoaded = false
@@ -33,7 +33,7 @@ public final class NoteStore {
     /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
     @ObservationIgnored private var unreadableEntries: [LibraryFile.Entry] = []
 
-    private var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
+    var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
     private var libraryURL: URL { folder.appending(path: "library.json", directoryHint: .notDirectory) }
 
     public init(folder: URL, now: @escaping () -> Date = Date.init) {
@@ -218,13 +218,13 @@ public final class NoteStore {
         }
     }
 
-    private static func day(_ date: Date) -> String {
+    static func day(_ date: Date) -> String {
         date.formatted(.verbatim(
             "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
             locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
     }
 
-    private static func randomPart() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
+    static func randomPart() -> String { String(UUID().uuidString.prefix(8)).lowercased() }
 
     // MARK: Saving
 
@@ -311,7 +311,13 @@ extension NoteStore {
     @discardableResult
     public func duplicate(_ id: String) -> Note? {
         guard let index = index(of: id) else { return nil }
-        return create(text: notes[index].text, color: notes[index].color, position: notes[index].position)
+        let original = notes[index]
+        let copy = create(text: original.text, color: original.color, position: original.position)
+        update(copy.id) {
+            $0.app = original.app
+            $0.group = original.group
+        }
+        return self.index(of: copy.id).map { notes[$0] }
     }
 
     public func show(_ id: String) { setState(.onScreen, of: id) { $0 == .hidden } }
@@ -320,7 +326,7 @@ extension NoteStore {
     public func hide(_ id: String) {
         guard let index = index(of: id), notes[index].state == .onScreen else { return }
         setState(.hidden, of: id) { _ in true }
-        if dueAlarms.contains(id) { setAlarm(nil, for: id) }
+        if dueAlarms.contains(id) { dismissAlarm(id) }
         guard notes[index].text.allSatisfy(\.isWhitespace) else { return }
         do {
             guard let outside = try outsideVersion(of: id) else { return remove(id) }
@@ -383,9 +389,14 @@ extension NoteStore {
             notices.append(.deleteFailed(noteID: id, message: error.localizedDescription))
             return
         }
+        let text = notes.first { $0.id == id }?.text ?? ""
         notes.removeAll { $0.id == id }
         unsavedTexts.remove(id)
         knownContents[id] = nil
         libraryIsUnsaved = true
+        // A note that could not be read may use the same images.
+        if unreadableEntries.isEmpty, !notices.contains(where: { if case .unreadableFile = $0 { true } else { false } }) {
+            removeImages(onlyIn: text)
+        }
     }
 }

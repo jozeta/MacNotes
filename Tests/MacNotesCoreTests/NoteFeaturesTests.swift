@@ -1,0 +1,163 @@
+import XCTest
+@testable import MacNotesCore
+
+@MainActor
+final class NoteFeaturesTests: XCTestCase {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Stockholm")!
+        return calendar
+    }()
+
+    private func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    // MARK: Alarms
+
+    func testRepeats() {
+        // 31 December 2026 is a Thursday.
+        let alarm = date(31, 9)
+        XCTAssertEqual(AlarmRepeat.daily.next(after: alarm + 60, from: alarm, calendar: calendar), date(32, 9))
+        XCTAssertEqual(AlarmRepeat.weekly.next(after: alarm, from: alarm, calendar: calendar), date(38, 9))
+        XCTAssertEqual(AlarmRepeat.weekdays.next(after: date(32, 10), from: alarm, calendar: calendar), date(35, 9))
+        XCTAssertEqual(AlarmRepeat.daily.next(after: date(40, 12), from: alarm, calendar: calendar), date(41, 9), "missed ones are skipped")
+    }
+
+    func testASnoozeDoesNotMoveTheRepeats() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), alarm = fixture.now + 60
+        let id = store.create(text: "a", color: .yellow, position: .desktop).id
+        store.setAlarm(alarm, for: id)
+        store.update(id) { $0.alarmRepeat = .daily }
+        fixture.now += 70
+        store.snoozeAlarm(id)
+        XCTAssertEqual(store.dueAlarms, [])
+        XCTAssertEqual(store.nextAlarm, fixture.now + 600)
+        store.flush()
+        XCTAssertEqual(try fixture.loadedStore().nextAlarm, fixture.now + 600)
+        fixture.now += 600
+        XCTAssertEqual(store.dueAlarms, [id])
+        store.dismissAlarm(id)
+        XCTAssertEqual(store.notes[0].alarm, AlarmRepeat.daily.next(after: fixture.now, from: alarm))
+        XCTAssertNil(store.notes[0].snoozedUntil)
+        XCTAssertEqual(store.notes[0].alarmRepeat, .daily)
+        store.setAlarm(nil, for: id)
+        XCTAssertNil(store.notes[0].alarmRepeat)
+    }
+
+    func testHidingARingingNoteKeepsItsRepeats() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "a", color: .yellow, position: .desktop).id
+        store.setAlarm(fixture.now, for: id)
+        store.update(id) { $0.alarmRepeat = .weekly }
+        store.hide(id)
+        XCTAssertEqual(store.dueAlarms, [])
+        XCTAssertNotNil(store.nextAlarm)
+    }
+
+    // MARK: Saving
+
+    func testNewPropertiesAreSavedAndUnknownOnesDoNoHarm() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        let id = first.create(text: "a", color: .yellow, position: .onTop).id
+        first.update(id) {
+            $0.isFolded = true
+            $0.isPinned = true
+            $0.app = FollowedApp(bundleID: "com.apple.mail", name: "Mail")
+            $0.group = .work
+        }
+        first.flush()
+        let note = try fixture.loadedStore().notes[0]
+        XCTAssertEqual(note, first.notes[0])
+        XCTAssertEqual(first.duplicate(id)?.group, .work)
+        let json = try String(contentsOf: fixture.library, encoding: .utf8).replacingOccurrences(of: "\"work\"", with: "\"later\"")
+        try Data(json.utf8).write(to: fixture.library)
+        let later = try fixture.loadedStore()
+        XCTAssertEqual(later.notices, [])
+        XCTAssertNil(later.notes[0].group)
+        XCTAssertTrue(later.notes[0].isFolded)
+    }
+
+    // MARK: Library
+
+    func testPinnedNotesComeFirstAndConditionsNarrowDown() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let ids = ["- [ ] a", "- [x] b", "c"].map { text in
+            fixture.now += 1
+            return store.create(text: text, color: text == "c" ? RGB(hex: 0x336699) : .yellow, position: .desktop).id
+        }
+        store.update(ids[0]) { $0.isPinned = true }
+        store.setAlarm(fixture.now + 60, for: ids[1])
+        func found(_ change: (inout NoteCondition) -> Void) -> [String] {
+            var condition = NoteCondition()
+            change(&condition)
+            return store.notes(in: .all, where: condition).map(\.id)
+        }
+        XCTAssertEqual(found { _ in }, [ids[0], ids[2], ids[1]])
+        XCTAssertEqual(found { $0.color = .yellow }, [ids[0], ids[1]])
+        XCTAssertEqual(found { $0.hasAlarm = true }, [ids[1]])
+        XCTAssertEqual(found { $0.hasOpenTasks = true }, [ids[0]])
+        XCTAssertEqual(store.notes(in: .tasks).map(\.id), [ids[0]])
+        store.trash(ids[0])
+        XCTAssertEqual(store.notes(in: .tasks), [])
+    }
+
+    func testTickingATask() throws {
+        let store = try StoreFixture(self).loadedStore()
+        let id = store.create(text: "å\n- [ ] **buy** milk\n- [ ] call", color: .yellow, position: .desktop).id
+        let tasks = store.notes[0].openTasks
+        XCTAssertEqual(tasks.map(\.text), ["buy milk", "call"])
+        store.tick(tasks[1], in: id)
+        XCTAssertEqual(store.notes[0].text, "å\n- [ ] **buy** milk\n- [x] call")
+        store.setText("new\n" + store.notes[0].text, for: id)
+        store.tick(tasks[0], in: id)
+        XCTAssertFalse(store.notes[0].text.contains("[x] **buy**"), "the text has moved: nothing may be ticked by mistake")
+    }
+
+    func testGroups() {
+        var note = Note(id: "a", text: "a", created: .now, modified: .now)
+        XCTAssertTrue(note.isShown(in: .work))
+        note.group = .home
+        XCTAssertEqual([note.isShown(in: nil), note.isShown(in: .home), note.isShown(in: .work)], [true, true, false])
+    }
+
+    // MARK: Styling
+
+    func testHighlight() {
+        XCTAssertEqual(MarkdownStyler.spans(in: "a ==b== c").map(\.kind), [.highlight, .symbol, .symbol])
+        for text in ["a == b == c", "a = b", "=a=", "===a===", "=="] { XCTAssertEqual(MarkdownStyler.spans(in: text), [], text) }
+        let edit = MarkdownEditing.toggleWrap(in: "ab", selection: NSRange(location: 0, length: 2), with: "==")
+        XCTAssertEqual(edit.replacement, "==ab==")
+    }
+
+    // MARK: Placement
+
+    private let screen = CGRect(x: 0, y: 0, width: 1000, height: 800)
+
+    func testFolding() {
+        let frame = CGRect(x: 100, y: 200, width: 260, height: 240), strip = FramePlacement.folded(frame)
+        XCTAssertEqual(strip, CGRect(x: 100, y: 412, width: 260, height: 28))
+        XCTAssertEqual(FramePlacement.unfolded(strip, height: 240), frame)
+    }
+
+    func testResizing() {
+        let frame = CGRect(x: 100, y: 200, width: 260, height: 240)
+        XCTAssertEqual(FramePlacement.resized(frame, height: 300, on: screen), CGRect(x: 100, y: 140, width: 260, height: 300))
+        XCTAssertEqual(FramePlacement.resized(frame, height: 600, on: screen), CGRect(x: 100, y: 0, width: 260, height: 600), "moves up")
+        XCTAssertEqual(FramePlacement.resized(frame, height: 5000, on: screen).height, 800)
+        XCTAssertEqual(FramePlacement.resized(frame, height: 10, on: screen).height, FramePlacement.minimumSize.height)
+    }
+
+    func testTidyingKeepsSizesAndDoesNotOverlap() {
+        let frames = (0..<9).map { CGRect(x: 40 * $0, y: 30 * $0, width: 200, height: 150 + 10 * $0) }
+        let tidy = FramePlacement.tidied(frames, on: screen)
+        XCTAssertEqual(tidy.map(\.size), frames.map(\.size))
+        for (index, frame) in tidy.enumerated() {
+            XCTAssertTrue(screen.contains(frame), "\(frame)")
+            for other in tidy[(index + 1)...] { XCTAssertFalse(frame.intersects(other)) }
+        }
+        XCTAssertEqual(FramePlacement.tidied(tidy, on: screen), tidy, "tidy notes stay where they are")
+        let many = FramePlacement.tidied(Array(repeating: CGRect(x: 0, y: 0, width: 300, height: 300), count: 40), on: screen)
+        XCTAssertTrue(many.allSatisfy { FramePlacement.visible($0, screens: [screen]) == $0 })
+    }
+}

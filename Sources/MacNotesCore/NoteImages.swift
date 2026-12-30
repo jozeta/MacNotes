@@ -1,0 +1,88 @@
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// The images in notes. They are files in Notes/Images, and in the text as `![](Images/name.png)`.
+public enum NoteImages {
+    static let folderName = "Images"
+    public static let maximumSize = 20_000_000
+    /// Larger images are shown smaller, so that one cannot use up the memory.
+    private static let maximumPixels = 2000
+    private static let types: [(type: UTType, name: String)] = [
+        (.png, "png"), (.jpeg, "jpg"), (.gif, "gif"), (.heic, "heic"),
+    ]
+
+    public enum Problem: Error, Equatable { case notAnImage, tooLarge }
+
+    /// Whether a note may show this. Notes can come from other apps, so nothing outside the folder is ever read.
+    static func isValid(_ path: String) -> Bool {
+        path.range(of: #"\AImages/[A-Za-z0-9][A-Za-z0-9_-]*\.(png|jpg|jpeg|gif|heic)\z"#, options: .regularExpression) != nil
+    }
+
+    public static func paths(in text: String) -> [String] {
+        // Most notes have none, and need not be parsed.
+        guard text.contains("](\(folderName)/") else { return [] }
+        return MarkdownStyler.spans(in: text).compactMap { if case .image(let path) = $0.kind { path } else { nil } }
+    }
+
+    public static func markdown(_ path: String) -> String { "![](\(path))" }
+
+    /// The image, made smaller if it is very large.
+    public static func decode(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixels,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// What to save: the data itself, or a PNG if notes do not use its type.
+    fileprivate static func file(for data: Data) throws -> (data: Data, name: String) {
+        guard data.count <= maximumSize else { throw Problem.tooLarge }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = decode(data) else { throw Problem.notAnImage }
+        let type = CGImageSourceGetType(source) as String?
+        if let known = types.first(where: { $0.type.identifier == type }) { return (data, known.name) }
+        let png = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil) else {
+            throw Problem.notAnImage
+        }
+        CGImageDestinationAddImage(target, image, nil)
+        guard CGImageDestinationFinalize(target) else { throw Problem.notAnImage }
+        return (png as Data, "png")
+    }
+}
+
+extension NoteStore {
+    private var imagesFolder: URL { notesFolder.appending(path: NoteImages.folderName, directoryHint: .isDirectory) }
+
+    /// Another app could have put a link in its place, which leads anywhere.
+    private var imagesFolderIsReal: Bool {
+        let type = try? FileManager.default.attributesOfItem(atPath: imagesFolder.path)[.type] as? FileAttributeType
+        return type == .typeDirectory
+    }
+
+    /// Saves an image at once, and returns its path for the text.
+    public func addImage(_ data: Data) throws -> String {
+        let file = try NoteImages.file(for: data)
+        try FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: true)
+        guard imagesFolderIsReal else { throw CocoaError(.fileWriteNoPermission) }
+        let name = "\(Self.day(currentDate))-\(Self.randomPart()).\(file.name)"
+        try file.data.write(to: imagesFolder.appending(path: name), options: .withoutOverwriting)
+        return "\(NoteImages.folderName)/\(name)"
+    }
+
+    public func imageData(_ path: String) -> Data? {
+        guard NoteImages.isValid(path), imagesFolderIsReal else { return nil }
+        return try? NoteFile.read(notesFolder.appending(path: path), limit: NoteImages.maximumSize)
+    }
+
+    /// Deletes the images of a deleted note that no other note uses.
+    func removeImages(onlyIn text: String) {
+        let paths = Set(NoteImages.paths(in: text))
+        guard !paths.isEmpty, imagesFolderIsReal else { return }
+        for path in paths where !notes.contains(where: { $0.text.contains(path) }) {
+            try? FileManager.default.removeItem(at: notesFolder.appending(path: path))
+        }
+    }
+}

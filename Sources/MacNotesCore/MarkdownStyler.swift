@@ -2,7 +2,9 @@ import Foundation
 
 public struct MarkdownSpan: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
-        case heading(Int), bold, italic, strikethrough, code, link(String)
+        case heading(Int), bold, italic, strikethrough, highlight, code, link(String)
+        /// The whole "![](Images/name.png)", with the path. Only for images that the app keeps itself.
+        case image(String)
         /// Characters that only mark up the text, hidden while the cursor is on another line.
         case symbol
         /// List markers are always shown.
@@ -55,6 +57,7 @@ private enum Unit {
     static let space = unichar(32), tab = unichar(9), hash = unichar(35), star = unichar(42), plus = unichar(43)
     static let minus = unichar(45), dot = unichar(46), underscore = unichar(95), tilde = unichar(126)
     static let backtick = unichar(96), backslash = unichar(92), openBracket = unichar(91), closeBracket = unichar(93)
+    static let equals = unichar(61), exclamation = unichar(33)
     static let openParenthesis = unichar(40), closeParenthesis = unichar(41)
 
     static func isBlank(_ unit: unichar) -> Bool { unit == space || unit == tab }
@@ -167,18 +170,33 @@ private struct LineParser {
                 index = end + 1
             } else if literal[index] {
                 index += 1
+            } else if unit == Unit.exclamation, let end = parseImage(at: index, end: range.upperBound) {
+                index = end
             } else if unit == Unit.openBracket, !linksFailed {
                 if closeBracket <= index {
                     closeBracket = nextUnit(Unit.closeBracket, from: index + 1, to: range.upperBound) ?? range.upperBound
                 }
                 if closeBracket == range.upperBound { linksFailed = true }
                 index = parseLink(at: index, closeBracket: closeBracket, end: range.upperBound) ?? index + 1
-            } else if [Unit.star, Unit.underscore, Unit.tilde].contains(unit) {
+            } else if [Unit.star, Unit.underscore, Unit.tilde, Unit.equals].contains(unit) {
                 index = parseEmphasis(at: index, in: range, failed: &failed)
             } else {
                 index += 1
             }
         }
+    }
+
+    private mutating func parseImage(at index: Int, end: Int) -> Int? {
+        guard index + 1 < end, units[index + 1] == Unit.openBracket else { return nil }
+        // Descriptions and names are short: no need to look far.
+        let limit = min(end, index + 400)
+        guard let bracket = nextUnit(Unit.closeBracket, from: index + 2, to: limit), bracket + 1 < end,
+              units[bracket + 1] == Unit.openParenthesis,
+              let close = nextUnit(Unit.closeParenthesis, from: bracket + 2, to: limit) else { return nil }
+        let path = String(decoding: units[bracket + 2..<close], as: UTF16.self)
+        guard NoteImages.isValid(path) else { return nil }
+        add(.image(path), index..<close + 1)
+        return close + 1
     }
 
     private mutating func parseLink(at index: Int, closeBracket: Int, end: Int) -> Int? {
@@ -216,7 +234,8 @@ private struct LineParser {
         let count = run(at: index, end: range.upperBound)
         let start = index + count
         let delimiter = Delimiter(unit: unit, count: count)
-        guard count <= 3, unit != Unit.tilde || count == 2, start < range.upperBound, !Unit.isBlank(units[start]),
+        let isDouble = unit == Unit.tilde || unit == Unit.equals
+        guard count <= 3, !isDouble || count == 2, start < range.upperBound, !Unit.isBlank(units[start]),
               unit != Unit.underscore || index == 0 || !Unit.isWord(units[index - 1]), !failed.contains(delimiter) else { return start }
         guard let close = closing(delimiter, from: start, to: range.upperBound) else {
             failed.insert(delimiter)
@@ -224,6 +243,8 @@ private struct LineParser {
         }
         if unit == Unit.tilde {
             add(.strikethrough, start..<close)
+        } else if unit == Unit.equals {
+            add(.highlight, start..<close)
         } else {
             if count >= 2 { add(.bold, start..<close) }
             if count != 2 { add(.italic, start..<close) }
@@ -243,7 +264,7 @@ private struct LineParser {
             }
             let count = run(at: index, end: end)
             let after = index + count
-            let fits = count == delimiter.count || (count == 3 && delimiter.unit != Unit.tilde)
+            let fits = count == delimiter.count || (count == 3 && [Unit.star, Unit.underscore].contains(delimiter.unit))
             if fits, !Unit.isBlank(units[index - 1]),
                delimiter.unit != Unit.underscore || after >= units.count || !Unit.isWord(units[after]) {
                 return after - delimiter.count

@@ -16,6 +16,12 @@ struct NotePaper {
         textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: Theme.paper(theme, color: color), contrast: contrast))
     }
 
+    /// Behind highlighted text: amber that keeps dark or light text readable.
+    var highlightColor: NSColor {
+        textColor == .black
+            ? NSColor(srgbRed: 1, green: 0.7, blue: 0.2, alpha: 0.8) : NSColor(srgbRed: 0.45, green: 0.27, blue: 0, alpha: 0.85)
+    }
+
     /// The outline of the paper. y goes up.
     func outline(in rect: CGRect) -> NSBezierPath {
         switch theme {

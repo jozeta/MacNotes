@@ -18,6 +18,12 @@ struct LibraryFile: Codable {
         let position: PositionMode
         let color: RGB
         let alarm: Date?
+        // Since 0.3, so missing in older files. Words are kept as text: an unknown one must not make the file unreadable.
+        let snoozedUntil: Date?
+        let alarmRepeat: String?
+        let isFolded, isPinned: Bool?
+        let app: FollowedApp?
+        let group: String?
         /// Of the text as it was last saved, to notice changes made while the app was not running.
         let textHash: String?
 
@@ -31,6 +37,12 @@ struct LibraryFile: Codable {
             position = note.position
             color = note.color
             alarm = note.alarm
+            snoozedUntil = note.snoozedUntil
+            alarmRepeat = note.alarmRepeat?.rawValue
+            isFolded = note.isFolded ? true : nil
+            isPinned = note.isPinned ? true : nil
+            app = note.app
+            group = note.group?.rawValue
             textHash = savedText.map(Self.hash)
         }
 
@@ -42,6 +54,12 @@ struct LibraryFile: Codable {
                 id: id, text: text, created: created, modified: modified, state: state, frame: frame, position: position,
                 color: color, alarm: alarm)
             note.displays = displays
+            note.snoozedUntil = snoozedUntil
+            note.alarmRepeat = alarmRepeat.flatMap(AlarmRepeat.init)
+            note.isFolded = isFolded ?? false
+            note.isPinned = isPinned ?? false
+            note.app = app
+            note.group = group.flatMap(NoteGroup.init)
             return note
         }
 

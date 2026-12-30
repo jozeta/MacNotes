@@ -26,7 +26,7 @@ struct LibraryView: View {
         NavigationSplitView {
             List(selection: Binding { model.filter } set: { model.filter = $0 ?? .all }) {
                 ForEach(NoteStore.Filter.allCases, id: \.self) { filter in
-                    Label(filter.title, systemImage: filter.symbol).badge(Text("\(model.store.notes(in: filter).count)"))
+                    Label(filter.title, systemImage: filter.symbol).badge(Text("\(model.count(of: filter))"))
                 }
             }
             .navigationSplitViewColumnWidth(min: 150, ideal: 180, max: 260)
@@ -42,12 +42,15 @@ struct LibraryView: View {
                 if let empty = model.emptyState {
                     ContentUnavailableView(empty.title, systemImage: empty.symbol, description: Text(empty.text))
                         .frame(maxHeight: .infinity)
+                } else if model.filter == .tasks {
+                    TaskList(model: model)
                 } else {
                     NoteGrid(model: model)
                 }
             }
             .navigationTitle(model.filter.title)
             .toolbar {
+                ConditionMenu(condition: $model.condition)
                 Button("New Note", systemImage: "plus") { model.newNote() }.help("New Note")
             }
         }
@@ -121,6 +124,7 @@ private struct NoteGrid: View {
         } else {
             Button(note.state == .hidden ? "Show Note" : "Bring to Front") { model.open(note) }
             if note.state == .onScreen { Button("Hide Note") { model.hide(note) } }
+            Button(note.isPinned ? "Unpin" : "Pin") { model.togglePin(note) }
             Button("Duplicate") { model.duplicate(note) }
             Divider()
             Button("Move to Trash") { model.trash(note) }

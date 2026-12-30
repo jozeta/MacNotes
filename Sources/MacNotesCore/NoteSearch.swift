@@ -1,26 +1,70 @@
 import Foundation
 
+/// An unticked checkbox.
+public struct NoteTask: Equatable, Sendable {
+    /// Where its "-" is, in UTF-16 units.
+    public let location: Int
+    public let text: String
+}
+
+/// Narrows the library down. Everything that is set must be true.
+public struct NoteCondition: Equatable, Sendable {
+    public var color: RGB?
+    public var hasAlarm = false
+    public var hasOpenTasks = false
+
+    public init() {}
+
+    public var isEmpty: Bool { self == NoteCondition() }
+
+    func includes(_ note: Note) -> Bool {
+        (color == nil || note.color == color) && (!hasAlarm || note.alarm != nil) && (!hasOpenTasks || !note.openTasks.isEmpty)
+    }
+}
+
+extension Note {
+    public var openTasks: [NoteTask] {
+        let string = text as NSString
+        return MarkdownStyler.spans(in: text).compactMap { span in
+            guard case .checkbox(false) = span.kind else { return nil }
+            let line = string.lineRange(for: span.range)
+            let start = NSMaxRange(span.range)
+            let words = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
+            return NoteTask(location: span.range.location, text: Note.plain(words))
+        }
+    }
+}
+
 extension NoteStore {
     public enum Filter: CaseIterable, Sendable {
-        case all, onScreen, hidden, trash
+        case all, onScreen, hidden, tasks, trash
 
-        func includes(_ state: NoteState) -> Bool {
-            switch state {
-            case .onScreen: self == .all || self == .onScreen
-            case .hidden: self == .all || self == .hidden
+        func includes(_ note: Note) -> Bool {
+            switch note.state {
+            case .onScreen where self == .onScreen, .hidden where self == .hidden: true
+            case .onScreen, .hidden: self == .all || (self == .tasks && !note.openTasks.isEmpty)
             case .trashed: self == .trash
             }
         }
     }
 
-    /// The newest change first. Searching ignores case and accents in every language, so "rapa" finds "Räpa".
-    public func notes(in filter: Filter, matching query: String = "") -> [Note] {
+    /// Pinned notes first, then the newest change. Searching ignores case and accents in every language, so "rapa"
+    /// finds "Räpa".
+    public func notes(in filter: Filter, matching query: String = "", where condition: NoteCondition = NoteCondition()) -> [Note] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        func order(_ note: Note) -> (Int, Date, String) { (note.isPinned && filter != .trash ? 1 : 0, note.modified, note.id) }
         return notes
             .filter { note in
-                filter.includes(note.state)
+                filter.includes(note) && condition.includes(note)
                     && (query.isEmpty || note.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
             }
-            .sorted { ($0.modified, $0.id) > ($1.modified, $1.id) }
+            .sorted { order($0) > order($1) }
+    }
+
+    /// Ticks an open task, if it is still where it was when it was shown.
+    public func tick(_ task: NoteTask, in id: String) {
+        guard let note = notes.first(where: { $0.id == id }), note.openTasks.contains(task),
+              let edit = MarkdownEditing.toggleCheckbox(in: note.text, at: task.location, selection: NSRange()) else { return }
+        setText((note.text as NSString).replacingCharacters(in: edit.range, with: edit.replacement), for: id)
     }
 }

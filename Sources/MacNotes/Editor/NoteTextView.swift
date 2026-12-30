@@ -175,6 +175,8 @@ final class NoteTextView: NSTextView {
                 return italic
             }
         case .strikethrough: storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+        case .highlight: storage.addAttribute(.backgroundColor, value: paper.highlightColor, range: range)
+        case .image: break
         case .code:
             storage.addAttributes(
                 [.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize * 0.92, weight: .regular),
