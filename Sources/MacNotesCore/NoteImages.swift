@@ -23,6 +23,11 @@ public enum NoteImages {
         path.range(of: #"\AImages/[A-Za-z0-9][A-Za-z0-9_-]*\.(png|jpg|jpeg|gif|heic)\z"#, options: .regularExpression) != nil
     }
 
+    /// Whether `addImage` could have made it.
+    static func isOwn(_ path: String) -> Bool {
+        path.range(of: #"\AImages/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}\.(png|jpg|gif|heic)\z"#, options: .regularExpression) != nil
+    }
+
     public static func paths(in text: String) -> [String] {
         // Most notes have none, and need not be parsed.
         guard text.contains("](\(folderName)/") else { return [] }
@@ -96,15 +101,22 @@ extension NoteStore {
         return try? NoteFile.read(notesFolder.appending(path: path), limit: NoteImages.maximumSize)
     }
 
+    /// Whether every note there could be was read. Files that are not downloaded yet have names like ".a.md.icloud".
+    private var allNotesAreHere: Bool {
+        guard notices.isEmpty, unreadableEntries.isEmpty, !filesWereMissing,
+              let names = try? FileManager.default.contentsOfDirectory(atPath: notesFolder.path) else { return false }
+        return names.filter { $0.contains(".md") }.allSatisfy { name in knownContents[String(name.dropLast(3))] != nil }
+    }
+
     /// Deletes the images that were removed from their notes. For the start, when nothing can be undone any more. New ones
-    /// are kept for a day: their note may still be on its way, if the folder is synced.
+    /// are kept for a day, and all if a note may be missing. Only files that this app named are its own to delete.
     public func removeUnusedImages() {
-        guard allNotesAreReadable, imagesFolderIsReal else { return }
+        guard allNotesAreHere, imagesFolderIsReal else { return }
         let files = (try? FileManager.default.contentsOfDirectory(at: imagesFolder, includingPropertiesForKeys: nil)) ?? []
         for file in files {
             let path = "\(NoteImages.folderName)/\(file.lastPathComponent)"
             let values = try? FileManager.default.attributesOfItem(atPath: file.path)
-            guard NoteImages.isValid(path), let added = values?[.modificationDate] as? Date, currentDate.timeIntervalSince(added) > 86400,
+            guard NoteImages.isOwn(path), let added = values?[.modificationDate] as? Date, currentDate.timeIntervalSince(added) > 86400,
                   !notes.contains(where: { $0.text.contains(path) }) else { continue }
             try? FileManager.default.removeItem(at: file)
         }

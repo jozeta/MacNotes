@@ -123,6 +123,36 @@ final class NoteImagesTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "only what the app could have made")
     }
 
+    func testUnusedImagesAreKeptWhenANoteMayBeMissing() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        let path = try first.addImage(image())
+        let note = first.create(text: "![](\(path))", color: .yellow, position: .desktop)
+        first.flush()
+        fixture.now += 2 * 86400
+        let file = fixture.files.appending(path: note.id + ".md"), away = fixture.files.appending(path: "away")
+        try FileManager.default.moveItem(at: file, to: away)
+
+        let second = try fixture.loadedStore()
+        second.removeUnusedImages()
+        XCTAssertNotNil(second.imageData(path), "the library knows a note whose file is not there")
+
+        try FileManager.default.removeItem(at: fixture.folder.appending(path: "library.json"))
+        let placeholder = fixture.files.appending(path: ".\(note.id).md.icloud")
+        try Data().write(to: placeholder)
+        let third = try fixture.loadedStore()
+        third.removeUnusedImages()
+        XCTAssertNotNil(third.imageData(path), "a file that is not downloaded yet")
+
+        try FileManager.default.removeItem(at: placeholder)
+        let own = fixture.files.appending(path: "Images/holiday.png")
+        try image().write(to: own)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: own.path)
+        let fourth = try fixture.loadedStore()
+        fourth.removeUnusedImages()
+        XCTAssertNil(fourth.imageData(path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: own.path), "the user put it there")
+    }
+
     func testALargeUncompressedImageIsSavedSmaller() throws {
         let store = try StoreFixture(self).loadedStore(), tiff = try image(.tiff, side: 2600)
         XCTAssertGreaterThan(tiff.count, NoteImages.maximumSize)

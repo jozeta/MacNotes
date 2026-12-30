@@ -29,9 +29,11 @@ public final class NoteStore {
     @ObservationIgnored private var unsavedTexts: Set<String> = []
     @ObservationIgnored private var libraryIsUnsaved = false
     /// What each file held when it was last read or written. Anything else in it was put there by another app.
-    @ObservationIgnored private var knownContents: [String: Data] = [:]
+    @ObservationIgnored var knownContents: [String: Data] = [:]
     /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
-    @ObservationIgnored private var unreadableEntries: [LibraryFile.Entry] = []
+    @ObservationIgnored var unreadableEntries: [LibraryFile.Entry] = []
+    /// The library knows notes whose files were not there: deleted, or still on their way in a synced folder.
+    @ObservationIgnored var filesWereMissing = false
 
     var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
     private var libraryURL: URL { folder.appending(path: "library.json", directoryHint: .notDirectory) }
@@ -77,6 +79,7 @@ public final class NoteStore {
             notes.append(self.note(entries[id], id: id, text: text, data: data, file: file))
             knownContents[id] = data
         }
+        filesWereMissing = !Set(entries.keys).isSubset(of: files.map(Self.id))
         notices = loadedNotices
         unsavedTexts = []
         libraryIsUnsaved = loadedNotices.contains(.libraryReset)
