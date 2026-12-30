@@ -32,6 +32,8 @@ public final class NoteStore {
     @ObservationIgnored var knownContents: [String: Data] = [:]
     /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
     @ObservationIgnored var unreadableEntries: [LibraryFile.Entry] = []
+    /// To the Trash of the Mac, because a note that is not here could still need the file.
+    @ObservationIgnored var discardFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     /// The library knows notes whose files were not there: deleted, or still on their way in a synced folder.
     @ObservationIgnored var filesWereMissing = false
 
@@ -391,10 +393,5 @@ extension NoteStore {
         knownContents[id] = nil
         libraryIsUnsaved = true
         if allNotesAreReadable { removeImages(onlyIn: text) }
-    }
-
-    /// Otherwise one that could not be read may use an image that seems to be unused.
-    var allNotesAreReadable: Bool {
-        unreadableEntries.isEmpty && !notices.contains { if case .unreadableFile = $0 { true } else { false } }
     }
 }

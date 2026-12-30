@@ -73,6 +73,11 @@ final class NoteRibbonTests: XCTestCase {
             note.content.layoutSubtreeIfNeeded()
             XCTAssertFalse(note.content.ringingBar.isHidden)
             XCTAssertGreaterThanOrEqual(note.content.scrollView.frame.height, 18, "\(padding)")
+            let snooze = note.content.ringingBar.snoozeButton
+            for corner in [NSPoint(x: 1, y: 1), NSPoint(x: 1, y: snooze.bounds.maxY - 1)] {
+                let hit = note.content.hitTest(snooze.convert(corner, to: note.content))
+                XCTAssertTrue(hit === snooze, "\(padding): \(String(describing: hit))")
+            }
             controller.hide(note.id)
         }
     }

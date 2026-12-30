@@ -82,7 +82,8 @@ extension Note {
         setAlarm(
             alarm.flatMap { alarmRepeat?.next(after: now, from: $0, minutes: minutes, calendar: calendar) }, calendar: calendar)
         // In the night when the clocks change, the time can be another one. The next repeat is at the usual time again.
-        if alarm != nil { alarmMinutes = minutes ?? alarmMinutes }
+        guard let next = alarmMinutes, let minutes else { return }
+        alarmMinutes = alarmRepeat == .weekly ? minutes : next / 1440 * 1440 + minutes % 1440
     }
 }
 

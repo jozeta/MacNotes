@@ -102,6 +102,11 @@ extension NoteStore {
         return try? NoteFile.read(notesFolder.appending(path: path), limit: NoteImages.maximumSize)
     }
 
+    /// Otherwise one that could not be read may use an image that seems to be unused.
+    var allNotesAreReadable: Bool {
+        unreadableEntries.isEmpty && !notices.contains { if case .unreadableFile = $0 { true } else { false } }
+    }
+
     /// Whether every note there could be was read. Files that are not downloaded yet have names like ".a.md.icloud".
     private var allNotesAreHere: Bool {
         guard notices.isEmpty, unreadableEntries.isEmpty, !filesWereMissing,
@@ -109,7 +114,7 @@ extension NoteStore {
         return names.filter { $0.contains(".md") }.allSatisfy { name in knownContents[String(name.dropLast(3))] != nil }
     }
 
-    /// Deletes the images that were removed from their notes. For the start, when nothing can be undone any more. New ones
+    /// Moves the images that were removed from their notes to the Trash. For the start, when nothing can be undone any more. New ones
     /// are kept for a day, and all if a note may be missing. Only files that this app named are its own to delete.
     public func removeUnusedImages() {
         guard allNotesAreHere, imagesFolderIsReal else { return }
@@ -121,7 +126,7 @@ extension NoteStore {
             let dates = [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap(\.self)
             guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400,
                   !notes.contains(where: { $0.text.contains(path) }) else { continue }
-            try? FileManager.default.removeItem(at: file)
+            try? discardFile(file)
         }
     }
 

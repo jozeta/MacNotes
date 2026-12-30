@@ -257,9 +257,18 @@ final class NoteContentView: NSView {
         let origin = textView.textStart
         var room = ribbon.inner + 4 - origin.x - origin.y - FramePlacement.stripHeight
         // The bar takes a part of the room, or a small note would show no text while it rings.
-        if isRinging { room -= ringingBar.fittingSize.height }
+        // It stays below the part of the ribbon that would cover its buttons.
+        if isRinging {
+            let bar = ringingBar.fittingSize, free = bounds.width - bar.width
+            room = max(room - bar.height, ribbon.inner - free - ringingBar.edgeInsets.top - FramePlacement.stripHeight)
+        }
         ribbonRoom.isHidden = room <= 0
         ribbonHeight?.constant = max(0, room)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if isRinging { updateRibbon() }
     }
 
     /// A click in the margin is meant for the text.

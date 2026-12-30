@@ -6,17 +6,21 @@ struct NoteRibbon: Equatable {
     var name: String?
     var alarm: String?
     var color: RGB
+    var isRinging: Bool
 
     /// nil if there is nothing to show.
     init?(label: NoteLabel?, alarm: String?, isRinging: Bool) {
         guard label != nil || alarm != nil else { return nil }
         name = label?.title
         self.alarm = alarm
+        self.isRinging = isRinging
         color = isRinging ? NoteLabel.ringingColor : label?.color ?? NoteLabel.alarmColor
     }
 
     /// An alarm on another day has no room for its time on one line.
     var lines: [String] {
+        // Only the time, because the bar with the buttons needs the room of a second line.
+        if isRinging, let time = alarm?.split(separator: " ").last { return ["⏰ \(time)"] }
         if let name { return [name.uppercased()] + (alarm.map { ["⏰ \($0)"] } ?? []) }
         guard let alarm, let space = alarm.lastIndex(of: " ") else { return ["⏰ \(alarm ?? "")"] }
         return ["⏰ \(alarm[..<space])", String(alarm[alarm.index(after: space)...])]

@@ -82,15 +82,15 @@ private struct HTMLReader {
         if context.isInCell {
             if isBlock || name == "br" { add(" ", context) }
         } else {
-            start(element, name, context)
             inner.isInCell = Self.cells.contains(name) && Self.isData(element)
+            start(element, name, context, isData: inner.isInCell)
         }
         for child in element.children ?? [] { read(child, inner) }
         if name == "ol", !context.isInCell { numbers.removeLast() }
         if !context.isInCell, isBlock || (Self.cells.contains(name) && !inner.isInCell) { endLine() }
     }
 
-    private mutating func start(_ element: XMLElement, _ name: String, _ context: Context) {
+    private mutating func start(_ element: XMLElement, _ name: String, _ context: Context, isData: Bool) {
         switch name {
         case "br": endLine(always: true)
         case "input": readInput(element)
@@ -100,9 +100,9 @@ private struct HTMLReader {
         case _ where Self.headings.contains(name):
             endLine()
             current.style = .heading(Int(name.dropFirst()) ?? 1)
-        case _ where Self.cells.contains(name): startCell(element)
+        case _ where Self.cells.contains(name): startCell(isData: isData)
         case _ where Self.blocks.contains(name):
-            if !(isStarted && current.runs.isEmpty) { endLine() }
+            startBlock()
             // The cells of a row with data are read without coming here again.
             cellCount = 0
         default: break
@@ -147,8 +147,18 @@ private struct HTMLReader {
         let count = lineCount(cell)
         if count <= 1 { return true }
         // Several lines are a part of a page, unless they are short and beside other cells.
-        let others = (cell.parent?.children ?? []).filter { $0 !== cell && $0.stringValue?.contains { !$0.isWhitespace } == true }
-        return count <= 3 && !others.isEmpty
+        return count <= 3 && (hasText(cell, \.previousSibling) || hasText(cell, \.nextSibling))
+    }
+
+    /// Whether one of the next few cells in a direction has text. Not all, because a row can have thousands.
+    private static func hasText(_ cell: XMLNode, _ step: KeyPath<XMLNode, XMLNode?>) -> Bool {
+        var node = cell[keyPath: step]
+        for _ in 0..<20 {
+            guard let other = node else { return false }
+            if other.stringValue?.contains(where: { !$0.isWhitespace }) == true { return true }
+            node = other[keyPath: step]
+        }
+        return false
     }
 
     private static func lineCount(_ cell: XMLElement) -> Int {
@@ -167,9 +177,17 @@ private struct HTMLReader {
         return count
     }
 
+    /// A block at the start of a list item is on the item's own line.
+    private mutating func startBlock() {
+        if !(isStarted && current.runs.isEmpty) { endLine() }
+    }
+
     /// A tab before all but the first of a row.
-    private mutating func startCell(_ cell: XMLElement) {
-        guard Self.isData(cell) else { return endLine() }
+    private mutating func startCell(isData: Bool) {
+        guard isData else {
+            cellCount = 0
+            return startBlock()
+        }
         cellCount += 1
         guard cellCount > 1 else { return }
         trimEnd()
@@ -234,8 +252,9 @@ private struct HTMLReader {
             text = String(text.dropFirst().drop { $0 == " " })
         }
         guard !text.isEmpty else { return }
-        // Code on a web page is marked as such, or in a list.
-        let isEditor = context.isMonospaced && !context.style.contains(.code) && context.lists.isEmpty
+        // Code within the text of a web page is marked as such, or in a list.
+        let isInText = !context.lists.isEmpty || (context.style.contains(.code) && !context.keepsSpaces)
+        let isEditor = context.isMonospaced && !isInText
         if !isEditor, text.contains(where: { !$0.isWhitespace }) { isCode = false }
         // A space between two bold words is bold, wherever the tags are.
         if let last = current.runs.last, last.text != "\t", text.allSatisfy({ $0 == " " }) {

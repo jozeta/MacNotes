@@ -58,6 +58,17 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(note.alarm.map { newYork.component(.hour, from: $0) }, 1)
     }
 
+    func testChangingADailyAlarmToWeeklyKeepsTheDayItIsOn() {
+        var note = Note(id: "a", text: "a", created: .now, modified: .now)
+        note.setAlarm(date(28, 9), calendar: calendar)
+        note.alarmRepeat = .daily
+        note.setNextRepeat(after: date(30, 10), calendar: calendar)
+        XCTAssertEqual(note.alarm, date(31, 9))
+        note.alarmRepeat = .weekly
+        note.setNextRepeat(after: date(31, 10), calendar: calendar)
+        XCTAssertEqual(note.alarm, date(38, 9))
+    }
+
     func testASnoozeDoesNotMoveTheRepeats() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore(), alarm = fixture.now + 60
         let id = store.create(text: "a", color: .yellow, position: .desktop).id

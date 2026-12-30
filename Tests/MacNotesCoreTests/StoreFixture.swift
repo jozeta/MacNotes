@@ -19,7 +19,12 @@ final class StoreFixture {
         }
     }
 
-    func store() -> NoteStore { NoteStore(folder: folder, now: { self.now }) }
+    func store() -> NoteStore {
+        let store = NoteStore(folder: folder, now: { self.now })
+        // Tests must not fill the user's Trash.
+        store.discardFile = { try FileManager.default.removeItem(at: $0) }
+        return store
+    }
 
     func loadedStore() throws -> NoteStore {
         let store = store()

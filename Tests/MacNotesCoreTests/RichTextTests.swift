@@ -35,6 +35,8 @@ final class RichTextTests: XCTestCase {
             ("<table><tr><td>a<br>b</td><td><b>c</b></td></tr></table>", "a b\t**c**"),
             ("<table><tr><td>a<br>b<br>c<br>d</td><td><b>e</b></td></tr></table>", "a\nb\nc\nd\n**e**"),
             ("<ul><li><code style=\"font-family: monospace\">npm test</code></li></ul>", "- `npm test`"),
+            ("<table><tr><td><b>x</b></td><td>a<br>b<br>c<br>d</td><td>y</td></tr></table>", "**x**\na\nb\nc\nd\ny"),
+            ("<ul><li><table><tr><td><p>One</p><p>Two</p></td></tr></table></li></ul>", "- One\nTwo"),
             ("<table><tr><td></td><td> <b>b</b></td></tr></table>", "\t**b**"),
             ("<table><tr><td><ul><li>in a page</li></ul></td><td>side</td></tr></table>", "- in a page\nside"),
         ] {
@@ -45,7 +47,16 @@ final class RichTextTests: XCTestCase {
     func testCodeFromAnEditorIsNotFormatting() {
         let code = "<div style=\"font-family: Menlo, monospace\"><span>x = a *b* c </span><i style=\"font-style: italic\">// note</i></div>"
         XCTAssertFalse(RichText.hasFormatting(RichText.lines(html: code) ?? []))
+        let block = "<pre style=\"font-family: monospace\"><code>let a = 1\nlet b = <i>2</i></code></pre>"
+        XCTAssertFalse(RichText.hasFormatting(RichText.lines(html: block) ?? []))
         XCTAssertEqual(fromHTML("<p>use <code style=\"font-family: monospace\">ls</code></p>"), "use `ls`")
+    }
+
+    func testAVeryWideTableIsReadQuickly() {
+        let html = "<table><tr>" + String(repeating: "<td>a<br>b", count: 20_000) + "</tr></table>"
+        let start = ContinuousClock.now
+        XCTAssertNotNil(RichText.lines(html: html))
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(5))
     }
 
     func testTextThatLooksLikeMarkdownStaysText() {
