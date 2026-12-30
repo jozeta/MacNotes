@@ -90,7 +90,7 @@ struct Theme { static func defaultFontName(_ id: ThemeID) -> String? }         /
 enum NoteColors { static let presets: [(name: String, rgb: RGB)]; static func textIsDark(on: RGB) -> Bool }
 ```
 
-All are `public`. Presets: yellow `#ffe677`, pink `#ffb3c7`, blue `#a9d8f7`, green `#bfe8a4`, orange `#ffc987`, grey `#e4e4e8`. Fonts: Mac `nil`, Realistic `Bradley Hand`, Cartoon `Chalkboard SE`, Notebook `Noteworthy`.
+All are `public`. Presets: yellow `#fff5c9`, pink `#ffb3c7`, blue `#a9d8f7`, green `#bfe8a4`, orange `#ffc987`, grey `#e4e4e8`. Fonts: Mac `nil`, Realistic `Bradley Hand`, Cartoon `Chalkboard SE`, Notebook `Noteworthy`.
 
 - [ ] **Step 1: Write failing tests**
   - `title` of `"# Saturday\n- [x] Coffee\n- [ ] Garage"` is `"Saturday"`, `progress` is `(1, 2)`, `excerpt` is `"Coffee Garage"`

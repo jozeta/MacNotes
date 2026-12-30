@@ -38,7 +38,7 @@ final class ThemeTests: XCTestCase {
 
     func testPresets() {
         XCTAssertEqual(NoteColors.presets.map(\.name), ["Yellow", "Pink", "Blue", "Green", "Orange", "Grey"])
-        XCTAssertEqual(NoteColors.presets.map(\.rgb), [0xFFE677, 0xFFB3C7, 0xA9D8F7, 0xBFE8A4, 0xFFC987, 0xE4E4E8].map(RGB.init(hex:)))
+        XCTAssertEqual(NoteColors.presets.map(\.rgb), [0xFFF5C9, 0xFFB3C7, 0xA9D8F7, 0xBFE8A4, 0xFFC987, 0xE4E4E8].map(RGB.init(hex:)))
     }
 
     func testTextIsDarkOnPresetsAndLightOnNearBlack() {
@@ -53,6 +53,11 @@ final class ThemeTests: XCTestCase {
             XCTAssertEqual(Theme.paper(theme, color: RGB(hex: 0x123456)), RGB(hex: 0x123456))
         }
         XCTAssertTrue(NoteColors.textIsDark(on: Theme.paper(.notebook, color: RGB(red: 0, green: 0, blue: 0))))
+    }
+
+    func testYellowIsTheSamePaleYellowInEveryTheme() {
+        XCTAssertEqual(RGB.yellow, RGB(hex: 0xFFF5C9))
+        for theme in ThemeID.allCases { XCTAssertEqual(Theme.paper(theme, color: .yellow), .yellow) }
     }
 
     func testTextIsReadableOnAnyColour() {

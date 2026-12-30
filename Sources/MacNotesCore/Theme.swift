@@ -10,7 +10,7 @@ public enum ShadowStrength: String, Codable, CaseIterable, Sendable {
 
 /// An sRGB colour, with parts from 0 to 1.
 public struct RGB: Codable, Hashable, Sendable {
-    public static let yellow = RGB(hex: 0xFFE677)
+    public static let yellow = RGB(hex: 0xFFF5C9)
 
     public let red, green, blue: Double
 
@@ -69,8 +69,9 @@ public struct NoteStyle: Codable, Equatable, Sendable {
 
 public enum Theme {
     /// The colour of the paper, which decides the colour of the text. A notebook has pale paper with a touch of the colour.
+    /// Yellow is that pale already.
     public static func paper(_ id: ThemeID, color: RGB) -> RGB {
-        guard id == .notebook else { return color }
+        guard id == .notebook, color != .yellow else { return color }
         func mix(_ part: Double, _ paper: Double) -> Double { part * 0.35 + paper * 0.65 }
         return RGB(red: mix(color.red, 1), green: mix(color.green, 0.99), blue: mix(color.blue, 0.96))
     }
