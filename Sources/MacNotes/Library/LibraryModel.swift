@@ -24,7 +24,16 @@ final class LibraryModel {
 
     var filter = NoteStore.Filter.all
     var query = ""
-    var condition = NoteCondition()
+    private var chosenCondition = NoteCondition()
+    /// Without a label that has been deleted since.
+    var condition: NoteCondition {
+        get {
+            var condition = chosenCondition
+            if !labels.contains(where: { $0.id == condition.label }) { condition.label = nil }
+            return condition
+        }
+        set { chosenCondition = newValue }
+    }
     var isSearching = false
     var selection: String?
     /// Waiting for the user to confirm.

@@ -155,6 +155,17 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(model.notes.count, 7)
     }
 
+    func testADeletedLabelNoLongerFilters() {
+        var labels = [NoteLabel(id: "own", name: "Own", color: .yellow)]
+        model = LibraryModel(store: store, actions: actions) { labels }
+        store.update(ids[0]) { $0.label = "own" }
+        model.condition.label = "own"
+        XCTAssertEqual(model.notes.map(\.id), [ids[0]])
+        labels = []
+        XCTAssertEqual(model.notes.count, 7)
+        XCTAssertTrue(model.condition.isEmpty)
+    }
+
     func testOpenTasks() throws {
         model.filter = .tasks
         XCTAssertEqual(model.emptyState?.title, "No Open Tasks")

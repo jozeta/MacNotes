@@ -67,7 +67,7 @@ extension Note {
         let set = label.traits
         labelChange = set == NoteTraits() ? nil : LabelChange(
             set: set, before: NoteTraits(self), behind: position == .desktop ? app : nil)
-        if let position = set.position { place(position) }
+        if let position = set.position, position != chosenPosition { place(position) }
         if let color = set.color { self.color = color }
         if let group = set.group { self.group = group }
         if let isPinned = set.isPinned { self.isPinned = isPinned }
@@ -83,9 +83,11 @@ extension Note {
 
     private mutating func takeBack(_ change: LabelChange) {
         let (set, before) = (change.set, change.before)
-        if set.position == chosenPosition, let position = before.position {
+        // Only the user puts a note behind its app, so that stays.
+        let isBehindApp = app != nil && position == .desktop
+        if !isBehindApp, set.position == chosenPosition, let position = before.position {
             place(position)
-            if isOnTopForApp, change.behind == app { (self.position, isOnTopForApp) = (.desktop, false) }
+            if isOnTopForApp, change.behind?.bundleID == app?.bundleID { (self.position, isOnTopForApp) = (.desktop, false) }
         }
         if set.color == color, let color = before.color { self.color = color }
         if set.group != nil, set.group == group { group = before.group }

@@ -91,6 +91,38 @@ final class LabelTraitsTests: XCTestCase {
         XCTAssertEqual(note.position, .onTop, "that was for another app")
     }
 
+    func testStickToDesktopLeavesANoteBehindItsApp() {
+        var note = note()
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        (note.position, note.isOnTopForApp) = (.desktop, false)
+        for label in [label { $0.position = .desktop }, nil] {
+            note.setLabel(label, now: now)
+            XCTAssertEqual(note.position, .desktop)
+            XCTAssertFalse(note.isOnTopForApp)
+        }
+    }
+
+    func testANotePutBehindItsAppAfterTheLabelStaysThere() {
+        var note = note()
+        note.position = .normal
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        note.setLabel(label { $0.position = .desktop }, now: now)
+        (note.position, note.isOnTopForApp) = (.desktop, false)
+        note.setLabel(nil, now: now)
+        XCTAssertEqual(note.position, .desktop)
+        XCTAssertFalse(note.isOnTopForApp)
+    }
+
+    func testAnAppWithANewNameIsTheSameApp() {
+        var note = note()
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        (note.position, note.isOnTopForApp) = (.desktop, false)
+        note.setLabel(label { $0.position = .normal }, now: now)
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Post"))
+        note.setLabel(nil, now: now)
+        XCTAssertEqual(note.position, .desktop)
+    }
+
     func testEverythingIsSaved() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()
         let id = first.create(text: "a", color: .yellow, position: .desktop).id
