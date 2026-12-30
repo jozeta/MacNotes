@@ -10,6 +10,7 @@ The first version you can use.
 
 - The app lives in the menu bar, with frameless notes that are saved as plain `.md` files.
 - Notes stick to the desktop unless you choose Always on Top or Normal Window in the note's ⋯ menu.
+  Stuck to the desktop, a note stays below all app windows, also when you click it.
 - Alarms on notes, and a background colour per note.
 - Markdown is styled while you type, with checkboxes you can click.
 - Four themes (Mac, Realistic, Cartoon and Notebook), font, text size and shadow for all notes, in a Settings window.

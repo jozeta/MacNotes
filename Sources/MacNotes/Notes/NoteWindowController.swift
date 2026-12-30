@@ -13,6 +13,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private var shownStyle: NoteStyle?
     private var shownColor: RGB?
     private var isRinging = false
+    /// Has the keyboard.
+    private var isEdited = false
+    /// Was made or opened from the menu, the library or a shortcut, and has been in use since.
+    private var isOpened = false
     private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
@@ -49,15 +53,19 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func focus() {
+        isOpened = true
+        if isEdited { updateLevel() }
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(textView)
     }
 
-    /// In front while it is edited or rings, also with a popover or the colour panel open.
+    /// A note stuck to the desktop stays below the windows of all apps, also when it is clicked. It comes in front only when
+    /// it was opened from elsewhere, or rings. Other notes are in front while they are edited.
     private func updateLevel() {
         let choosesColor = controller.colorNoteID == id && NSColorPanel.shared.isVisible
-        let raised = panel.isKeyWindow || isRinging || alarmPopover?.isShown == true || choosesColor
-        panel.apply(position: note.position, raised: raised)
+        let isInUse = isEdited || alarmPopover?.isShown == true || choosesColor
+        if !isInUse { isOpened = false }
+        panel.apply(position: note.position, raised: isRinging || isOpened || (isInUse && note.position != .desktop))
     }
 
     func update(_ note: Note, problem: String?) {
@@ -100,6 +108,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     @objc func setPosition(_ sender: NSMenuItem) {
         guard let position = sender.representedObject as? PositionMode else { return }
+        isOpened = false
         controller.change(id) { $0.position = position }
     }
 
@@ -131,6 +140,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         alarmPopover = popover
         updateLevel()
         popover.show(relativeTo: content.strip.bounds, of: content.strip, preferredEdge: .minY)
+        // It would get the level of the note, and open behind other windows when that is stuck to the desktop.
+        popover.contentViewController?.view.window?.level = .floating
         popover.contentViewController?.view.window?.makeKey()
     }
 
@@ -153,6 +164,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
+        isEdited = true
         content.isFocused = true
         textView.showsSymbolsAtCursor = true
         updateLevel()
@@ -160,6 +172,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        isEdited = false
         content.isFocused = false
         textView.showsSymbolsAtCursor = false
         updateLevel()

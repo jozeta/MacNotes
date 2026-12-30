@@ -86,10 +86,9 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 - Position, per note:
   - **Always on top:** above other windows, on every Space and over full-screen apps **(call)**.
   - **Normal:** an ordinary window on its own Space.
-  - **Stuck to the desktop** (default): behind all windows but above the desktop icons, on every Space. While it is being
-    edited (clicked, new, or opened from the menu or library) it rises to the front, then drops back when it loses
-    focus **(call)**. If the trial shows that clicking it in place does not work, it is opened for editing from the
-    menu or library instead.
+  - **Stuck to the desktop** (default): behind all windows but above the desktop icons, on every Space, also
+    while it is clicked and edited in place (owner, 2026-12-30). A new note, or one opened from the menu or library,
+    is in front until it loses focus, because it could be hidden behind other windows **(call)**.
 - The frame is remembered. If its display is gone, the note moves to a visible place **(call)**.
 - A note that is empty when hidden is discarded **(call)**.
 - Quitting and starting again brings back the same notes at the same position and on the same display. Normal notes
@@ -241,7 +240,7 @@ Neither fallback is needed.
 
 - **Desktop note:** a borderless non-activating `NSPanel` one level above `desktopIconWindow`, with `canJoinAllSpaces`
   and `stationary`, sits above the desktop icons and behind windows. macOS routes clicks there to the note rather than
-  to Finder. It rises to `floating` when it becomes key, drops back when it resigns key, and stays put in Show Desktop.
+  to Finder. It keeps that level when it is clicked; opened from elsewhere it is at `floating` until it resigns key, and stays put in Show Desktop.
   Checked by window order and hit testing; a real mouse click, also during Show Desktop, is still to be tried by hand.
 - **Hidden symbols:** TextKit 1 with an `NSLayoutManagerDelegate` that marks hidden characters as `.null` glyphs. The
   text itself is untouched, copying gives the full Markdown, and the arrow keys never get stuck.

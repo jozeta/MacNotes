@@ -28,7 +28,7 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 The first version you can use:
 
 - **Menu bar app** with global shortcuts; opening at login and a Dock icon are optional
-- **Position per note:** stuck to the desktop, always on top, or a normal window
+- **Position per note:** stuck to the desktop (below all app windows), always on top, or a normal window
 - **Alarms** that bring a note to the front
 - **Four themes,** with font, size, shadow and padding for all notes, and a colour per note
 - **Markdown as you type:** headings, bold, italic, strikethrough, lists, links, code and checkboxes you can click
