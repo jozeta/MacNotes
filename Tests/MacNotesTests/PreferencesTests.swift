@@ -50,6 +50,20 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.labels[0], urgent)
     }
 
+    func testALabelIsNotBothThereAndDeleted() throws {
+        let defaults = UserDefaults(suiteName: "macnotes-deleted-labels")!
+        defer { defaults.removePersistentDomain(forName: "macnotes-deleted-labels") }
+        let preferences = Preferences(defaults: defaults)
+        var changes = 0
+        preferences.onChange = { changes += 1 }
+        preferences.labels.removeAll { $0.id == "urgent" || $0.id == "done" }
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels, ["urgent", "done"])
+        // As an earlier version does, which does not know about deleted ones.
+        defaults.set(try JSONEncoder().encode([NoteLabel.standard[0]]), forKey: "labels")
+        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels, ["done"])
+    }
+
     func testLabelsAreKeptAndCanBeRestored() {
         let defaults = defaults(), preferences = Preferences(defaults: defaults)
         XCTAssertEqual(preferences.labels, NoteLabel.standard)

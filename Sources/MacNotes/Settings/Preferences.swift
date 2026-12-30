@@ -25,7 +25,7 @@ final class Preferences {
         }
     }
     /// Ids. A label can also be missing because the settings could not be read, or are those of another Mac.
-    private(set) var deletedLabels: Set<String> { didSet { save(deletedLabels, "deletedLabels") } }
+    private(set) var deletedLabels: Set<String> { didSet { write(deletedLabels, "deletedLabels") } }
     /// Only this group and the notes without one are shown; nil shows all.
     var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
@@ -46,8 +46,11 @@ final class Preferences {
         skippedVersion = load("skippedVersion")
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
-        labels = NoteLabel.valid(load("labels") ?? NoteLabel.standard)
-        deletedLabels = load("deletedLabels") ?? []
+        let known = NoteLabel.valid(load("labels") ?? NoteLabel.standard)
+        labels = known
+        let deleted: Set<String> = load("deletedLabels") ?? []
+        // An earlier version may have restored some of them.
+        deletedLabels = deleted.subtracting(known.map(\.id))
         let group: String? = load("shownGroup")
         shownGroup = group.flatMap(NoteGroup.init)
         newNotePosition = load("newNotePosition") ?? .desktop
@@ -61,7 +64,11 @@ final class Preferences {
     }
 
     private func save(_ value: some Encodable, _ key: String) {
-        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
+        write(value, key)
         onChange?()
+    }
+
+    private func write(_ value: some Encodable, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
     }
 }
