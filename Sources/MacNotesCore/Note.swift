@@ -11,7 +11,7 @@ public enum PositionMode: String, Codable, CaseIterable, Sendable {
 
 public struct Note: Identifiable, Equatable, Sendable {
     /// Also the name of the note's file, without ".md".
-    public let id: String
+    public internal(set) var id: String
     public var text: String
     public let created: Date
     public var modified: Date
@@ -20,10 +20,12 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var frame: CGRect?
     public var position: PositionMode
     public var style: NoteStyle
+    /// Stays set while it rings, until it is dismissed.
+    public var alarm: Date?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,
-        frame: CGRect? = nil, position: PositionMode = .onTop, style: NoteStyle = .standard
+        frame: CGRect? = nil, position: PositionMode = .desktop, style: NoteStyle = .standard, alarm: Date? = nil
     ) {
         self.id = id
         self.text = text
@@ -33,6 +35,7 @@ public struct Note: Identifiable, Equatable, Sendable {
         self.frame = frame
         self.position = position
         self.style = style
+        self.alarm = alarm
     }
 
     public var title: String { plainLines(1).first ?? "New note" }

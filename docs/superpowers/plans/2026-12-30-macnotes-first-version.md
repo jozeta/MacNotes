@@ -258,6 +258,10 @@ enum FramePlacement {
 - [ ] **Step 6: Check in the running app:** create, type, move, quit and restart; the note is back with its text and place. Real data folder untouched
 - [ ] **Step 7: Commit** `Add the menu bar app and note windows`
 
+### Task 7b: Position, alarm and background in the note menu (added at the owner's request)
+
+Done before Task 8. Brings forward `NotePanel.apply(position:raised:)` from Task 9, and `NoteMenu` with the colours from Task 10. Adds `Note.alarm`, `NoteStore.setAlarm(_:for:)`, `dueAlarms` and `nextAlarm`. New notes stick to the desktop.
+
 ### Task 8: Live Markdown editor
 
 **Files:** Create `Editor/NoteTextView.swift`, `Editor/MarkdownLayout.swift`. Modify `NoteWindowController.swift`. Test: `Tests/MacNotesTests/NoteTextViewTests.swift` (new test target on `MacNotes`)
@@ -286,7 +290,7 @@ enum FramePlacement {
 
 **Files:** Modify `NotePanel.swift`, `NoteWindowController.swift`, `AppController.swift`, `StatusMenu.swift`. Test: `Tests/MacNotesTests/NotePanelTests.swift`
 
-**Interfaces:** Produces `NotePanel.apply(position: PositionMode, focused: Bool)`.
+**Interfaces:** Uses `NotePanel.apply(position:raised:)` from Task 7b. What is left is Hide All.
 
 - [ ] **Step 1: Write failing tests:** `onTop` gives `.floating` with `canJoinAllSpaces` and `fullScreenAuxiliary`; `normal` gives `.normal` without `canJoinAllSpaces`; `desktop` gives the level from Task 1 unfocused and `.floating` focused; Hide All leaves every note's state as `onScreen`, and a note created meanwhile is shown alone
 - [ ] **Step 2:** `swift test`, expect FAIL; implement; expect PASS
@@ -335,7 +339,7 @@ struct Shortcut: Codable, Hashable { var keyCode: UInt32; var modifiers: UInt32 
 enum ShortcutProblem: Equatable { case usedBy(ShortcutAction), usedBySystem, refused, needsModifier }
 ```
 
-- [ ] **Step 1: Write failing tests:** defaults are Dock icon off, 30 days, `NoteStyle.standard`, `onTop`, and ⌃⇧N, ⌃⇧H, ⌃⇧L; values survive a new instance; invalid stored values give the default; turning a shortcut off survives a restart; duplicates give `.usedBy`; a key without ⌘, ⌃ or ⌥ gives `.needsModifier`
+- [ ] **Step 1: Write failing tests:** defaults are Dock icon off, 30 days, `NoteStyle.standard`, `desktop`, and ⌃⇧N, ⌃⇧H, ⌃⇧L; values survive a new instance; invalid stored values give the default; turning a shortcut off survives a restart; duplicates give `.usedBy`; a key without ⌘, ⌃ or ⌥ gives `.needsModifier`
 - [ ] **Step 2:** `swift test`, expect FAIL; implement; expect PASS
 - [ ] **Step 3: Hot keys** with `RegisterEventHotKey`; system clashes from `CopySymbolicHotKeys`. No Accessibility permission
 - [ ] **Step 4: Settings window** with General, New Notes, Shortcuts and About (version from the bundle, MIT licence). The Dock setting switches the activation policy at once. Purge the trash at start and once a day

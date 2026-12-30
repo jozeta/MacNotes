@@ -41,6 +41,8 @@ public final class NoteStore {
         self.now = now
     }
 
+    var currentDate: Date { now() }
+
     public var hasUnsavedChanges: Bool { !unsavedTexts.isEmpty || libraryIsUnsaved }
 
     // MARK: Loading
@@ -159,10 +161,7 @@ public final class NoteStore {
             guard index(of: id) == nil, let data = try? Data(contentsOf: file),
                   let old = missing.first(where: { knownContents[$0] == data || $0.lowercased() == id.lowercased() }),
                   let index = index(of: old) else { continue }
-            let note = notes[index]
-            notes[index] = Note(
-                id: id, text: note.text, created: note.created, modified: note.modified, state: note.state,
-                frame: note.frame, position: note.position, style: note.style)
+            notes[index].id = id
             knownContents[id] = knownContents.removeValue(forKey: old)
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.removeAll { $0 == old }
@@ -196,11 +195,12 @@ public final class NoteStore {
         libraryIsUnsaved = true
     }
 
-    /// For style, position and frame. Text and state have their own methods, and are not changed here.
+    /// For style, position, frame and alarm. Text and state have their own methods, and are not changed here.
     public func update(_ id: String, _ change: (inout Note) -> Void) {
         guard let index = index(of: id) else { return }
         var note = notes[index]
         change(&note)
+        note.id = id
         note.text = notes[index].text
         note.state = notes[index].state
         guard note != notes[index] else { return }
@@ -320,6 +320,7 @@ extension NoteStore {
     public func hide(_ id: String) {
         guard let index = index(of: id), notes[index].state == .onScreen else { return }
         setState(.hidden, of: id) { _ in true }
+        if dueAlarms.contains(id) { setAlarm(nil, for: id) }
         guard notes[index].text.allSatisfy(\.isWhitespace) else { return }
         do {
             guard let outside = try outsideVersion(of: id) else { return remove(id) }
@@ -337,6 +338,7 @@ extension NoteStore {
         setState(.trashed(now()), of: id) { state in
             if case .trashed = state { false } else { true }
         }
+        setAlarm(nil, for: id)
     }
 
     public func restore(_ id: String) {

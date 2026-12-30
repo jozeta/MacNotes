@@ -43,14 +43,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let title = note.title.count > 40 ? note.title.prefix(39) + "…" : note.title[...]
         let item = item(String(title), #selector(AppController.openNoteFromMenu(_:)))
         item.representedObject = note.id
-        item.image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
-            let shape = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-            NSColor(note.style.color).setFill()
-            shape.fill()
-            NSColor.black.withAlphaComponent(0.3).setStroke()
-            shape.stroke()
-            return true
-        }
+        item.image = NoteMenu.swatch(note.style.color)
         return item
     }
 }

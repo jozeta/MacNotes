@@ -1,6 +1,7 @@
 # MacNotes: design of the first version
 
-Date: 2026-12-30. Status: approved 2026-12-30.
+Date: 2026-12-30. Status: approved 2026-12-30. Changed the same day at the
+owner's request: notes stick to the desktop by default, and alarms are part of the first version.
 
 Points marked **(call)** were proposed while writing this up and approved with the document.
 
@@ -22,7 +23,7 @@ so creating a note and typing in it must be instant, and checkboxes must be clic
 
 ### Not in the first version
 
-iCloud or other sync, an iPhone or iPad app, reminders and notifications, images, tables, user-made themes, tags
+iCloud or other sync, an iPhone or iPad app, system notifications, images, tables, user-made themes, tags
 and folders, notarised distribution, automatic updates.
 
 ### It has failed if
@@ -77,13 +78,14 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 
 - Frameless, resizable, dragged by the top strip. Minimum size 160 × 120, default 260 × 240 **(call)**.
 - Buttons in the top strip show on hover, and also while the note has keyboard focus **(call)**: hide (✕),
-  position (pin), style (half circle) and more (⋯: duplicate, copy as Markdown, move to trash) **(call)**.
+  position (pin), style (half circle) and more (⋯: position, alarm, background,
+  duplicate, copy as Markdown, hide, move to trash).
 - Without a Dock icon there is no menu bar at the top of the screen, so everything in them is also in the note's ⋯
   menu, which a keyboard shortcut opens. ⌘W hides the focused note **(call)**.
 - Position, per note:
-  - **Always on top** (default): above other windows, on every Space and over full-screen apps **(call)**.
+  - **Always on top:** above other windows, on every Space and over full-screen apps **(call)**.
   - **Normal:** an ordinary window on its own Space.
-  - **Stuck to the desktop:** behind all windows but above the desktop icons, on every Space. While it is being
+  - **Stuck to the desktop** (default): behind all windows but above the desktop icons, on every Space. While it is being
     edited (clicked, new, or opened from the menu or library) it rises to the front, then drops back when it loses
     focus **(call)**. If the trial shows that clicking it in place does not work, it is opened for editing from the
     menu or library instead.
@@ -91,6 +93,16 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 - A note that is empty when hidden is discarded **(call)**.
 - Quitting and starting again brings back the same notes at the same position and on the same display. Normal notes
   open on the current Space, because macOS gives apps no public way to choose one.
+
+## Alarms
+
+- A note can have one alarm: in 15 minutes, in 1 hour, tomorrow at 09:00, or a chosen date and time. The time shows at
+  the top of the note.
+- When it rings, the note comes to the front, also if it was hidden, with a sound for up to 10 seconds and a bar with
+  Dismiss. It stays in front until it is dismissed. Hiding the note dismisses it too **(call)**.
+- MacNotes has to be running. An alarm that came due while it was closed, or while the Mac slept, rings when it is
+  back **(call)**.
+- Moving a note to the trash removes its alarm, and a duplicate has none **(call)**.
 
 ## Markdown
 
@@ -156,7 +168,7 @@ colour, a search field and a + button.
 | General | Show icon in the Dock | Off |
 | General | Notes folder (Show in Finder) | - |
 | General | Empty trash after (7, 30, 90 days, never) | 30 days |
-| New Notes | Theme, colour, font, shadow, position | Mac, yellow, theme's font, medium, always on top |
+| New Notes | Theme, colour, font, shadow, position | Mac, yellow, theme's font, medium, stuck to the desktop |
 | Shortcuts | The three global shortcuts | As above |
 | About | Version, licence | - |
 

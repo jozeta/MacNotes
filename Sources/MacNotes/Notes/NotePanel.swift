@@ -16,9 +16,26 @@ final class NotePanel: NSPanel {
         isOpaque = false
         hasShadow = true
         minSize = FramePlacement.minimumSize
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         animationBehavior = .none
+    }
+
+    /// Just above the desktop icons: clicks go to the note rather than to Finder.
+    private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+
+    /// A raised note is in front of everything, whatever its position: while it is being edited, or rings.
+    func apply(position: PositionMode, raised: Bool) {
+        let level: NSWindow.Level = switch position {
+        case .onTop: .floating
+        case .normal: raised ? .floating : .normal
+        case .desktop: raised ? .floating : Self.desktopLevel
+        }
+        let behavior: NSWindow.CollectionBehavior = switch position {
+        case .onTop: [.canJoinAllSpaces, .fullScreenAuxiliary]
+        case .normal: []
+        case .desktop: [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        }
+        if self.level != level { self.level = level }
+        if collectionBehavior != behavior { collectionBehavior = behavior }
     }
 
     override var canBecomeKey: Bool { Self.mayTakeFocus }

@@ -11,6 +11,11 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var watcher: FolderWatcher?
     private var saveTimer: Timer?
     private var lastNewFrame: CGRect?
+    private var alarmTimer: Timer?
+    private var ringing: Set<String> = []
+    private let alarmSound = NSSound(named: "Glass")
+    /// The note the colour panel is open for.
+    private(set) var colorNoteID: String?
 
     init(folder: URL) {
         self.folder = folder
@@ -27,6 +32,11 @@ final class AppController: NSObject, NSApplicationDelegate {
             self, selector: #selector(saveNow), name: NSWorkspace.willSleepNotification, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(checkAlarms), name: NSWorkspace.didWakeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(checkAlarms), name: .NSSystemClockDidChange, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }
     }
@@ -72,7 +82,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
-        let note = store.create(text: text, style: .standard, position: .onTop, frame: frame)
+        let note = store.create(text: text, style: .standard, position: .desktop, frame: frame)
         open(note.id)
     }
 
@@ -101,6 +111,36 @@ final class AppController: NSObject, NSApplicationDelegate {
         open(copy.id)
     }
 
+    /// For style, position and alarm.
+    func change(_ id: String, _ change: (inout Note) -> Void) {
+        store.update(id, change)
+        changed()
+    }
+
+    func chooseColor(for id: String, current: RGB) {
+        colorNoteID = nil // so that setting the panel's colour does not change the last note
+        let colors = NSColorPanel.shared
+        colors.showsAlpha = false
+        colors.color = NSColor(current)
+        colors.setTarget(self)
+        colors.setAction(#selector(colorChosen(_:)))
+        NSApp.activate()
+        colors.makeKeyAndOrderFront(nil)
+        colorNoteID = id
+        updateWindows()
+    }
+
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard notification.object is NSColorPanel else { return }
+        colorNoteID = nil
+        updateWindows()
+    }
+
+    @objc private func colorChosen(_ sender: NSColorPanel) {
+        guard let id = colorNoteID, let color = sender.color.usingColorSpace(.sRGB) else { return }
+        change(id) { $0.style.color = RGB(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent) }
+    }
+
     func setText(_ text: String, for id: String) {
         store.setText(text, for: id)
         scheduleSave()
@@ -115,7 +155,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     /// Call after any change to the notes: updates the windows, and saves shortly.
     func changed() {
-        updateWindows()
+        checkAlarms()
         scheduleSave()
     }
 
@@ -137,6 +177,29 @@ final class AppController: NSObject, NSApplicationDelegate {
                 windows[note.id] = window
                 window.showWithoutFocus()
             }
+        }
+    }
+
+    /// Shows notes whose alarm is due, and waits for the next one.
+    @objc private func checkAlarms() {
+        let due = Set(store.dueAlarms)
+        due.forEach(store.show)
+        updateWindows()
+        if due.isEmpty {
+            alarmSound?.stop()
+        } else if !due.isSubset(of: ringing) {
+            alarmSound?.loops = true
+            alarmSound?.play()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.alarmSound?.stop() }
+        }
+        ringing = due
+        alarmTimer?.invalidate()
+        alarmTimer = store.nextAlarm.map { date in
+            let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkAlarms() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            return timer
         }
     }
 

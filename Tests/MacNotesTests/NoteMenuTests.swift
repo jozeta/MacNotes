@@ -1,0 +1,45 @@
+import AppKit
+import MacNotesCore
+import XCTest
+@testable import MacNotes
+
+@MainActor
+final class NoteMenuTests: XCTestCase {
+    private func menu(_ change: (inout Note) -> Void = { _ in }) -> NSMenu {
+        var note = Note(id: "a", text: "a", created: .now, modified: .now)
+        change(&note)
+        return NoteMenu.make(for: note, target: nil, now: Date(timeIntervalSince1970: 0))
+    }
+
+    private func titles(_ menu: NSMenu?) -> [String] { menu?.items.filter { !$0.isSeparatorItem }.map(\.title) ?? [] }
+    private func ticked(_ menu: NSMenu?) -> [String] { menu?.items.filter { $0.state == .on }.map(\.title) ?? [] }
+
+    func testItems() {
+        XCTAssertEqual(titles(menu()), [
+            "Always on Top", "Stick to Desktop", "Normal Window", "Set Alarm", "Background",
+            "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
+        ])
+    }
+
+    func testThePositionIsTicked() {
+        XCTAssertEqual(ticked(menu()), ["Stick to Desktop"])
+        XCTAssertEqual(ticked(menu { $0.position = .onTop }), ["Always on Top"])
+        XCTAssertEqual(ticked(menu { $0.position = .normal }), ["Normal Window"])
+    }
+
+    func testTheAlarmCanBeRemovedOnlyIfThereIsOne() {
+        let presets = ["In 15 Minutes", "In 1 Hour", "Tomorrow at 09:00", "Choose Date and Time…"]
+        XCTAssertEqual(titles(menu().item(withTitle: "Set Alarm")?.submenu), presets)
+        let set = menu { $0.alarm = Date(timeIntervalSince1970: 60) }
+        let alarm = set.items.first { $0.title.hasPrefix("Alarm: ") }
+        XCTAssertEqual(titles(alarm?.submenu), presets + ["Remove Alarm"])
+    }
+
+    func testBackgrounds() {
+        let colors = ["Yellow", "Pink", "Blue", "Green", "Orange", "Grey", "Other Colour…"]
+        XCTAssertEqual(titles(menu().item(withTitle: "Background")?.submenu), colors)
+        XCTAssertEqual(ticked(menu().item(withTitle: "Background")?.submenu), ["Yellow"])
+        let custom = menu { $0.style.color = RGB(hex: 0x123456) }
+        XCTAssertEqual(ticked(custom.item(withTitle: "Background")?.submenu), ["Other Colour…"])
+    }
+}

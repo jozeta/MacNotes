@@ -9,9 +9,13 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
     private let panel: NotePanel
     private let textView: NSTextView
     private let content: NoteContentView
+    private var note: Note
+    private var isRinging = false
+    private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
         id = note.id
+        self.note = note
         self.controller = controller
         panel = NotePanel(frame: frame)
         textView = Self.makeTextView()
@@ -26,6 +30,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         content.strip.hideButton.action = #selector(hide)
         content.strip.menuButton.target = self
         content.strip.menuButton.action = #selector(showNoteMenu(_:))
+        content.ringingBar.dismissButton.target = self
+        content.ringingBar.dismissButton.action = #selector(removeAlarm)
         update(note, problem: nil)
     }
 
@@ -58,7 +64,21 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
         panel.makeFirstResponder(textView)
     }
 
+    /// In front while it is edited or rings, also with a popover or the colour panel open.
+    private func updateLevel() {
+        let choosesColor = controller.colorNoteID == id && NSColorPanel.shared.isVisible
+        let raised = panel.isKeyWindow || isRinging || alarmPopover?.isShown == true || choosesColor
+        panel.apply(position: note.position, raised: raised)
+    }
+
     func update(_ note: Note, problem: String?) {
+        self.note = note
+        let rings = controller.store.dueAlarms.contains(id)
+        if rings, !isRinging { panel.orderFrontRegardless() }
+        isRinging = rings
+        content.ringingBar.isHidden = !rings
+        content.strip.setAlarm(note.alarm.map { AlarmText.time($0) })
+        updateLevel()
         panel.title = note.title
         content.apply(note.style)
         content.show(problem: problem)
@@ -78,28 +98,54 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
 
     // MARK: Actions
 
-    @objc private func hide() { controller.hide(id) }
+    @objc func hide() { controller.hide(id) }
 
     @objc func showNoteMenu(_ sender: Any?) {
-        let menu = NSMenu()
-        menu.addItem(item("Duplicate", #selector(duplicate)))
-        menu.addItem(item("Copy as Markdown", #selector(copyMarkdown)))
-        menu.addItem(.separator())
-        menu.addItem(item("Move to Trash", #selector(trash)))
+        let menu = NoteMenu.make(for: note, target: self, now: .now)
         let button = content.strip.menuButton
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
     }
 
-    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        item.target = self
-        return item
+    @objc func setPosition(_ sender: NSMenuItem) {
+        guard let position = sender.representedObject as? PositionMode else { return }
+        controller.change(id) { $0.position = position }
     }
 
-    @objc private func duplicate() { controller.duplicate(id) }
-    @objc private func trash() { controller.trash(id) }
+    @objc func setBackground(_ sender: NSMenuItem) {
+        guard let color = sender.representedObject as? RGB else { return }
+        controller.change(id) { $0.style.color = color }
+    }
 
-    @objc private func copyMarkdown() {
+    @objc func chooseBackground() { controller.chooseColor(for: id, current: note.style.color) }
+
+    @objc func setAlarmPreset(_ sender: NSMenuItem) {
+        guard let preset = sender.representedObject as? AlarmPreset else { return }
+        controller.change(id) { $0.alarm = preset.date(after: .now) }
+    }
+
+    @objc func removeAlarm() { controller.change(id) { $0.alarm = nil } }
+
+    @objc func chooseAlarm() {
+        let picker = AlarmPicker(date: note.alarm.flatMap { $0 > .now ? $0 : nil } ?? AlarmPreset.in1Hour.date(after: .now))
+        let popover = NSPopover()
+        popover.contentViewController = picker
+        popover.behavior = .semitransient
+        popover.delegate = self
+        picker.onDone = { [weak self, weak popover] date in
+            popover?.close()
+            guard let self, let date else { return }
+            controller.change(id) { $0.alarm = date }
+        }
+        alarmPopover = popover
+        updateLevel()
+        popover.show(relativeTo: content.strip.bounds, of: content.strip, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    @objc func duplicate() { controller.duplicate(id) }
+    @objc func trash() { controller.trash(id) }
+
+    @objc func copyMarkdown() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(textView.string, forType: .string)
     }
@@ -113,10 +159,22 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate, NSTextVi
 
     func windowDidMove(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
     func windowDidResize(_ notification: Notification) { controller.setFrame(panel.frame, for: id) }
-    func windowDidBecomeKey(_ notification: Notification) { content.isFocused = true }
+    func windowDidBecomeKey(_ notification: Notification) {
+        content.isFocused = true
+        updateLevel()
+        panel.orderFrontRegardless()
+    }
 
     func windowDidResignKey(_ notification: Notification) {
         content.isFocused = false
+        updateLevel()
         controller.saveNow()
+    }
+}
+
+extension NoteWindowController: NSPopoverDelegate {
+    func popoverDidClose(_ notification: Notification) {
+        alarmPopover = nil
+        updateLevel()
     }
 }

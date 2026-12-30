@@ -27,9 +27,9 @@ final class NoteTests: XCTestCase {
         XCTAssertNil(note("- a\n- b").progress)
     }
 
-    func testANewNoteIsOnScreenOnTopWithTheStandardStyle() {
+    func testANewNoteIsOnTheDesktopWithTheStandardStyle() {
         XCTAssertEqual(note("a").state, .onScreen)
-        XCTAssertEqual(note("a").position, .onTop)
+        XCTAssertEqual(note("a").position, .desktop)
         XCTAssertEqual(note("a").style, .standard)
     }
 }

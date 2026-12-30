@@ -6,6 +6,7 @@ final class NoteStrip: NSView {
     let hideButton = NoteStrip.button("xmark", "Hide note")
     let menuButton = NoteStrip.button("ellipsis", "Note menu")
     private let buttons = NSStackView()
+    private let alarmLabel = NSTextField(labelWithString: "")
 
     init() {
         super.init(frame: .zero)
@@ -21,7 +22,19 @@ final class NoteStrip: NSView {
             buttons.topAnchor.constraint(equalTo: topAnchor),
             buttons.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        alarmLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        alarmLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(alarmLabel)
+        NSLayoutConstraint.activate([
+            alarmLabel.centerXAnchor.constraint(equalTo: centerXAnchor), alarmLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
         setButtonsVisible(false)
+    }
+
+    /// Shown all the time, so that you can see which notes will ring.
+    func setAlarm(_ time: String?) {
+        alarmLabel.stringValue = time.map { "⏰ \($0)" } ?? ""
+        alarmLabel.setAccessibilityLabel(time.map { "Alarm at \($0)" })
     }
 
     @available(*, unavailable)
@@ -32,6 +45,7 @@ final class NoteStrip: NSView {
 
     func setTint(_ color: NSColor) {
         for button in [hideButton, menuButton] { button.contentTintColor = color }
+        alarmLabel.textColor = color
     }
 
     override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
@@ -54,10 +68,32 @@ private final class FirstClickButton: NSButton {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// Shown while a note's alarm rings.
+final class RingingBar: NSStackView {
+    let dismissButton: NSButton = FirstClickButton(title: "Dismiss", target: nil, action: nil)
+
+    init() {
+        super.init(frame: .zero)
+        let label = NSTextField(labelWithString: "Alarm")
+        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.textColor = .white
+        edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 8)
+        addView(label, in: .leading)
+        addView(dismissButton, in: .trailing)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor(srgbRed: 0.7, green: 0.1, blue: 0.1, alpha: 1).cgColor
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+}
+
 /// A note's content: paper, strip, text, and a message when saving fails.
 final class NoteContentView: NSView {
     let strip = NoteStrip()
     let scrollView = NSScrollView()
+    let ringingBar = RingingBar()
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
     private var isHovered = false { didSet { updateButtons() } }
     var isFocused = false { didSet { updateButtons() } }
@@ -82,7 +118,7 @@ final class NoteContentView: NSView {
         problemLabel.isHidden = true
         problemLabel.maximumNumberOfLines = 3
 
-        let stack = NSStackView(views: [strip, scrollView, problemLabel])
+        let stack = NSStackView(views: [strip, ringingBar, scrollView, problemLabel])
         stack.orientation = .vertical
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -92,6 +128,7 @@ final class NoteContentView: NSView {
             stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             strip.heightAnchor.constraint(equalToConstant: FramePlacement.stripHeight),
             strip.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
             problemLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
