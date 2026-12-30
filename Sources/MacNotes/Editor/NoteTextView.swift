@@ -3,6 +3,9 @@ import MacNotesCore
 
 /// The text of a note: plain Markdown, styled while you type.
 final class NoteTextView: NSTextView {
+    /// With the 5 points that text always has at its sides, this gives the note's margin.
+    static let inset = NSSize(width: NoteContentView.margin - 5, height: 4)
+
     var onTextChange: ((String) -> Void)?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Off while the note is not in use, so that it looks clean.
@@ -29,7 +32,7 @@ final class NoteTextView: NSTextView {
         autoresizingMask = [.width]
         isVerticallyResizable = true
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        textContainerInset = NSSize(width: 11, height: 4)
+        textContainerInset = Self.inset
         isRichText = false
         importsGraphics = false
         usesFontPanel = false
@@ -79,11 +82,12 @@ final class NoteTextView: NSTextView {
         sizeToFit()
     }
 
-    /// Makes the view at least this large.
+    /// Makes the view at least this large, and exactly this wide if the text wraps. It grows by itself, but does not
+    /// become narrower by itself.
     func fill(_ size: NSSize) {
         minSize = size
+        if style.wrapsText, frame.width != size.width { setFrameSize(NSSize(width: size.width, height: frame.height)) }
         sizeToFit()
-        // A view that does not wrap grows by itself, but does not shrink.
         guard !style.wrapsText, let textContainer else { return }
         layout.ensureLayout(for: textContainer)
         let used = layout.usedRect(for: textContainer).width + 2 * textContainerInset.width
@@ -98,7 +102,7 @@ final class NoteTextView: NSTextView {
         setSelectedRange(NSRange(location: min(cursor, length), length: 0))
         shownLines = cursorLines
         restyle(NSRange(location: 0, length: length))
-        fill(minSize)
+        if minSize.width > 0 { fill(minSize) }
     }
 
     private var length: Int { textStorage?.length ?? 0 }

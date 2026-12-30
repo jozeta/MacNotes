@@ -50,6 +50,14 @@ final class NoteStrip: NSView {
     }
 
     override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+
+    /// Everything but the buttons is for dragging. The views in between would swallow the first click on a note in the
+    /// background.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        return hit is NSButton ? hit : self
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private static func button(_ symbol: String, _ label: String) -> NSButton {
@@ -92,6 +100,9 @@ final class RingingBar: NSStackView {
 
 /// A note's content: paper, strip, text, and a message when saving fails.
 final class NoteContentView: NSView {
+    /// Between the text and the edge of the paper.
+    static let margin: CGFloat = 18
+
     let strip = NoteStrip()
     let scrollView = NSScrollView()
     private let paperView = PaperView()
@@ -128,7 +139,9 @@ final class NoteContentView: NSView {
         addSubview(resizeHandle)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            // Long text stops here rather than at the edge.
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -(Self.margin - NoteTextView.inset.height)),
             strip.heightAnchor.constraint(equalToConstant: FramePlacement.stripHeight),
             strip.widthAnchor.constraint(equalTo: stack.widthAnchor),
             ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -153,10 +166,16 @@ final class NoteContentView: NSView {
         resizeHandle.tint = paper.textColor.withAlphaComponent(0.5)
     }
 
+    /// A click in the margin is meant for the text.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self || hit?.isDescendant(of: paperView) == true ? scrollView.documentView : hit
+    }
+
     /// The text fills the note, so that a click anywhere puts the cursor in it.
     override func layout() {
         super.layout()
-        guard let textView = scrollView.documentView as? NoteTextView, textView.minSize != scrollView.contentSize else { return }
+        guard let textView = scrollView.documentView as? NoteTextView else { return }
         textView.fill(scrollView.contentSize)
     }
 
