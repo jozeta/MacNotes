@@ -69,9 +69,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     /// Which notes to show. Only when it makes a difference.
     private func groupsItem() -> NSMenuItem? {
-        let focus = controller.visibility.focusGroup, chosen = controller.preferences.shownGroup
+        let focus = controller.visibility.focus, chosen = controller.preferences.shownGroup
         guard focus != nil || chosen != nil || controller.store.notes.contains(where: { $0.group != nil }) else { return nil }
-        let active = focus ?? chosen
+        let active = controller.visibility.shownGroup
         let menu = NSMenu()
         menu.autoenablesItems = false
         if focus != nil { menu.addItem(.sectionHeader(title: "Set by your Focus")) }

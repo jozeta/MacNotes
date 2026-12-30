@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A sticky notes app that lives in the Mac's menu bar: notes on the desktop with four themes, a colour per note and alarms, Markdown styled
+A sticky notes app that lives in the Mac's menu bar: notes on the desktop with four themes, a colour per note, labels and alarms, Markdown styled
 as you type, and a library for hidden notes. Personal app, macOS 14+, no third-party packages. The only network use is the update check
 (`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
@@ -48,6 +48,7 @@ swiftlint           # if installed (brew install swiftlint)
   `library.json` for the rest (new properties must be optional).
   Development runs use a separate folder, never the real notes.
 - `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
+- The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`.
 - Pasted HTML is read by `HTMLReader`, never with WebKit or `NSAttributedString(html:)`, which load remote images.
 - Never lose text: atomic writes, keep both versions on a conflict, hiding is not deleting.
 

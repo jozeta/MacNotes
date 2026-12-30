@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 public enum NoteImages {
     static let folderName = "Images"
     public static let maximumSize = 20_000_000
+    /// Before it is saved: images on the clipboard are often not compressed.
+    public static let maximumInput = 400_000_000
     /// Larger images are shown smaller, so that one cannot use up the memory.
     private static let maximumPixels = 2000
     /// A small file can hold an enormous image, which would take gigabytes to open.
@@ -51,12 +53,15 @@ public enum NoteImages {
 
     /// What to save: the data itself, or a PNG if notes do not use its type.
     fileprivate static func file(for data: Data) throws -> (data: Data, name: String) {
-        guard data.count <= maximumSize else { throw Problem.tooLarge }
+        guard data.count <= maximumInput else { throw Problem.tooLarge }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let area = area(source) else { throw Problem.notAnImage }
         guard area <= maximumArea else { throw Problem.tooLarge }
         guard let image = decode(data) else { throw Problem.notAnImage }
         let type = CGImageSourceGetType(source) as String?
-        if let known = types.first(where: { $0.type.identifier == type }) { return (data, known.name) }
+        if let known = types.first(where: { $0.type.identifier == type }) {
+            guard data.count <= maximumSize else { throw Problem.tooLarge }
+            return (data, known.name)
+        }
         let png = NSMutableData()
         guard let target = CGImageDestinationCreateWithData(png, UTType.png.identifier as CFString, 1, nil) else {
             throw Problem.notAnImage
@@ -89,6 +94,20 @@ extension NoteStore {
     public func imageData(_ path: String) -> Data? {
         guard NoteImages.isValid(path), imagesFolderIsReal else { return nil }
         return try? NoteFile.read(notesFolder.appending(path: path), limit: NoteImages.maximumSize)
+    }
+
+    /// Deletes the images that were removed from their notes. For the start, when nothing can be undone any more. New ones
+    /// are kept for a day: their note may still be on its way, if the folder is synced.
+    public func removeUnusedImages() {
+        guard allNotesAreReadable, imagesFolderIsReal else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: imagesFolder, includingPropertiesForKeys: nil)) ?? []
+        for file in files {
+            let path = "\(NoteImages.folderName)/\(file.lastPathComponent)"
+            let values = try? FileManager.default.attributesOfItem(atPath: file.path)
+            guard NoteImages.isValid(path), let added = values?[.modificationDate] as? Date, currentDate.timeIntervalSince(added) > 86400,
+                  !notes.contains(where: { $0.text.contains(path) }) else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     /// Deletes the images of a deleted note that no other note uses.

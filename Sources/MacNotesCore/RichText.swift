@@ -27,13 +27,34 @@ public struct RichLine: Equatable, Sendable {
     public var isTicked: Bool
     /// How deep in a list.
     public var level: Int
+    /// Of a numbered line. nil counts from the line before.
+    public var number: Int?
     public var runs: [RichRun]
 
-    public init(_ style: LineStyle = .plain, isTicked: Bool = false, level: Int = 0, runs: [RichRun]) {
+    public init(_ style: LineStyle = .plain, isTicked: Bool = false, level: Int = 0, number: Int? = nil, runs: [RichRun]) {
         self.style = style
         self.isTicked = isTicked
         self.level = level
+        self.number = number
         self.runs = runs
+    }
+}
+
+/// Counts numbered lines, level by level. Lines in between do not start a list again, unless they are further out.
+public struct NumberCounter {
+    private var last: [Int: Int] = [:]
+
+    public init() {}
+
+    public mutating func next(_ line: RichLine) -> Int {
+        last = last.filter { $0.key <= line.level }
+        guard line.style == .numbered else {
+            last[line.level] = nil
+            return 0
+        }
+        let number = line.number ?? (last[line.level] ?? 0) + 1
+        last[line.level] = number
+        return number
     }
 }
 
@@ -47,31 +68,55 @@ public enum RichText {
     // MARK: To Markdown
 
     public static func markdown(_ lines: [RichLine]) -> String {
-        var numbers: [Int: Int] = [:]
-        return lines.map { line in
-            numbers = numbers.filter { $0.key < line.level || ($0.key == line.level && line.style == .numbered) }
-            let marker: String
-            switch line.style {
-            case .plain: marker = ""
-            case .heading(let level): marker = String(repeating: "#", count: level) + " "
-            case .bullet: marker = "- "
-            case .checkbox: marker = line.isTicked ? "- [x] " : "- [ ] "
-            case .numbered:
-                numbers[line.level, default: 0] += 1
-                marker = "\(numbers[line.level] ?? 1). "
-            }
-            var runs = line.runs
-            // Headings are bold already.
-            if case .heading = line.style { runs = runs.map { RichRun($0.text, $0.style.subtracting(.bold), link: $0.link) } }
-            let text = links(runs, isLineStart: marker.isEmpty)
-            return String(repeating: "  ", count: line.level) + marker + text
-        }
-        .joined(separator: "\n")
+        var numbers = NumberCounter()
+        return lines.map { markdown($0, number: numbers.next($0)) }.joined(separator: "\n")
     }
 
-    private static func links(_ runs: [RichRun], isLineStart: Bool) -> String {
-        groups(runs, by: \.link).enumerated().map { index, group in
-            let text = styled(group[...], symbols[...], isLineStart: isLineStart && index == 0)
+    private static func markdown(_ line: RichLine, number: Int) -> String {
+        let marker = switch line.style {
+        case .plain: ""
+        case .heading(let level): String(repeating: "#", count: level) + " "
+        case .bullet: "- "
+        case .checkbox: line.isTicked ? "- [x] " : "- [ ] "
+        case .numbered: "\(number). "
+        }
+        var line = line
+        // Headings are bold already.
+        if case .heading = line.style { line.runs = line.runs.map { RichRun($0.text, $0.style.subtracting(.bold), link: $0.link) } }
+        let start = String(repeating: "  ", count: line.level) + marker, wanted = looks(line)
+        // Text that only looks like Markdown gets backslashes, as few as possible, because a note shows them.
+        var result = ""
+        for escaped in ["", "*", "_", "`", "~", "=", "[]", "\\*_`~=[]"] {
+            result = start + links(line.runs, escaping: escaped)
+            if marker.isEmpty { result = escapedStart(result) }
+            if looks(self.line(result)) == wanted { break }
+        }
+        return result
+    }
+
+    /// Every visible character with its look, to compare what a note would show with what was meant.
+    private static func looks(_ line: RichLine) -> [RichRun] {
+        line.runs.flatMap { run -> [RichRun] in
+            let isLink = run.link.map { LinkPolicy.openableURL($0) != nil } ?? false
+            let style = run.text.contains("`") ? run.style.subtracting(.code) : run.style
+            return run.text.filter { !$0.isWhitespace && $0 != "\\" }.map { RichRun(String($0), style, link: isLink ? "link" : nil) }
+        }
+    }
+
+    /// Keeps "# a" or "1. a" at the start of a plain line from becoming a heading or a list.
+    private static func escapedStart(_ text: String) -> String {
+        var result = text
+        switch line(text).style {
+        case .plain: break
+        case .numbered: if let index = text.firstIndex(of: ".") { result.insert("\\", at: index) }
+        default: if let index = text.firstIndex(where: { !$0.isWhitespace }) { result.insert("\\", at: index) }
+        }
+        return result
+    }
+
+    private static func links(_ runs: [RichRun], escaping: String) -> String {
+        groups(runs, by: \.link).map { group in
+            let text = styled(group[...], symbols[...], escaping: escaping)
             guard let link = group[0].link, LinkPolicy.openableURL(link) != nil, !text.allSatisfy(\.isWhitespace) else { return text }
             return wrap(text, "[", "](\(MarkdownEditing.withMatchingParentheses(link)))")
         }
@@ -83,13 +128,14 @@ public enum RichText {
     ]
 
     /// One style after the other, so that parts with several styles are nested and never overlap.
-    private static func styled(_ runs: ArraySlice<RichRun>, _ rest: ArraySlice<(RichStyle, String)>, isLineStart: Bool) -> String {
+    private static func styled(_ runs: ArraySlice<RichRun>, _ rest: ArraySlice<(RichStyle, String)>, escaping: String) -> String {
         guard let (style, symbol) = rest.first else {
             let text = runs.map(\.text).joined()
-            return runs.first?.style.contains(.code) == true && !text.contains("`") ? text : escaped(text, isLineStart: isLineStart)
+            if runs.first?.style.contains(.code) == true, !text.contains("`") { return text }
+            return text.map { escaping.contains($0) ? "\\\($0)" : String($0) }.joined()
         }
-        return groups(Array(runs)) { $0.style.contains(style) }.enumerated().map { index, group in
-            let text = styled(group[...], rest.dropFirst(), isLineStart: isLineStart && index == 0)
+        return groups(Array(runs)) { $0.style.contains(style) }.map { group in
+            let text = styled(group[...], rest.dropFirst(), escaping: escaping)
             guard group[0].style.contains(style), style != .code || !group.contains(where: { $0.text.contains("`") }) else { return text }
             return wrap(text, symbol, symbol)
         }
@@ -114,26 +160,6 @@ public enum RichText {
             return text
         }
         return text[..<first] + open + text[first...last] + close + text[text.index(after: last)...]
-    }
-
-    /// Text that only looks like Markdown gets backslashes. Other text is left alone, because a note shows them.
-    private static func escaped(_ text: String, isLineStart: Bool) -> String {
-        let start = isLineStart ? "" : "."
-        guard !MarkdownStyler.spans(in: start + text).isEmpty else { return text }
-        var result = ""
-        for character in text {
-            if "\\*_`~=[".contains(character) { result += "\\" }
-            result.append(character)
-        }
-        guard isLineStart, let kind = MarkdownStyler.spans(in: result).first?.kind else { return result }
-        switch kind {
-        case .heading, .bullet, .symbol:
-            if let index = result.firstIndex(where: { !$0.isWhitespace }) { result.insert("\\", at: index) }
-        case .number:
-            if let index = result.firstIndex(of: ".") { result.insert("\\", at: index) }
-        default: break
-        }
-        return result
     }
 
     // MARK: From Markdown
@@ -187,6 +213,7 @@ public enum RichText {
             line.isTicked = span.kind == .checkbox(true)
             if case .heading = style { continue }
             start = min(NSMaxRange(span.range) + 1, string.length)
+            if style == .numbered { line.number = Int(string.substring(with: span.range).filter(\.isNumber)) }
             line.level = text.prefix { $0 == " " || $0 == "\t" }.reduce(0) { $0 + ($1 == "\t" ? 2 : 1) } / 2
         }
         while start < string.length {
@@ -234,7 +261,8 @@ public enum RichText {
                     result += "</li><li>"
                 } else {
                     lists.append(tag)
-                    result += "<\(tag)><li>"
+                    let start = line.number.map { $0 == 1 || tag == "ul" ? "" : " start=\"\($0)\"" } ?? ""
+                    result += "<\(tag)\(start)><li>"
                 }
                 if line.style == .checkbox { result += line.isTicked ? "☑ " : "☐ " }
                 result += content

@@ -7,6 +7,7 @@ struct NoteTile: View {
 
     let note: Note
     let isSelected: Bool
+    var label: NoteLabel?
 
     var body: some View {
         let isDark = NoteColors.textIsDark(on: note.color)
@@ -20,6 +21,13 @@ struct NoteTile: View {
             Text(note.excerpt).font(.callout).lineLimit(note.progress == nil ? 3 : 2)
             Spacer(minLength: 0)
             HStack(spacing: 4) {
+                if let label {
+                    Text(label.title.uppercased()).fontWeight(.semibold).lineLimit(1)
+                        .foregroundStyle(NoteColors.textIsDark(on: label.color) ? Color.black : .white)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Color(nsColor: NSColor(label.color)), in: .rect(cornerRadius: 3))
+                        .accessibilityLabel("Label: \(label.title)")
+                }
                 Label(place.title, systemImage: place.symbol)
                 Spacer(minLength: 0)
                 if let alarm = note.ringsAt { Label(AlarmText.time(alarm), systemImage: "alarm").monospacedDigit() }

@@ -32,7 +32,11 @@ final class LibraryModel {
     /// Tiles per row, for the arrow keys.
     @ObservationIgnored var columns = 1
 
-    init(store: NoteStore, actions: LibraryActions) {
+    @ObservationIgnored private let allLabels: () -> [NoteLabel]
+    var labels: [NoteLabel] { allLabels() }
+
+    init(store: NoteStore, actions: LibraryActions, labels: @escaping () -> [NoteLabel] = { NoteLabel.standard }) {
+        allLabels = labels
         self.store = store
         self.actions = actions
     }

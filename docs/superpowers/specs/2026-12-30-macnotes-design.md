@@ -96,8 +96,8 @@ SwiftUI for the library, settings and note chrome. AppKit for what SwiftUI does 
 
 ## Alarms
 
-- A note can have one alarm: in 15 minutes, in 1 hour, tomorrow at 09:00, or a chosen date and time. The time shows at
-  the top of the note.
+- A note can have one alarm: in 15 minutes, in 1 hour, tomorrow at 09:00, or a chosen date and time. The time shows on
+  the ribbon with the note's label (since 0.3.0).
 - When it rings, the note comes to the front, also if it was hidden, with a sound for up to 10 seconds and a bar with
   Dismiss. It stays in front until it is dismissed. Hiding the note dismisses it too **(call)**.
 - MacNotes has to be running. An alarm that came due while it was closed, or while the Mac slept, rings when it is

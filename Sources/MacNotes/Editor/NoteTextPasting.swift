@@ -4,23 +4,45 @@ import MacNotesCore
 // MARK: Copying and pasting
 
 extension NoteTextView {
-    override func copy(_ sender: Any?) { copySelection(to: .general) }
+    override func copy(_ sender: Any?) { copySelection(to: clipboard) }
 
     override func cut(_ sender: Any?) {
         guard selectedRange().length > 0 else { return }
-        copySelection(to: .general)
-        replaceSelection(with: "")
+        copySelection(to: clipboard)
+        if selectedRanges.count > 1 { delete(sender) } else { replaceSelection(with: "") }
     }
 
+    /// Also of several parts, such as a column selected with ⌥.
     func copySelection(to pasteboard: NSPasteboard) {
-        guard selectedRange().length > 0 else { return }
-        NotePasteboard.write((string as NSString).substring(with: selectedRange()), to: pasteboard)
+        let parts = selectedRanges.map(\.rangeValue).filter { $0.length > 0 }
+        guard !parts.isEmpty else { return }
+        NotePasteboard.write(parts.map((string as NSString).substring(with:)).joined(separator: "\n"), to: pasteboard)
     }
 
-    override func paste(_ sender: Any?) { insert(from: .general) }
+    override func paste(_ sender: Any?) {
+        // The system knows how to replace several parts, but only with plain text.
+        if selectedRanges.count > 1, NotePasteboard.images(from: clipboard).isEmpty {
+            super.pasteAsPlainText(sender)
+        } else {
+            insert(from: clipboard)
+        }
+    }
+
+    /// The system does not know that images can be pasted into plain text.
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        item.action == #selector(paste(_:)) ? canPaste : super.validateUserInterfaceItem(item)
+    }
+
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action == #selector(paste(_:)) ? canPaste : super.validateMenuItem(menuItem)
+    }
+
+    private var canPaste: Bool {
+        isEditable && (clipboard.availableType(from: [.string, .html, .rtf]) != nil || NotePasteboard.hasImages(clipboard))
+    }
 
     override func pasteAsPlainText(_ sender: Any?) {
-        if let text = NSPasteboard.general.string(forType: .string) { replaceSelection(with: text) }
+        if let text = clipboard.string(forType: .string) { replaceSelection(with: text) }
     }
 
     /// Whether there was anything to insert.
@@ -119,6 +141,11 @@ extension NoteTextView {
 // MARK: Size
 
 extension NoteTextView {
+    /// Where the first letter is, from the top left corner of this view.
+    var textStart: CGPoint {
+        CGPoint(x: textContainerInset.width + 5 + (style.theme == .notebook ? 28 : 0), y: textContainerInset.height)
+    }
+
     /// Everything that is written, with its margins.
     var textHeight: CGFloat {
         guard let textContainer else { return 0 }

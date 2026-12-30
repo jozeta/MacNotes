@@ -30,7 +30,7 @@ enum NotePasteboard {
             return files.compactMap { file in
                 let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
                 // One that is too large is refused by its size alone, with a message.
-                return size ?? 0 > NoteImages.maximumSize ? Data(count: NoteImages.maximumSize + 1) : try? Data(contentsOf: file)
+                return size ?? 0 > NoteImages.maximumInput ? Data(count: NoteImages.maximumInput + 1) : try? Data(contentsOf: file)
             }
         }
         guard pasteboard.string(forType: .string) == nil else { return [] }
@@ -65,8 +65,9 @@ enum NotePasteboard {
             if let list = style?.textLists.last {
                 line.style = list.isOrdered ? .numbered : .bullet
                 line.level = (style?.textLists.count ?? 1) - 1
-                // The marker is part of the text, between tabs.
-                let marker = string.range(of: "^\t?[^\t]*\t", options: .regularExpression, range: range)
+                if list.isOrdered { line.number = text.itemNumber(in: list, at: position) }
+                // The marker can be part of the text, between tabs.
+                let marker = string.range(of: "^\t([^\\w\\s]|\\w{1,6}[.)]?)\t", options: .regularExpression, range: range)
                 if marker.location != NSNotFound { range = NSRange(location: NSMaxRange(marker), length: end - NSMaxRange(marker)) }
             }
             text.enumerateAttributes(in: range) { attributes, part, _ in
@@ -105,9 +106,11 @@ enum NotePasteboard {
 
     static func attributed(_ lines: [RichLine]) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        var number = 0
+        var numbers = NumberCounter()
+        // One for each level; items of the same list share it, or each would be number 1.
+        var lists: [NSTextList] = []
         for (index, line) in lines.enumerated() {
-            number = line.style == .numbered ? number + 1 : 0
+            let number = numbers.next(line)
             var size: CGFloat = 13
             var isHeading = false
             if case .heading(let level) = line.style {
@@ -117,8 +120,11 @@ enum NotePasteboard {
             let text = NSMutableAttributedString()
             let paragraph = NSMutableParagraphStyle()
             if [.bullet, .numbered, .checkbox].contains(line.style) {
-                let list = NSTextList(markerFormat: line.style == .numbered ? .decimal : .disc, options: 0)
-                paragraph.textLists = Array(repeating: list, count: line.level + 1)
+                let format: NSTextList.MarkerFormat = line.style == .numbered ? .decimal : .disc
+                lists = Array(lists.prefix(line.level + 1))
+                if lists.count == line.level + 1, lists[line.level].markerFormat != format || number == 1 { lists.removeLast() }
+                while lists.count <= line.level { lists.append(NSTextList(markerFormat: format, options: 0)) }
+                paragraph.textLists = lists
                 let indent = CGFloat(line.level + 1) * 24
                 paragraph.tabStops = [indent - 14, indent].map { NSTextTab(textAlignment: .left, location: $0) }
                 paragraph.headIndent = indent

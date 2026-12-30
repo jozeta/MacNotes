@@ -57,6 +57,8 @@ final class NoteFeaturesTests: XCTestCase {
         note.window?.setFrameOrigin(CGPoint(x: 100, y: 10))
         note.toggleFold()
         XCTAssertEqual(frame(note), CGRect(x: 100, y: 0, width: 260, height: 240))
+        controller.places.commitMoves()
+        XCTAssertEqual(saved(note).frame, frame(note), "it must open there after a restart, too")
     }
 
     func testARingingNoteUnfoldsUntilItIsDismissed() throws {
@@ -67,6 +69,17 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(frame(note).height, 240)
         note.dismissAlarm()
         XCTAssertEqual(frame(note).height, 28)
+    }
+
+    func testAnAlarmPutsAFoldedNoteBackWhereItWas() throws {
+        let note = try note()
+        note.toggleFold()
+        note.window?.setFrameOrigin(CGPoint(x: 100, y: 10))
+        controller.store.setAlarm(.now - 1, for: note.id)
+        controller.changed()
+        XCTAssertEqual(frame(note), CGRect(x: 100, y: 0, width: 260, height: 240))
+        note.dismissAlarm()
+        XCTAssertEqual(frame(note), CGRect(x: 100, y: 10, width: 260, height: 28))
     }
 
     func testAFoldedNoteStaysFoldedAfterARestart() throws {
@@ -137,10 +150,84 @@ final class NoteFeaturesTests: XCTestCase {
         controller.visibility.group = .home
         controller.updateWindows()
         XCTAssertEqual([isVisible(work), isVisible(plain)], [false, true])
-        controller.focusChanged(to: .work)
+        controller.focusChanged(to: .all)
+        XCTAssertTrue(isVisible(work), "a Focus for all notes shows all")
+        controller.focusChanged(to: .only(.work))
         XCTAssertTrue(isVisible(work), "a Focus is stronger")
         controller.focusChanged(to: nil)
         XCTAssertFalse(isVisible(work))
+    }
+
+    // MARK: Ribbon
+
+    /// From the note's top left corner.
+    private func firstLetter(_ note: NoteWindowController) throws -> CGPoint {
+        note.content.layoutSubtreeIfNeeded()
+        let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+        let place = view.convert(view.textStart, to: note.content)
+        return CGPoint(x: place.x, y: note.content.bounds.height - place.y)
+    }
+
+    func testTheRibbonShowsLabelAndAlarmClearOfTheText() throws {
+        let note = try note(), before = try firstLetter(note)
+        XCTAssertNil(note.content.ribbon)
+        controller.change(note.id) { $0.label = "important" }
+        XCTAssertEqual(note.content.ribbon?.name, "Important")
+        XCTAssertFalse(note.content.ribbonView.isHidden)
+        for theme in ThemeID.allCases {
+            note.content.scrollView.documentView.map { ($0 as? NoteTextView)?.apply(style: NoteStyle(theme: theme), color: .yellow) }
+            note.content.apply(NotePaper(theme: theme, color: .yellow), padding: .small)
+            let start = try firstLetter(note)
+            XCTAssertGreaterThanOrEqual(start.x + start.y, note.content.ribbon?.inner ?? 0, "\(theme)")
+        }
+        controller.store.setAlarm(.now + 3600, for: note.id)
+        controller.changed()
+        XCTAssertNotNil(note.content.ribbon?.alarm)
+        XCTAssertEqual(note.content.ribbon?.color, NoteLabel.standard[1].color)
+        controller.change(note.id) {
+            $0.label = "deleted"
+            $0.setAlarm(nil)
+        }
+        XCTAssertNil(note.content.ribbon)
+        note.content.apply(NotePaper(theme: .mac, color: .yellow), padding: controller.preferences.noteStyle.padding)
+        XCTAssertEqual(try firstLetter(note).y, before.y, accuracy: 30)
+        XCTAssertTrue(note.content.ribbonView.isHidden)
+    }
+
+    func testAnAlarmOnAnotherDayShowsItsTime() {
+        XCTAssertEqual(NoteRibbon(label: nil, alarm: "Thu 31 Dec 18:30", isRinging: false)?.lines, ["⏰ Thu 31 Dec", "18:30"])
+        XCTAssertEqual(NoteRibbon(label: NoteLabel.standard[0], alarm: "18:30", isRinging: false)?.lines, ["URGENT", "⏰ 18:30"])
+        XCTAssertNil(NoteRibbon(label: nil, alarm: nil, isRinging: false))
+    }
+
+    func testAnAlarmAloneHasARibbonThatTurnsRed() throws {
+        let note = try note()
+        controller.store.setAlarm(.now + 3600, for: note.id)
+        controller.changed()
+        XCTAssertEqual(note.content.ribbon?.color, NoteLabel.alarmColor)
+        controller.store.setAlarm(.now - 1, for: note.id)
+        controller.changed()
+        XCTAssertEqual(note.content.ribbon?.color, NoteLabel.ringingColor)
+    }
+
+    func testClicksOnTheRibbonAndItsButtons() throws {
+        let note = try note(), content = note.content
+        controller.change(note.id) { $0.label = "urgent" }
+        content.layoutSubtreeIfNeeded()
+        let top = content.bounds.height
+        XCTAssertTrue(content.hitTest(NSPoint(x: 31, y: top - 31)) === content.ribbonView)
+        XCTAssertTrue(content.hitTest(NSPoint(x: 10, y: top - 10)) === content.strip, "beside it, the note is dragged")
+        XCTAssertTrue(content.hitTest(NSPoint(x: 100, y: top - 100)) === content.scrollView.documentView)
+        let hide = content.strip.hideButton.convert(content.strip.hideButton.bounds, to: content)
+        XCTAssertGreaterThan(hide.minX, 150, "not under the ribbon")
+    }
+
+    func testAFoldedNoteSaysItsLabelInTheStrip() throws {
+        let note = try note("Trip")
+        controller.change(note.id) { $0.label = "urgent" }
+        note.toggleFold()
+        XCTAssertTrue(note.content.ribbonView.isHidden)
+        XCTAssertEqual(note.content.strip.labelText, " URGENT   Trip")
     }
 
     // MARK: Tidy up
@@ -153,8 +240,11 @@ final class NoteFeaturesTests: XCTestCase {
             for other in notes[(index + 1)...] { XCTAssertFalse(frame(one).intersects(frame(other))) }
         }
         XCTAssertEqual(notes.map { saved($0).frame }, notes.map { Optional(frame($0)) })
+        controller.hide(notes[0].id)
         controller.tidyNotes(nil)
-        XCTAssertEqual(notes.map(frame), before)
+        XCTAssertEqual(notes.dropFirst().map(frame), Array(before.dropFirst()))
+        controller.places.commitMoves()
+        XCTAssertEqual(saved(notes[0]).frame, before[0], "a note that was hidden since goes back too")
         XCTAssertTrue(controller.places.beforeTidy.isEmpty)
     }
 }

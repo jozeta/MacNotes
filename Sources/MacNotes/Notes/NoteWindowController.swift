@@ -22,6 +22,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     var wholeHeight: CGFloat
     /// The window changes its size by itself: not a move of the note.
     var isChangingSize = false
+    /// Where a folded note was, and where it is while it is unfolded only because it rings.
+    var unfoldedForNow: (from: CGRect, to: CGRect)?
     private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
@@ -51,6 +53,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.ringingBar.snoozeButton.target = self
         content.ringingBar.snoozeButton.action = #selector(snoozeAlarm)
         content.strip.onDoubleClick = { [weak self] in self?.toggleFold() }
+        content.ribbonView.onClick = { [weak self] in self?.showLabelMenu() }
         content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
         textView.loadImage = { [weak controller] in controller?.images.image($0) }
         textView.saveImage = { [weak self] in self?.saveImage($0) }
@@ -102,8 +105,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         let startsToRing = rings && !isRinging
         isRinging = rings
         content.ringingBar.isHidden = !rings
-        content.strip.setAlarm(note.ringsAt.map { AlarmText.time($0) })
+        content.ribbon = NoteRibbon(
+            label: controller.preferences.label(note.label), alarm: note.ringsAt.map { AlarmText.time($0) }, isRinging: rings)
         setFolded(note.isFolded && !rings && problem == nil)
+        panel.shadowPanel.ribbon = content.ribbonView.ribbon
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
@@ -132,7 +137,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     @objc func hide() { controller.hide(id) }
 
     @objc func showNoteMenu(_ sender: Any?) {
-        let menu = NoteMenu.make(for: note, target: self, now: .now, apps: NoteVisibility.runningApps)
+        let menu = NoteMenu.make(
+            for: note, target: self, now: .now, apps: NoteVisibility.runningApps, labels: controller.preferences.labels)
         let button = content.strip.menuButton
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
     }

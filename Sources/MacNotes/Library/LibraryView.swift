@@ -50,7 +50,7 @@ struct LibraryView: View {
             }
             .navigationTitle(model.filter.title)
             .toolbar {
-                ConditionMenu(condition: $model.condition)
+                ConditionMenu(condition: $model.condition, labels: model.labels)
                 Button("New Note", systemImage: "plus") { model.newNote() }.help("New Note")
             }
         }
@@ -103,7 +103,7 @@ private struct NoteGrid: View {
     }
 
     private func tile(_ note: Note) -> some View {
-        NoteTile(note: note, isSelected: model.selection == note.id)
+        NoteTile(note: note, isSelected: model.selection == note.id, label: model.labels.first { $0.id == note.label })
             .onTapGesture(count: 2) { model.open(note) }
             .simultaneousGesture(TapGesture().onEnded {
                 model.selection = note.id

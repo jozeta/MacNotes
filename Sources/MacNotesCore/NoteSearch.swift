@@ -10,6 +10,8 @@ public struct NoteTask: Equatable, Sendable {
 /// Narrows the library down. Everything that is set must be true.
 public struct NoteCondition: Equatable, Sendable {
     public var color: RGB?
+    /// The id of a label.
+    public var label: String?
     public var hasAlarm = false
     public var hasOpenTasks = false
 
@@ -18,7 +20,8 @@ public struct NoteCondition: Equatable, Sendable {
     public var isEmpty: Bool { self == NoteCondition() }
 
     func includes(_ note: Note) -> Bool {
-        (color == nil || note.color == color) && (!hasAlarm || note.alarm != nil) && (!hasOpenTasks || !note.openTasks.isEmpty)
+        (color == nil || note.color == color) && (label == nil || note.label == label) && (!hasAlarm || note.alarm != nil)
+            && (!hasOpenTasks || !note.openTasks.isEmpty)
     }
 }
 

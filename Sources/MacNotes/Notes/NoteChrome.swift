@@ -7,9 +7,17 @@ final class NoteStrip: NSView {
     let menuButton = NoteStrip.button("ellipsis", "Note menu")
     private let buttons = NSStackView()
     private let label = NSTextField(labelWithString: "")
-    private var alarm: String?
-    /// Shown while the note is folded.
+    /// Shown while the note is folded, with what its ribbon says.
     var title: String? { didSet { updateLabel() } }
+    var ribbon: NoteRibbon? { didSet { if ribbon != oldValue { updateLabel() } } }
+    /// Not under the ribbon.
+    var hidesOnTheRight = false {
+        didSet {
+            guard hidesOnTheRight != oldValue else { return }
+            buttons.setViews(hidesOnTheRight ? [] : [hideButton], in: .leading)
+            buttons.setViews(hidesOnTheRight ? [menuButton, hideButton] : [menuButton], in: .trailing)
+        }
+    }
     var onDoubleClick: (() -> Void)?
 
     init() {
@@ -38,16 +46,28 @@ final class NoteStrip: NSView {
         setButtonsVisible(false)
     }
 
-    /// Shown all the time, so that you can see which notes will ring.
-    func setAlarm(_ time: String?) {
-        alarm = time
-        updateLabel()
-    }
-
     private func updateLabel() {
-        label.stringValue = [alarm.map { "⏰ \($0)" }, title].compactMap(\.self).joined(separator: "  ")
-        label.isHidden = label.stringValue.isEmpty
-        label.setAccessibilityLabel([title, alarm.map { "Alarm at \($0)" }].compactMap(\.self).joined(separator: ", "))
+        let text = NSMutableAttributedString()
+        if let title {
+            if let ribbon, let name = ribbon.name {
+                let ink: NSColor = NoteColors.textIsDark(on: ribbon.color) ? .black : .white
+                text.append(NSAttributedString(
+                    string: " \(name.uppercased()) ", attributes: [.backgroundColor: NSColor(ribbon.color), .foregroundColor: ink]))
+                text.append(NSAttributedString(string: "  "))
+            }
+            if let alarm = ribbon?.alarm { text.append(NSAttributedString(string: "⏰ \(alarm)  ")) }
+            text.append(NSAttributedString(string: title))
+        }
+        let whole = NSRange(location: 0, length: text.length), paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        text.addAttribute(.font, value: label.font ?? .systemFont(ofSize: 11), range: whole)
+        text.addAttribute(.paragraphStyle, value: paragraph, range: whole)
+        text.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
+            if value == nil { text.addAttribute(.foregroundColor, value: tint, range: range) }
+        }
+        label.attributedStringValue = text
+        label.isHidden = title == nil
+        label.setAccessibilityLabel([title, ribbon?.accessibilityLabel].compactMap(\.self).joined(separator: ", "))
     }
 
     var labelText: String { label.stringValue }
@@ -58,9 +78,12 @@ final class NoteStrip: NSView {
     /// Faded rather than removed, so that VoiceOver always finds the buttons.
     func setButtonsVisible(_ visible: Bool) { buttons.alphaValue = visible ? 1 : 0 }
 
+    private var tint = NSColor.black
+
     func setTint(_ color: NSColor) {
+        tint = color
         for button in [hideButton, menuButton] { button.contentTintColor = color }
-        label.textColor = color
+        updateLabel()
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -100,17 +123,10 @@ final class RingingBar: NSStackView {
 
     init() {
         super.init(frame: .zero)
-        let label = NSTextField(labelWithString: "Alarm")
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
-        label.textColor = .white
         edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
         spacing = 6
-        // On a narrow note the buttons matter more.
-        label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        label.lineBreakMode = .byClipping
         for button in [snoozeButton, dismissButton] { button.controlSize = .small }
         snoozeButton.toolTip = "Ring again in \(NoteStore.snoozeMinutes) minutes"
-        addView(label, in: .leading)
         addView(snoozeButton, in: .trailing)
         addView(dismissButton, in: .trailing)
         wantsLayer = true
@@ -129,6 +145,11 @@ final class NoteContentView: NSView {
     private let paperView = PaperView()
     let ringingBar = RingingBar()
     let resizeHandle = ResizeHandle()
+    let ribbonView = RibbonView()
+    /// Moves the text down when there is a ribbon.
+    private let ribbonRoom = NSView()
+    private var ribbonHeight: NSLayoutConstraint?
+    var ribbon: NoteRibbon? { didSet { if ribbon != oldValue { updateRibbon() } } }
     /// Long text stops here rather than at the edge.
     private var bottomMargin: NSLayoutConstraint?
     private var margin: CGFloat = 0
@@ -138,6 +159,7 @@ final class NoteContentView: NSView {
             scrollView.isHidden = isFolded
             resizeHandle.isHidden = isFolded
             bottomMargin?.constant = isFolded ? 0 : margin
+            updateRibbon()
         }
     }
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
@@ -162,13 +184,18 @@ final class NoteContentView: NSView {
         problemLabel.isHidden = true
         problemLabel.maximumNumberOfLines = 3
 
-        let stack = NSStackView(views: [strip, ringingBar, scrollView, problemLabel])
+        let stack = NSStackView(views: [strip, ribbonRoom, ringingBar, scrollView, problemLabel])
         stack.orientation = .vertical
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         resizeHandle.translatesAutoresizingMaskIntoConstraints = false
         addSubview(resizeHandle)
+        ribbonView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(ribbonView)
+        ribbonRoom.isHidden = true
+        let ribbonHeight = ribbonRoom.heightAnchor.constraint(equalToConstant: 0)
+        self.ribbonHeight = ribbonHeight
         let bottomMargin = bottomAnchor.constraint(equalTo: stack.bottomAnchor)
         self.bottomMargin = bottomMargin
         NSLayoutConstraint.activate([
@@ -176,6 +203,11 @@ final class NoteContentView: NSView {
             stack.topAnchor.constraint(equalTo: topAnchor), bottomMargin,
             strip.heightAnchor.constraint(equalToConstant: FramePlacement.stripHeight),
             strip.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            ribbonHeight,
+            ribbonRoom.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            ribbonView.leadingAnchor.constraint(equalTo: leadingAnchor), ribbonView.topAnchor.constraint(equalTo: topAnchor),
+            ribbonView.widthAnchor.constraint(equalToConstant: RibbonView.size),
+            ribbonView.heightAnchor.constraint(equalToConstant: RibbonView.size),
             ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
             problemLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -197,8 +229,24 @@ final class NoteContentView: NSView {
         margin = padding.points - NoteTextView.inset(for: padding).height
         bottomMargin?.constant = isFolded ? 0 : margin
         paperView.paper = paper
+        updateRibbon()
         strip.setTint(paper.fadedTextColor(0.7, contrast: 3))
         resizeHandle.tint = paper.fadedTextColor(0.5, contrast: 3)
+    }
+
+    private func updateRibbon() {
+        ribbonView.ribbon = isFolded ? nil : ribbon
+        strip.ribbon = ribbon
+        strip.hidesOnTheRight = ribbonView.ribbon != nil
+        guard let ribbon = ribbonView.ribbon, let textView = scrollView.documentView as? NoteTextView else {
+            ribbonRoom.isHidden = true
+            return
+        }
+        // The first letter must be clear of the ribbon, which is a slope: text further to the right can start higher.
+        let origin = textView.textStart
+        let room = ribbon.inner + 4 - origin.x - origin.y - FramePlacement.stripHeight
+        ribbonRoom.isHidden = room <= 0
+        ribbonHeight?.constant = max(0, room)
     }
 
     /// A click in the margin is meant for the text.

@@ -19,6 +19,22 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.newNotePosition, .desktop)
     }
 
+    func testLabelsAreKeptAndCanBeRestored() {
+        let defaults = defaults(), preferences = Preferences(defaults: defaults)
+        XCTAssertEqual(preferences.labels, NoteLabel.standard)
+        preferences.labels.removeAll { $0.id == "urgent" }
+        preferences.labels[0].name = "Soon"
+        preferences.addLabel()
+        XCTAssertEqual(Preferences(defaults: defaults).labels, preferences.labels)
+        let own = preferences.labels.last
+        preferences.restoreLabels()
+        XCTAssertEqual(preferences.labels, NoteLabel.standard + [own].compactMap { $0 })
+        for _ in 0..<20 { preferences.addLabel() }
+        XCTAssertEqual(preferences.labels.count, NoteLabel.maximumCount)
+        preferences.labels = []
+        XCTAssertEqual(Preferences(defaults: defaults).labels, [], "deleting all is a choice")
+    }
+
     func testChangesAreKeptAndReported() {
         let defaults = defaults(), preferences = Preferences(defaults: defaults)
         var changes = 0

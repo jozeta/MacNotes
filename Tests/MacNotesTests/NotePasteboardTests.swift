@@ -70,7 +70,43 @@ final class NotePasteboardTests: XCTestCase {
         XCTAssertEqual(NotePasteboard.text(from: board), "# Title\n**b** ==h==", "unchanged between notes")
     }
 
+    func testATabInAListItemIsNotAMarker() throws {
+        let list = NSTextList(markerFormat: .disc, options: 0), style = NSMutableParagraphStyle()
+        style.textLists = [list]
+        for text in ["Name\tvalue", "\t•\tName\tvalue"] {
+            let lines = NotePasteboard.lines(NSAttributedString(string: text, attributes: [.paragraphStyle: style]))
+            XCTAssertEqual(RichText.markdown(lines), "- Name\tvalue")
+        }
+    }
+
+    func testNumbersGoOnAfterANestedItem() {
+        let text = NotePasteboard.attributed(RichText.lines(markdown: "1. a\n  - b\n2. c")).string
+        XCTAssertEqual(text, "\t1.\ta\n\t•\tb\n\t2.\tc")
+    }
+
+    func testCopyingAndCuttingSeveralParts() {
+        let view = editor("one\ntwo\nthree")
+        view.setSelectedRanges([NSRange(location: 0, length: 2), NSRange(location: 4, length: 2)].map { NSValue(range: $0) },
+                               affinity: .downstream, stillSelecting: false)
+        view.clipboard = board
+        view.cut(nil)
+        XCTAssertEqual(board.string(forType: .string), "on\ntw")
+        XCTAssertEqual(view.string, "e\no\nthree")
+        view.undoManager?.undo()
+        XCTAssertEqual(view.string, "one\ntwo\nthree")
+    }
+
     // MARK: Images
+
+    func testPasteIsPossibleWithOnlyAnImage() {
+        let view = editor(""), item = NSMenuItem(title: "", action: #selector(NSText.paste(_:)), keyEquivalent: "")
+        view.clipboard = board
+        board.clearContents()
+        XCTAssertFalse(view.validateUserInterfaceItem(item))
+        board.setData(Data([1]), forType: .png)
+        XCTAssertTrue(view.validateUserInterfaceItem(item))
+        XCTAssertTrue(view.validateMenuItem(item))
+    }
 
     func testAnImageIsPastedOnlyWithoutText() {
         board.clearContents()
@@ -102,7 +138,7 @@ final class NotePasteboardTests: XCTestCase {
         let glyphs = layout.glyphRange(forCharacterRange: NSRange(location: 20, length: 1), actualCharacterRange: nil)
         let last = layout.boundingRect(forGlyphRange: glyphs, in: view.textContainer!)
         XCTAssertGreaterThanOrEqual(last.minY, layout.imageRect(at: 2).maxY)
-        XCTAssertEqual(view.imageElements().count, 1)
+        XCTAssertEqual(view.accessibilityChildren()?.count, 1)
         XCTAssertGreaterThan(view.textHeight, 130)
         XCTAssertTrue(editor("![](Images/missing.png)").imageElements().isEmpty)
     }

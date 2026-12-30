@@ -4,8 +4,15 @@ import MacNotesCore
 /// The "⋯" menu of a note.
 @MainActor
 enum NoteMenu {
-    static func make(for note: Note, target: NoteWindowController?, now: Date, apps: [FollowedApp] = []) -> NSMenu {
-        Builder(note: note, target: target).menu(now: now, apps: apps)
+    static func make(
+        for note: Note, target: NoteWindowController?, now: Date, apps: [FollowedApp] = [], labels: [NoteLabel] = NoteLabel.standard
+    ) -> NSMenu {
+        Builder(note: note, target: target, now: now, labels: labels).menu(apps: apps)
+    }
+
+    /// Also opened by a click on the ribbon.
+    static func labels(for note: Note, target: NoteWindowController?, now: Date, labels: [NoteLabel]) -> NSMenu {
+        Builder(note: note, target: target, now: now, labels: labels).labelMenu
     }
 
     static func swatch(_ color: RGB) -> NSImage {
@@ -24,9 +31,11 @@ enum NoteMenu {
 private struct Builder {
     let note: Note
     let target: NoteWindowController?
+    let now: Date
+    let labels: [NoteLabel]
     let result = NSMenu()
 
-    func menu(now: Date, apps: [FollowedApp]) -> NSMenu {
+    func menu(apps: [FollowedApp]) -> NSMenu {
         let positions: [(String, PositionMode)] = [
             ("Always on Top", .onTop), ("Stick to Desktop", .desktop), ("Normal Window", .normal),
         ]
@@ -35,7 +44,7 @@ private struct Builder {
         }
         add(submenu: appMenu(apps), note.app.map { "Only with \($0.name)" } ?? "Show Only with App")
         result.addItem(.separator())
-        add(submenu: alarmMenu, note.ringsAt.map { "Alarm: \(AlarmText.time($0, now: now))" } ?? "Set Alarm")
+        add(submenu: labelMenu, labels.first { $0.id == note.label }.map { "Label: \($0.title)" } ?? "Label")
         add(submenu: backgroundMenu, "Background")
         add(submenu: groupMenu, note.group.map { "Group: \($0.title)" } ?? "Group")
         result.addItem(.separator())
@@ -60,6 +69,20 @@ private struct Builder {
         for app in (isRunning ? [] : [note.app].compactMap(\.self)) + apps {
             add(app.name, action, to: menu, value: app, ticked: note.app?.bundleID == app.bundleID)
         }
+        return menu
+    }
+
+    var labelMenu: NSMenu {
+        let menu = NSMenu(), action = #selector(NoteWindowController.setLabel(_:))
+        add("None", action, to: menu, ticked: !labels.contains { $0.id == note.label })
+        for label in labels {
+            add(label.title, action, to: menu, value: label, ticked: note.label == label.id)
+            menu.items.last?.image = NoteMenu.swatch(label.color)
+        }
+        menu.addItem(.separator())
+        add(submenu: alarmMenu, note.ringsAt.map { "Alarm: \(AlarmText.time($0, now: now))" } ?? "Set Alarm", to: menu)
+        menu.addItem(.separator())
+        add("Edit Labels…", #selector(NoteWindowController.editLabels), to: menu)
         return menu
     }
 
@@ -113,9 +136,9 @@ private struct Builder {
         (menu ?? result).addItem(item)
     }
 
-    private func add(submenu: NSMenu, _ title: String) {
+    private func add(submenu: NSMenu, _ title: String, to menu: NSMenu? = nil) {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         item.submenu = submenu
-        result.addItem(item)
+        (menu ?? result).addItem(item)
     }
 }

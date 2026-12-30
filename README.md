@@ -12,8 +12,12 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
     <td><img src="docs/library.png" alt="The notes library with six notes" width="400"><br>The notes library, with search, pinned and hidden notes, and the trash</td>
   </tr>
   <tr>
-    <td><img src="docs/features.png" alt="A note with a picture, a folded note and a note whose alarm rings" width="400"><br>Pictures, highlighted text, a folded note and an alarm you can snooze</td>
+    <td><img src="docs/features.png" alt="Notes with ribbons for their labels and alarms, one with a picture and one folded" width="400"><br>Labels and alarms on a ribbon, pictures, and a folded note</td>
     <td><img src="docs/tasks.png" alt="The list of open tasks in the library" width="400"><br>Every open checkbox in one list</td>
+  </tr>
+  <tr>
+    <td><img src="docs/labels.png" alt="The Labels settings with five labels" width="400"><br>Change the labels, or make your own</td>
+    <td><img src="docs/shortcuts.png" alt="The Shortcuts settings" width="400"><br>Shortcuts that work in every app</td>
   </tr>
   <tr>
     <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding and colour</td>
@@ -29,6 +33,7 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 
 ### 0.3.0
 
+- **Labels:** a coloured ribbon across the corner of a note, with five to start with and your own. Alarms show on it too
 - **Fold a note** to its title, or **fit it** to its text
 - **Pictures** in notes, and **highlighted** text with `==two equals signs==`
 - **Copy and paste with formatting,** between notes and other apps
@@ -88,6 +93,8 @@ Open them from the menu bar icon → **Settings…**
 | Note Style | Padding | The space around the text: Small, Medium, Large or Extra Large | Medium |
 | Note Style | Word wrap | Continues long lines on the next line. When off, you scroll sideways | On |
 | Note Style | Default colour | The colour of new notes: six to choose from, or any other | Yellow |
+| Labels | Colour and name | Changes all notes with that label. Up to 12 labels | Urgent, Important, In Progress, Waiting, Done |
+| Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones | |
 | Shortcuts | New note | Works in every app | ⌃⇧N |
 | Shortcuts | Hide or show all notes | Works in every app | ⌃⇧H |
 | Shortcuts | Notes library | Works in every app | ⌃⇧L |
@@ -100,7 +107,8 @@ Open them from the menu bar icon → **Settings…**
   removes it. **Markdown Help** in the menu lists everything.
 - **Copy and paste:** text from web pages and other apps keeps its formatting. ⇧⌥⌘V pastes only the text. What you copy
   from a note is formatted in other apps too.
-- **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB). Backspace removes it.
+- **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB). Backspace removes it. The
+  file of a picture that no note uses is deleted at a later start.
 - **Make a note of selected text** in another app: right-click it and choose **Services → New MacNotes Note**. If it is
   missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.
 - **Tick a checkbox:** click it, or press ⌘↩ on its line.
@@ -110,10 +118,12 @@ Open them from the menu bar icon → **Settings…**
 - **Fit a note to its text:** double-click its bottom right corner, or press ⌥⌘T.
 - **Tidy up:** choose **Tidy Up Notes** from the menu bar icon to put the visible notes in columns. **Undo Tidy Up** is
   there until you move a note.
-- **Change one note:** move the pointer over it and click **⋯** (or press ⌥⌘M) for its position, alarm, background and
-  more.
-- **Set an alarm:** **⋯ → Set Alarm**. The note comes to the front with a sound until you click **Dismiss**, or **Snooze** for
-  ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
+- **Change one note:** move the pointer over it and click **⋯** (or press ⌥⌘M) for its position, label, alarm, background
+  and more.
+- **Label a note:** **⋯ → Label**, or click the ribbon to choose another. **Edit Labels…** there opens the settings, where you
+  change names and colours and add your own.
+- **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note
+  comes to the front with a sound until you click **Dismiss**, or **Snooze** for ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
   due while MacNotes was closed rings the next time it starts.
 - **Show a note only with one app:** **⋯ → Show Only with App**, and choose one that is running. The note disappears when you
   go to another app.
@@ -123,8 +133,8 @@ Open them from the menu bar icon → **Settings…**
 - **Hide a note:** press ⌘W. It stays in the library, where you open it again with a double-click.
 - **Hide all notes for a moment:** press ⌃⇧H, and again to bring them back.
 - **Find a note:** press ⌘F in a note, or ⌃⇧L anywhere.
-- **Pin a note** to the top of the library: right-click it there and choose **Pin**. The filter button shows only one colour,
-  or notes with an alarm or open checkboxes.
+- **Pin a note** to the top of the library: right-click it there and choose **Pin**. The filter button shows only one colour
+  or label, or notes with an alarm or open checkboxes.
 - **See everything left to do:** open **Open Tasks** in the library. You can tick the boxes there.
 - **Get a note back from the trash:** open **Trash** in the library, right-click the note and choose **Restore**.
 - **Back up your notes:** copy `~/Library/Application Support/MacNotes`.

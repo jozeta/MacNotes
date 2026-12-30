@@ -16,7 +16,7 @@ final class NoteMenuTests: XCTestCase {
 
     func testItems() {
         XCTAssertEqual(titles(menu()), [
-            "Always on Top", "Stick to Desktop", "Normal Window", "Show Only with App", "Set Alarm", "Background", "Group",
+            "Always on Top", "Stick to Desktop", "Normal Window", "Show Only with App", "Label", "Background", "Group",
             "Fold Note", "Fit to Text", "Pin in Library", "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
         ])
     }
@@ -29,9 +29,9 @@ final class NoteMenuTests: XCTestCase {
 
     func testTheAlarmCanBeRemovedOnlyIfThereIsOne() {
         let presets = ["In 15 Minutes", "In 1 Hour", "Tomorrow at 09:00", "Choose Date and Time…"]
-        XCTAssertEqual(titles(menu().item(withTitle: "Set Alarm")?.submenu), presets)
+        XCTAssertEqual(titles(menu().item(withTitle: "Label")?.submenu?.item(withTitle: "Set Alarm")?.submenu), presets)
         let set = menu { $0.alarm = Date(timeIntervalSince1970: 60) }
-        let alarm = set.items.first { $0.title.hasPrefix("Alarm: ") }
+        let alarm = set.item(withTitle: "Label")?.submenu?.items.first { $0.title.hasPrefix("Alarm: ") }
         XCTAssertEqual(titles(alarm?.submenu), presets + ["Once", "Every Day", "Monday to Friday", "Every Week", "Remove Alarm"])
     }
 
@@ -42,6 +42,15 @@ final class NoteMenuTests: XCTestCase {
         let apps = NoteMenu.make(for: note, target: nil, now: .now, apps: [safari]).item(withTitle: "Only with Mail")?.submenu
         XCTAssertEqual(titles(apps), ["Any App", "Mail", "Safari"])
         XCTAssertEqual(ticked(apps), ["Mail"])
+    }
+
+    func testLabels() {
+        let labels = menu { $0.label = "waiting" }.item(withTitle: "Label: Waiting")?.submenu
+        XCTAssertEqual(titles(labels), [
+            "None", "Urgent", "Important", "In Progress", "Waiting", "Done", "Set Alarm", "Edit Labels…",
+        ])
+        XCTAssertEqual(ticked(labels), ["Waiting"])
+        XCTAssertEqual(ticked(menu { $0.label = "deleted" }.item(withTitle: "Label")?.submenu), ["None"])
     }
 
     func testAFoldedNoteOffersToUnfold() {

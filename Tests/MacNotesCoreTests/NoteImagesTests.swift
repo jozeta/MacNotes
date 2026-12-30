@@ -65,7 +65,7 @@ final class NoteImagesTests: XCTestCase {
         XCTAssertTrue(try store.addImage(image(.tiff)).hasSuffix(".png"))
         XCTAssertTrue(try store.addImage(image(.jpeg)).hasSuffix(".jpg"))
         XCTAssertThrowsError(try store.addImage(Data("text".utf8))) { XCTAssertEqual($0 as? NoteImages.Problem, .notAnImage) }
-        XCTAssertThrowsError(try store.addImage(Data(count: NoteImages.maximumSize + 1))) {
+        XCTAssertThrowsError(try store.addImage(Data(count: NoteImages.maximumInput + 1))) {
             XCTAssertEqual($0 as? NoteImages.Problem, .tooLarge)
         }
         XCTAssertEqual(NoteImages.decode(try image(side: 3000))?.width, 2000)
@@ -105,6 +105,28 @@ final class NoteImagesTests: XCTestCase {
         XCTAssertNotNil(store.imageData(path), "it can still be restored")
         store.deletePermanently(copy)
         XCTAssertNil(store.imageData(path))
+    }
+
+    func testUnusedImagesAreDeletedAtTheStart() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let used = try store.addImage(image()), unused = try store.addImage(image())
+        store.create(text: "![](\(used))", color: .yellow, position: .desktop)
+        store.removeUnusedImages()
+        XCTAssertNotNil(store.imageData(unused), "it may belong to a note that another Mac is still sending")
+        fixture.now += 2 * 86400
+        store.removeUnusedImages()
+        XCTAssertNil(store.imageData(unused))
+        XCTAssertNotNil(store.imageData(used))
+        let other = fixture.files.appending(path: "Images/my own notes.txt")
+        try Data("a".utf8).write(to: other)
+        store.removeUnusedImages()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "only what the app could have made")
+    }
+
+    func testALargeUncompressedImageIsSavedSmaller() throws {
+        let store = try StoreFixture(self).loadedStore(), tiff = try image(.tiff, side: 2600)
+        XCTAssertGreaterThan(tiff.count, NoteImages.maximumSize)
+        XCTAssertTrue(try store.addImage(tiff).hasSuffix(".png"))
     }
 
     func testAnImageIsKeptWhileANoteCannotBeRead() throws {

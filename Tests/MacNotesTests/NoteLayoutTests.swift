@@ -102,7 +102,7 @@ final class NoteLayoutTests: XCTestCase {
 
     /// The first click on a note in the background has to drag it, wherever in the strip it is.
     func testTheWholeStripDragsWithTheFirstClick() {
-        content.strip.setAlarm("17:30")
+        content.strip.title = "Folded"
         content.layoutSubtreeIfNeeded()
         for place in stride(from: 40.0, through: 360, by: 10) {
             let hit = content.hitTest(NSPoint(x: place, y: 240 - 12))

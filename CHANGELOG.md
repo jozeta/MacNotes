@@ -8,6 +8,9 @@ All notable changes to MacNotes are listed here, newest first.
 
 The first released version.
 
+- Labels: a coloured ribbon across the corner of a note, such as Urgent or In Progress. Change the five labels or make your
+  own in Settings → Labels. The library shows them and can filter by them.
+- The time of an alarm is shown on the same ribbon, which turns red when it rings. Set Alarm is now in the Label menu.
 - Fold a note to its title: double-click its top, or press ⌥⌘F.
 - Fit a note to its text: double-click its bottom right corner, or press ⌥⌘T.
 - New MacNotes Note in the Services menu of other apps makes a note of the selected text.

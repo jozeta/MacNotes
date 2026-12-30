@@ -80,8 +80,9 @@ public enum FramePlacement {
                 top = screen.maxY - gap - round * step
                 width = 0
             }
-            result[index] = visible(CGRect(x: left, y: top - size.height, width: size.width, height: size.height), screens: [screen])
-            result[index].size = size
+            // As much as possible of a note that is larger than the screen, from its top.
+            let bottom = min(max(top - size.height, screen.minY), screen.maxY - size.height)
+            result[index].origin = CGPoint(x: max(min(left, screen.maxX - size.width), screen.minX), y: bottom)
             top -= size.height + gap
             width = max(width, size.width)
         }

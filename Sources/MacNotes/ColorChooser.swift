@@ -11,6 +11,9 @@ final class ColorChooser: NSObject {
     func begin(current: RGB, noteID: String?, onChoose: @escaping (RGB) -> Void) {
         end() // so that setting the panel's colour does not change what it was open for
         let panel = NSColorPanel.shared
+        // Setting the colour also tells whoever used the panel last, who may be gone.
+        panel.setTarget(nil)
+        panel.setAction(nil)
         panel.showsAlpha = false
         panel.color = NSColor(current)
         panel.setTarget(self)

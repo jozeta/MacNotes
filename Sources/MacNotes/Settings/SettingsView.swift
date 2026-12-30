@@ -6,7 +6,8 @@ import SwiftUI
 @MainActor
 enum SettingsWindow {
     static func make(
-        preferences: Preferences, hotKeys: HotKeys, loginItem: LoginItem, notesFolder: URL, chooseColor: @escaping () -> Void
+        preferences: Preferences, hotKeys: HotKeys, loginItem: LoginItem, notesFolder: URL, chooseColor: @escaping () -> Void,
+        chooseLabelColor: @escaping (NoteLabel) -> Void = { _ in }
     ) -> NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
@@ -21,6 +22,7 @@ enum SettingsWindow {
         }
         add("General", "gearshape", GeneralSettings(preferences: preferences, loginItem: loginItem, notesFolder: notesFolder))
         add("Note Style", "paintbrush", StyleSettings(preferences: preferences, chooseColor: chooseColor))
+        add("Labels", "tag", LabelSettings(preferences: preferences, chooseColor: chooseLabelColor))
         let recorder = ShortcutRecorder(preferences: preferences, hotKeys: hotKeys)
         add("Shortcuts", "keyboard", ShortcutSettings(preferences: preferences, recorder: recorder))
         add("About", "info.circle", AboutView())
@@ -30,6 +32,10 @@ enum SettingsWindow {
         window.isReleasedWhenClosed = false
         window.center()
         return window
+    }
+
+    static func selectLabels(in window: NSWindow) {
+        (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = 2
     }
 
     static func selectAbout(in window: NSWindow) {

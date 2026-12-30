@@ -308,6 +308,7 @@ extension NoteStore {
         update(copy.id) {
             $0.app = original.app
             $0.group = original.group
+            $0.label = original.label
         }
         return self.index(of: copy.id).map { notes[$0] }
     }
@@ -386,9 +387,11 @@ extension NoteStore {
         unsavedTexts.remove(id)
         knownContents[id] = nil
         libraryIsUnsaved = true
-        // A note that could not be read may use the same images.
-        if unreadableEntries.isEmpty, !notices.contains(where: { if case .unreadableFile = $0 { true } else { false } }) {
-            removeImages(onlyIn: text)
-        }
+        if allNotesAreReadable { removeImages(onlyIn: text) }
+    }
+
+    /// Otherwise one that could not be read may use an image that seems to be unused.
+    var allNotesAreReadable: Bool {
+        unreadableEntries.isEmpty && !notices.contains { if case .unreadableFile = $0 { true } else { false } }
     }
 }

@@ -33,15 +33,18 @@ public enum AlarmRepeat: String, CaseIterable, Sendable {
         }
     }
 
-    /// The first time after `now`, at the same time of day as `alarm`. Missed ones in between are skipped.
-    public func next(after now: Date, from alarm: Date, calendar: Calendar = .current) -> Date? {
+    /// The first time after `now`, at the same time of day as `alarm`, or at `minutes` after midnight. Missed ones in
+    /// between are skipped.
+    public func next(after now: Date, from alarm: Date, minutes: Int? = nil, calendar: Calendar = .current) -> Date? {
         var parts = calendar.dateComponents([.hour, .minute], from: alarm)
+        if let minutes { (parts.hour, parts.minute) = (minutes / 60, minutes % 60) }
         if self == .weekly { parts.weekday = calendar.component(.weekday, from: alarm) }
         var date = max(now, alarm)
         // Two days of the weekend at most, so this always ends.
         for _ in 0..<3 {
             guard let next = calendar.nextDate(after: date, matching: parts, matchingPolicy: .nextTime) else { return nil }
-            if self != .weekdays || !calendar.isDateInWeekend(next) { return next }
+            // Not isDateInWeekend, which differs between regions.
+            if self != .weekdays || ![1, 7].contains(calendar.component(.weekday, from: next)) { return next }
             date = next
         }
         return nil
@@ -65,10 +68,21 @@ extension Note {
     public var ringsAt: Date? { snoozedUntil ?? alarm }
 
     /// A new time ends a snooze. Without an alarm nothing repeats.
-    public mutating func setAlarm(_ date: Date?) {
+    public mutating func setAlarm(_ date: Date?, calendar: Calendar = .current) {
         alarm = date
+        let parts = date.map { calendar.dateComponents([.hour, .minute], from: $0) }
+        alarmMinutes = parts.map { ($0.hour ?? 0) * 60 + ($0.minute ?? 0) }
         snoozedUntil = nil
         if date == nil { alarmRepeat = nil }
+    }
+
+    /// Ends the alarm if it does not repeat.
+    mutating func setNextRepeat(after now: Date, calendar: Calendar = .current) {
+        let minutes = alarmMinutes
+        setAlarm(
+            alarm.flatMap { alarmRepeat?.next(after: now, from: $0, minutes: minutes, calendar: calendar) }, calendar: calendar)
+        // In the night when the clocks change, the time can be another one. The next repeat is at the usual time again.
+        if alarm != nil { alarmMinutes = minutes ?? alarmMinutes }
     }
 }
 
@@ -85,10 +99,7 @@ extension NoteStore {
     /// Ends the ringing. An alarm that repeats is set for its next time.
     public func dismissAlarm(_ id: String) {
         let now = currentDate
-        update(id) { note in
-            let kind = note.alarmRepeat
-            note.setAlarm(note.alarm.flatMap { alarm in kind?.next(after: now, from: alarm) })
-        }
+        update(id) { $0.setNextRepeat(after: now) }
     }
 
     /// Notes whose alarm is ringing: the time has come, and nobody has dismissed it. Notes in the trash never ring.

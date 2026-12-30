@@ -21,9 +21,11 @@ struct LibraryFile: Codable {
         // Since 0.3, so missing in older files. Words are kept as text: an unknown one must not make the file unreadable.
         let snoozedUntil: Date?
         let alarmRepeat: String?
+        let alarmMinutes: Int?
         let isFolded, isPinned: Bool?
         let app: FollowedApp?
         let group: String?
+        let label: String?
         /// Of the text as it was last saved, to notice changes made while the app was not running.
         let textHash: String?
 
@@ -39,10 +41,12 @@ struct LibraryFile: Codable {
             alarm = note.alarm
             snoozedUntil = note.snoozedUntil
             alarmRepeat = note.alarmRepeat?.rawValue
+            alarmMinutes = note.alarmMinutes
             isFolded = note.isFolded ? true : nil
             isPinned = note.isPinned ? true : nil
             app = note.app
             group = note.group?.rawValue
+            label = note.label
             textHash = savedText.map(Self.hash)
         }
 
@@ -56,10 +60,12 @@ struct LibraryFile: Codable {
             note.displays = displays
             note.snoozedUntil = snoozedUntil
             note.alarmRepeat = alarmRepeat.flatMap(AlarmRepeat.init)
+            note.alarmMinutes = alarmMinutes.flatMap { (0..<1440).contains($0) ? $0 : nil }
             note.isFolded = isFolded ?? false
             note.isPinned = isPinned ?? false
             note.app = app
             note.group = group.flatMap(NoteGroup.init)
+            note.label = label
             return note
         }
 

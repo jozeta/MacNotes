@@ -17,6 +17,7 @@ final class Preferences {
     var skippedVersion: String? { didSet { save(skippedVersion, "skippedVersion") } }
     var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
+    var labels: [NoteLabel] { didSet { save(labels, "labels") } }
     /// Only this group and the notes without one are shown; nil shows all.
     var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
@@ -37,6 +38,7 @@ final class Preferences {
         skippedVersion = load("skippedVersion")
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
+        labels = NoteLabel.valid(load("labels") ?? NoteLabel.standard)
         let group: String? = load("shownGroup")
         shownGroup = group.flatMap(NoteGroup.init)
         newNotePosition = load("newNotePosition") ?? .desktop

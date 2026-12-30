@@ -21,8 +21,15 @@ extension NoteWindowController {
     func setFolded(_ isFolded: Bool) {
         let progress = note.progress.map { " (\($0.done)/\($0.total))" } ?? ""
         content.strip.title = isFolded ? note.title + progress : nil
+        if !note.isFolded, let place = unfoldedForNow, place.to == panel.frame {
+            // It rang, and was then opened: it stays unfolded here.
+            unfoldedForNow = nil
+            controller.windowMoved(to: place.to, for: id, byUser: true)
+        }
         guard isFolded != content.isFolded else { return }
-        let whole = wholeFrame
+        var whole = wholeFrame
+        if isFolded, let unfoldedForNow, unfoldedForNow.to == panel.frame { whole = unfoldedForNow.from }
+        unfoldedForNow = nil
         // Typing must not go on in text that is out of sight.
         if isFolded { panel.makeFirstResponder(nil) }
         isChangingSize = true
@@ -33,6 +40,14 @@ extension NoteWindowController {
         let frame = isFolded ? FramePlacement.folded(whole) : FramePlacement.resized(whole, height: whole.height, on: screen)
         panel.setFrame(frame, display: true)
         isChangingSize = false
+        guard !isFolded else { return }
+        if panel.isKeyWindow { panel.makeFirstResponder(content.scrollView.documentView) }
+        if note.isFolded {
+            unfoldedForNow = (whole, frame)
+        } else if frame != whole {
+            wholeHeight = frame.height
+            controller.windowMoved(to: frame, for: id, byUser: true)
+        }
     }
 
     @objc func fitToText() {
@@ -76,6 +91,14 @@ extension NoteWindowController {
         controller.change(id) { $0.group = sender.representedObject as? NoteGroup }
     }
 
+    @objc func setLabel(_ sender: NSMenuItem) { controller.change(id) { $0.label = (sender.representedObject as? NoteLabel)?.id } }
+    @objc func editLabels() { controller.showLabelSettings() }
+
+    func showLabelMenu() {
+        let menu = NoteMenu.labels(for: note, target: self, now: .now, labels: controller.preferences.labels)
+        menu.popUp(positioning: nil, at: NSPoint(x: 24, y: 36), in: content.ribbonView)
+    }
+
     @objc func setRepeat(_ sender: NSMenuItem) { controller.change(id) { $0.alarmRepeat = sender.representedObject as? AlarmRepeat } }
     @objc func togglePin() { controller.change(id) { $0.isPinned.toggle() } }
 
@@ -93,15 +116,19 @@ extension NoteWindowController {
         do {
             return try controller.store.addImage(data)
         } catch {
-            let alert = NSAlert()
-            alert.messageText = "The image could not be added"
-            alert.informativeText = switch error as? NoteImages.Problem {
-            case .notAnImage: "MacNotes cannot read this kind of image."
-            case .tooLarge: "Images can be up to \(NoteImages.maximumSize / 1_000_000) MB and 100 megapixels."
-            case nil: error.localizedDescription
-            }
-            alert.beginSheetModal(for: panel)
+            Self.imageAlert(error).beginSheetModal(for: panel)
             return nil
         }
+    }
+
+    static func imageAlert(_ error: any Error) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = "The image could not be added"
+        alert.informativeText = switch error as? NoteImages.Problem {
+        case .notAnImage: "MacNotes cannot read this kind of image."
+        case .tooLarge: "Images can be up to \(NoteImages.maximumSize / 1_000_000) MB and 100 megapixels."
+        case nil: error.localizedDescription
+        }
+        return alert
     }
 }

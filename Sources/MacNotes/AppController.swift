@@ -6,12 +6,12 @@ import MacNotesCore
 final class AppController: NSObject, NSApplicationDelegate {
     let store: NoteStore
     let preferences: Preferences
-    private var settingsWindow: NSWindow?
+    private(set) var settingsWindow: NSWindow?
     private var libraryWindow: NSWindow?
     private var helpWindow: NSWindow?
     private lazy var updater = Updater(preferences: preferences)
     private lazy var updateWindow = UpdateWindow(updater: updater)
-    private lazy var library = LibraryModel(store: store, actions: self)
+    private lazy var library = LibraryModel(store: store, actions: self) { [preferences] in preferences.labels }
     private let folder: URL
     private(set) var windows: [String: NoteWindowController] = [:]
     private var statusMenu: StatusMenu?
@@ -25,7 +25,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private let hotKeys = HotKeys()
     let visibility = NoteVisibility()
     private(set) lazy var images = NoteImageCache(store: store)
-    private let colors = ColorChooser()
+    let colors = ColorChooser()
     let places = NotePlaces()
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
@@ -75,6 +75,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         while true {
             do {
                 try store.load()
+                store.removeUnusedImages()
                 return true
             } catch {
                 let alert = NSAlert()
@@ -130,7 +131,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         let window = settingsWindow ?? SettingsWindow.make(
             preferences: preferences, hotKeys: hotKeys, loginItem: LoginItem(),
             notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
-            chooseColor: { [weak self] in self?.chooseDefaultColor() })
+            chooseColor: { [weak self] in self?.chooseDefaultColor() },
+            chooseLabelColor: { [weak self] in self?.chooseColor(of: $0) })
         settingsWindow = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)

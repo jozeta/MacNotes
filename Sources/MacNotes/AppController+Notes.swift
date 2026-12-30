@@ -31,14 +31,40 @@ extension AppController {
 
 extension AppController {
     func newNote(from pasteboard: NSPasteboard) {
-        let images = NotePasteboard.images(from: pasteboard).compactMap { try? store.addImage($0) }
+        let data = NotePasteboard.images(from: pasteboard)
+        let images: [String]
+        do {
+            images = try data.map(store.addImage)
+        } catch {
+            NSApp.activate()
+            NoteWindowController.imageAlert(error).runModal()
+            return
+        }
         let text = images.map(NoteImages.markdown).joined(separator: "\n")
         newNote(text: images.isEmpty ? NotePasteboard.text(from: pasteboard) ?? "" : text)
     }
 
     /// The service "New MacNotes Note", for text that is selected in another app. The name is also in make-app.sh.
     @objc func newNoteFromSelection(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-        newNote(from: pasteboard)
+        // Only text: another app must not be able to name a file for MacNotes to read.
+        newNote(text: NotePasteboard.text(from: pasteboard) ?? "")
+    }
+}
+
+// MARK: Labels
+
+extension AppController {
+    func chooseColor(of label: NoteLabel) {
+        colors.begin(current: label.color, noteID: nil) { [weak self] color in
+            guard let self, let index = preferences.labels.firstIndex(where: { $0.id == label.id }) else { return }
+            preferences.labels[index].color = color
+        }
+        colors.show()
+    }
+
+    func showLabelSettings() {
+        showSettings(nil)
+        if let settingsWindow { SettingsWindow.selectLabels(in: settingsWindow) }
     }
 }
 
@@ -50,8 +76,9 @@ extension AppController {
         preferences.shownGroup = sender.representedObject as? NoteGroup
     }
 
-    func focusChanged(to group: NoteGroup?) {
-        visibility.focusGroup = group
+    /// nil when no Focus decides.
+    func focusChanged(to choice: FocusChoice?) {
+        visibility.focus = choice
         updateWindows()
     }
 }
@@ -84,7 +111,9 @@ extension AppController {
 
     private func undoTidy() {
         for (id, frame) in places.beforeTidy { windows[id]?.place(at: frame, on: places.screens()) }
-        places.tidied(places.beforeTidy.filter { windows[$0.key] != nil }, before: [:])
+        // Also those that were hidden since, for when they are shown again.
+        let ids = Set(store.notes.map(\.id))
+        places.tidied(places.beforeTidy.filter { ids.contains($0.key) }, before: [:])
         changed()
     }
 }

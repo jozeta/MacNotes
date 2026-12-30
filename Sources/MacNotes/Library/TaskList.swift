@@ -37,11 +37,19 @@ struct TaskList: View {
 /// Narrows the library down by colour, alarm and open checkboxes.
 struct ConditionMenu: View {
     @Binding var condition: NoteCondition
+    let labels: [NoteLabel]
 
     var body: some View {
         Menu {
             Toggle("With Alarm", isOn: $condition.hasAlarm)
             Toggle("With Open Checkboxes", isOn: $condition.hasOpenTasks)
+            Picker("Label", selection: $condition.label) {
+                Text("Any Label").tag(String?.none)
+                ForEach(labels) { label in
+                    Label { Text(label.title) } icon: { Image(nsImage: NoteMenu.swatch(label.color)) }.tag(String?.some(label.id))
+                }
+            }
+            .pickerStyle(.inline)
             Picker("Colour", selection: $condition.color) {
                 Text("Any Colour").tag(RGB?.none)
                 ForEach(NoteColors.presets, id: \.name) { preset in

@@ -23,9 +23,25 @@ final class RichTextTests: XCTestCase {
             ("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>", "a\tb\nc\td"),
             ("<pre>a\n  b</pre>", "a\n  b"),
             ("<script>evil()</script><style>p{}</style>å ä &amp; ö", "å ä & ö"),
+            ("<a href=\"https://e.org/#n1\">[1]</a>", "[\\[1\\]](https://e.org/#n1)"),
+            ("5*3 is <b>15</b> and 2*4 is 8", "5\\*3 is **15** and 2\\*4 is 8"),
+            ("a_b <b>c</b> 2*4", "a_b **c** 2*4"),
+            ("<ul><li>a</li><ul><li>nested</li></ul><li>b</li></ul>", "- a\n  - nested\n- b"),
+            ("<ol><li>a</li><ul><li>nested</li></ul><li>b</li></ol>", "1. a\n  - nested\n2. b"),
+            ("<ol><li>one<br>more</li><li>two</li></ol><p>x</p><ol><li>new</li></ol>", "1. one\nmore\n2. two\nx\n1. new"),
+            ("<ol start=\"4\"><li>four</li></ol>", "4. four"),
+            ("<table><tr><td><p>a</p></td> <td><p><b>b</b></p></td></tr></table>", "a\t**b**"),
+            ("<table><tr><td></td><td> <b>b</b></td></tr></table>", "\t**b**"),
+            ("<table><tr><td><ul><li>in a page</li></ul></td><td>side</td></tr></table>", "- in a page\nside"),
         ] {
             XCTAssertEqual(fromHTML(html), markdown, html)
         }
+    }
+
+    func testCodeFromAnEditorIsNotFormatting() {
+        let code = "<div style=\"font-family: Menlo, monospace\"><span>x = a *b* c </span><i style=\"font-style: italic\">// note</i></div>"
+        XCTAssertFalse(RichText.hasFormatting(RichText.lines(html: code) ?? []))
+        XCTAssertEqual(fromHTML("<p>use <code style=\"font-family: monospace\">ls</code></p>"), "use `ls`")
     }
 
     func testTextThatLooksLikeMarkdownStaysText() {

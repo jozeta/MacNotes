@@ -45,6 +45,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// When a ringing alarm rings again. The alarm itself keeps its time, so that its repeats do not move.
     public var snoozedUntil: Date?
     public var alarmRepeat: AlarmRepeat?
+    /// The time of day that was chosen for the alarm, in minutes. Repeats keep it.
+    var alarmMinutes: Int?
     /// Only the strip at the top is shown. `frame` stays the one of the whole note.
     public var isFolded = false
     /// First in the library.
@@ -52,6 +54,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// Shown only while this app is in front.
     public var app: FollowedApp?
     public var group: NoteGroup?
+    /// The id of a `NoteLabel`. It may have been deleted since.
+    public var label: String?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,

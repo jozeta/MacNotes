@@ -19,12 +19,13 @@ final class NoteTextView: NSTextView {
     var showsSymbolsAtCursor = true { didSet { if showsSymbolsAtCursor != oldValue { restyleCursorLines() } } }
 
     let layout = MarkdownLayout()
-    private var style = NoteStyle.standard
+    private(set) var style = NoteStyle.standard
     private var color = RGB.yellow
     /// The lines whose symbols are shown.
     private var shownLines = NSRange(location: 0, length: 0)
     /// Kept here, because the accessibility system does not hold on to them.
-    private var checkboxElements: [CheckboxElement] = []
+    private var drawnElements: [NSAccessibilityElement] = []
+    var clipboard = NSPasteboard.general
     /// Changed text that has not been styled yet.
     private var changedText: NSRange?
 
@@ -288,7 +289,7 @@ final class NoteTextView: NSTextView {
 
     /// The boxes are drawn, so VoiceOver has to be told about them.
     override func accessibilityChildren() -> [Any]? {
-        checkboxElements = checkboxes.map { box in
+        drawnElements = imageElements() + checkboxes.map { box in
             let line = lines(NSRange(location: box.index, length: 0))
             let start = min(box.index + 6, NSMaxRange(line))
             let element = CheckboxElement()
@@ -302,7 +303,7 @@ final class NoteTextView: NSTextView {
             element.onPress = { [weak self] in self?.toggleCheckbox(at: box.index) }
             return element
         }
-        return checkboxElements + imageElements()
+        return drawnElements
     }
 }
 

@@ -200,6 +200,15 @@ final class ShadowPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
 
+    /// Its ends go around the edge of the paper, so they are drawn here.
+    var ribbon: NoteRibbon? {
+        didSet {
+            guard ribbon != oldValue else { return }
+            shadowView.ribbon = ribbon
+            shadowView.needsDisplay = true
+        }
+    }
+
     func update(paper: NotePaper, strength: ShadowStrength) {
         shadowView.paper = paper
         shadowView.strength = strength
@@ -214,9 +223,24 @@ final class ShadowPanel: NSPanel {
 private final class ShadowView: NSView {
     var paper = NotePaper(theme: .mac, color: .yellow)
     var strength = ShadowStrength.medium
+    var ribbon: NoteRibbon?
 
     override func draw(_ dirtyRect: NSRect) {
         let margin = NotePaper.shadowMargin
-        paper.drawShadow(strength, around: bounds.insetBy(dx: margin, dy: margin), in: bounds)
+        let rect = bounds.insetBy(dx: margin, dy: margin)
+        paper.drawShadow(strength, around: rect, in: bounds)
+        guard let ribbon else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        // Only outside the paper, which can be translucent.
+        let outside = NSBezierPath(rect: bounds)
+        outside.append(paper.outline(in: rect))
+        outside.windingRule = .evenOdd
+        outside.addClip()
+        let corner = NSAffineTransform()
+        corner.translateX(by: rect.minX, yBy: rect.maxY)
+        corner.scaleX(by: 1, yBy: -1)
+        corner.concat()
+        ribbon.draw()
     }
 }

@@ -28,6 +28,9 @@ private struct HTMLReader {
         var lists: [String] = []
         var keepsSpaces = false
         var depth = 0
+        /// In a cell of a table with data, which is one line for each row.
+        var isInCell = false
+        var isMonospaced = false
 
         mutating func apply(_ property: String, _ value: String) {
             switch property {
@@ -35,6 +38,7 @@ private struct HTMLReader {
             case "font-weight": set(.bold, value.hasPrefix("bold") || (Int(value) ?? 0) >= 600)
             case "font-style": set(.italic, value == "italic" || value == "oblique")
             case "text-decoration", "text-decoration-line": if value.contains("line-through") { set(.strikethrough, true) }
+            case "font-family": isMonospaced = ["mono", "menlo", "consolas", "courier"].contains { value.contains($0) }
             case "white-space": keepsSpaces = value.hasPrefix("pre")
             default: break
             }
@@ -49,6 +53,11 @@ private struct HTMLReader {
     private var current = RichLine(runs: [])
     /// The line has a marker or was asked for, and counts even if it is empty.
     private var isStarted = false
+    /// The last number in each list around the current line, and how many cells the current row has so far.
+    private var numbers: [Int] = []
+    private var cellCount = 0
+    /// Copied from a code editor: its colours and italics are not meant as formatting.
+    private var isCode = true
 
     private static let blocks: Set<String> = [
         "p", "div", "ul", "ol", "table", "tr", "blockquote", "pre", "dl", "dt", "dd", "hr", "form", "address", "body",
@@ -56,6 +65,7 @@ private struct HTMLReader {
     private static let skipped: Set<String> = ["head", "script", "style", "title", "template", "noscript", "svg", "iframe"]
 
     var result: [RichLine] {
+        guard !isCode else { return [] }
         var copy = self
         copy.endLine()
         while copy.lines.last?.runs.isEmpty == true, copy.lines.last?.style == .plain { copy.lines.removeLast() }
@@ -67,27 +77,81 @@ private struct HTMLReader {
         guard context.depth < 200 else { return }
         if node.kind == .text { return add(node.stringValue ?? "", context) }
         guard let element = node as? XMLElement, let name = element.name?.lowercased(), !Self.skipped.contains(name) else { return }
-        if name == "br" { return endLine(always: true) }
-        if name == "input" { return readInput(element) }
-        let isHeading = Self.headings.contains(name)
-        if isHeading || name == "li" {
-            endLine()
-            current.style = isHeading ? .heading(Int(name.dropFirst()) ?? 1) : context.lists.last == "ol" ? .numbered : .bullet
-            current.level = isHeading ? 0 : max(0, context.lists.count - 1)
-            isStarted = !isHeading
-        } else if name == "td" || name == "th" {
-            startCell()
-        } else if Self.blocks.contains(name), !(isStarted && current.runs.isEmpty) {
-            endLine()
+        var inner = self.context(in: element, name, context)
+        let isBlock = Self.blocks.contains(name) || Self.headings.contains(name) || name == "li"
+        if context.isInCell {
+            if isBlock || name == "br" { add(" ", context) }
+        } else {
+            start(element, name, context)
+            inner.isInCell = Self.cells.contains(name) && Self.isData(element)
         }
-        let inner = self.context(in: element, name, context)
         for child in element.children ?? [] { read(child, inner) }
-        if isHeading || name == "li" || Self.blocks.contains(name) { endLine() }
+        if name == "ol", !context.isInCell { numbers.removeLast() }
+        if isBlock, !context.isInCell { endLine() }
+    }
+
+    private mutating func start(_ element: XMLElement, _ name: String, _ context: Context) {
+        switch name {
+        case "br": endLine(always: true)
+        case "input": readInput(element)
+        case "li":
+            endLine()
+            if !Self.holdsOnlyLists(element) { startItem(context) }
+        case _ where Self.headings.contains(name):
+            endLine()
+            current.style = .heading(Int(name.dropFirst()) ?? 1)
+        case _ where Self.cells.contains(name): startCell(element)
+        case _ where Self.blocks.contains(name):
+            if !(isStarted && current.runs.isEmpty) { endLine() }
+            // The cells of a row with data are read without coming here again.
+            cellCount = 0
+        default: break
+        }
+        if name == "ol" { numbers.append(Self.firstNumber(element) - 1) }
+    }
+
+    /// A page can ask for any number.
+    private static func firstNumber(_ list: XMLElement) -> Int {
+        let start = list.attribute(forName: "start")?.stringValue.flatMap(Int.init) ?? 1
+        return min(max(start, 0), 1_000_000)
+    }
+
+    private static let cells: Set<String> = ["td", "th"]
+
+    private mutating func startItem(_ context: Context) {
+        isStarted = true
+        current.level = max(0, context.lists.count - 1)
+        current.style = context.lists.last == "ol" ? .numbered : .bullet
+        if current.style == .numbered, let last = numbers.last {
+            numbers[numbers.count - 1] = last + 1
+            current.number = last + 1
+        }
+    }
+
+    /// Such as the one put around a list that is directly inside another.
+    private static func holdsOnlyLists(_ item: XMLElement) -> Bool {
+        let content = (item.children ?? []).filter { child in
+            child.kind == .element || child.stringValue?.contains { !$0.isWhitespace } == true
+        }
+        return !content.isEmpty && content.allSatisfy { ["ul", "ol"].contains($0.name?.lowercased()) }
+    }
+
+    /// Tables are also used to place whole parts of a page.
+    private static func isData(_ cell: XMLElement) -> Bool {
+        var waiting = cell.children ?? [], seen = 0
+        while let node = waiting.popLast() {
+            seen += 1
+            if seen > 200 || ["table", "ul", "ol", "pre"].contains(node.name) || headings.contains(node.name ?? "") { return false }
+            waiting += node.children ?? []
+        }
+        return true
     }
 
     /// A tab before all but the first of a row.
-    private mutating func startCell() {
-        guard !current.runs.isEmpty else { return }
+    private mutating func startCell(_ cell: XMLElement) {
+        guard Self.isData(cell) else { return }
+        cellCount += 1
+        guard cellCount > 1 else { return }
         trimEnd()
         current.runs.append(RichRun("\t"))
     }
@@ -133,7 +197,7 @@ private struct HTMLReader {
             if character == "\u{a0}" {
                 words.append(" ")
             } else if character.isWhitespace {
-                let isAtSpace = words.last.map { $0 == " " } ?? (current.runs.last?.text.last.map { $0 == " " } ?? true)
+                let isAtSpace = words.last.map { $0 == " " } ?? (current.runs.last?.text.last.map { $0 == " " || $0 == "\t" } ?? true)
                 if !isAtSpace { words.append(" ") }
             } else {
                 words.append(character)
@@ -150,6 +214,7 @@ private struct HTMLReader {
             text = String(text.dropFirst().drop { $0 == " " })
         }
         guard !text.isEmpty else { return }
+        if !context.isMonospaced, text.contains(where: { !$0.isWhitespace }) { isCode = false }
         // A space between two bold words is bold, wherever the tags are.
         if let last = current.runs.last, last.text != "\t", text.allSatisfy({ $0 == " " }) {
             current.runs[current.runs.count - 1].text += text
