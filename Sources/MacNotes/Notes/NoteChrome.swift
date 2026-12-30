@@ -156,9 +156,8 @@ final class NoteContentView: NSView {
     /// The text fills the note, so that a click anywhere puts the cursor in it.
     override func layout() {
         super.layout()
-        guard let textView = scrollView.documentView as? NSTextView, textView.minSize != scrollView.contentSize else { return }
-        textView.minSize = scrollView.contentSize
-        textView.sizeToFit()
+        guard let textView = scrollView.documentView as? NoteTextView, textView.minSize != scrollView.contentSize else { return }
+        textView.fill(scrollView.contentSize)
     }
 
     func show(problem: String?) {

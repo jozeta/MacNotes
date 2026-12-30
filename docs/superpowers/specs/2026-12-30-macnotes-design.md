@@ -170,12 +170,14 @@ colour, a search field and a + button.
 | General | Show icon in the Dock | Off |
 | General | Notes folder (Show in Finder) | - |
 | General | Empty trash after (7, 30, 90 days, never) | 30 days |
-| General | Position and background of new notes | Stuck to the desktop, yellow |
+| General | Position of new notes | Stuck to the desktop |
 | Note Style | Theme, font, text size, shadow (all notes) | Mac, theme's font, 14 pt, medium |
+| Note Style | Word wrap (all notes); when off, a note scrolls sideways | On |
+| Note Style | Default colour, for new notes: a preset or any other | Yellow |
 | Shortcuts | The three global shortcuts | As above |
 | About | Version, licence | - |
 
-- The position and background for new notes apply only to notes made afterwards. Note Style changes all notes.
+- The position and default colour for new notes apply only to notes made afterwards. Note Style changes all notes.
 - Changing when the trash is emptied never deletes anything at once: that happens at the start and once a day.
 - The Dock setting takes effect at once. With the Dock icon hidden, Edit commands and shortcuts still work in notes.
 - Open at login uses the system's own login item service and shows its real state, including when macOS needs the

@@ -44,14 +44,18 @@ public struct NoteStyle: Codable, Equatable, Sendable {
     public var fontName: String?
     public var fontSize: Double { didSet { fontSize = Self.clamped(fontSize) } }
     public var shadow: ShadowStrength
+    /// Off: long lines stay on one line, and the note scrolls sideways.
+    public var wrapsText: Bool
 
     public init(
-        theme: ThemeID = .mac, fontName: String? = nil, fontSize: Double = 14, shadow: ShadowStrength = .medium
+        theme: ThemeID = .mac, fontName: String? = nil, fontSize: Double = 14, shadow: ShadowStrength = .medium,
+        wrapsText: Bool = true
     ) {
         self.theme = theme
         self.fontName = fontName
         self.fontSize = Self.clamped(fontSize)
         self.shadow = shadow
+        self.wrapsText = wrapsText
     }
 
     public init(from decoder: Decoder) throws {
@@ -60,7 +64,8 @@ public struct NoteStyle: Codable, Equatable, Sendable {
             theme: try values.decode(ThemeID.self, forKey: .theme),
             fontName: try values.decodeIfPresent(String.self, forKey: .fontName),
             fontSize: try values.decode(Double.self, forKey: .fontSize),
-            shadow: try values.decode(ShadowStrength.self, forKey: .shadow)
+            shadow: try values.decode(ShadowStrength.self, forKey: .shadow),
+            wrapsText: try values.decodeIfPresent(Bool.self, forKey: .wrapsText) ?? true
         )
     }
 

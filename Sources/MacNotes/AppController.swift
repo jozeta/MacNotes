@@ -19,8 +19,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var trashTimer: Timer?
     private var ringing: Set<String> = []
     private let alarmSound = NSSound(named: "Glass")
+    private let colors = ColorChooser()
     /// The note the colour panel is open for.
-    private(set) var colorNoteID: String?
+    var colorNoteID: String? { colors.noteID }
 
     init(folder: URL) {
         self.folder = folder
@@ -108,7 +109,8 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @objc func showSettings(_ sender: Any?) {
         let window = settingsWindow ?? SettingsWindow.make(
-            preferences: preferences, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory))
+            preferences: preferences, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
+            chooseColor: { [weak self] in self?.chooseDefaultColor() })
         settingsWindow = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -187,27 +189,21 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     func chooseColor(for id: String, current: RGB) {
-        colorNoteID = nil // so that setting the panel's colour does not change the last note
-        let colors = NSColorPanel.shared
-        colors.showsAlpha = false
-        colors.color = NSColor(current)
-        colors.setTarget(self)
-        colors.setAction(#selector(colorChosen(_:)))
-        NSApp.activate()
-        colors.makeKeyAndOrderFront(nil)
-        colorNoteID = id
+        colors.begin(current: current, noteID: id) { [weak self] color in self?.change(id) { $0.color = color } }
+        colors.show()
+        updateWindows()
+    }
+
+    private func chooseDefaultColor() {
+        colors.begin(current: preferences.newNoteColor, noteID: nil) { [weak self] in self?.preferences.newNoteColor = $0 }
+        colors.show()
         updateWindows()
     }
 
     @objc private func windowWillClose(_ notification: Notification) {
         guard notification.object is NSColorPanel else { return }
-        colorNoteID = nil
+        colors.end()
         updateWindows()
-    }
-
-    @objc private func colorChosen(_ sender: NSColorPanel) {
-        guard let id = colorNoteID, let color = sender.color.usingColorSpace(.sRGB) else { return }
-        change(id) { $0.color = RGB(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent) }
     }
 
     func setText(_ text: String, for id: String) {

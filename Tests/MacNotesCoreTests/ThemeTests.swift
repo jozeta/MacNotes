@@ -60,6 +60,14 @@ final class ThemeTests: XCTestCase {
         for theme in ThemeID.allCases { XCTAssertEqual(Theme.paper(theme, color: .yellow), .yellow) }
     }
 
+    func testTextWrapsUnlessTurnedOffAlsoInSettingsSavedBeforeTheOption() throws {
+        XCTAssertTrue(NoteStyle.standard.wrapsText)
+        let old = Data(#"{"theme":"cartoon","fontSize":18,"shadow":"light"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: old), NoteStyle(theme: .cartoon, fontSize: 18, shadow: .light))
+        let off = NoteStyle(wrapsText: false)
+        XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: JSONEncoder().encode(off)), off)
+    }
+
     func testTextIsReadableOnAnyColour() {
         // WCAG's formula, written out here so that the test does not lean on the code it checks.
         func luminance(_ color: RGB) -> Double {

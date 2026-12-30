@@ -59,6 +59,35 @@ final class NoteTextView: NSTextView {
         insertionPointColor = textColorForStyle
         typingAttributes = baseAttributes
         restyle(NSRange(location: 0, length: length))
+        if isHorizontallyResizable == style.wrapsText { updateWordWrap() }
+    }
+
+    private func updateWordWrap() {
+        guard let textContainer else { return }
+        let wraps = style.wrapsText
+        isHorizontallyResizable = !wraps
+        autoresizingMask = wraps ? [.width] : []
+        textContainer.widthTracksTextView = wraps
+        enclosingScrollView?.hasHorizontalScroller = !wraps
+        if wraps {
+            setFrameSize(NSSize(width: enclosingScrollView?.contentSize.width ?? minSize.width, height: frame.height))
+            textContainer.size.width = frame.width - 2 * textContainerInset.width
+            scroll(.zero)
+        } else {
+            textContainer.size.width = .greatestFiniteMagnitude
+        }
+        sizeToFit()
+    }
+
+    /// Makes the view at least this large.
+    func fill(_ size: NSSize) {
+        minSize = size
+        sizeToFit()
+        // A view that does not wrap grows by itself, but does not shrink.
+        guard !style.wrapsText, let textContainer else { return }
+        layout.ensureLayout(for: textContainer)
+        let used = layout.usedRect(for: textContainer).width + 2 * textContainerInset.width
+        setFrameSize(NSSize(width: max(size.width, used.rounded(.up)), height: frame.height))
     }
 
     func replaceTextFromDisk(_ text: String) {
@@ -69,6 +98,7 @@ final class NoteTextView: NSTextView {
         setSelectedRange(NSRange(location: min(cursor, length), length: 0))
         shownLines = cursorLines
         restyle(NSRange(location: 0, length: length))
+        fill(minSize)
     }
 
     private var length: Int { textStorage?.length ?? 0 }
@@ -207,15 +237,6 @@ final class NoteTextView: NSTextView {
         typingAttributes = baseAttributes
     }
 
-    private func apply(_ edit: TextEdit) {
-        guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }
-        breakUndoCoalescing()
-        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
-        didChangeText()
-        breakUndoCoalescing()
-        setSelectedRange(edit.selection)
-    }
-
     override func insertNewline(_ sender: Any?) {
         if !hasMarkedText(), let edit = MarkdownEditing.newline(in: string, selection: selectedRange()) {
             apply(edit)
@@ -223,14 +244,6 @@ final class NoteTextView: NSTextView {
         } else {
             super.insertNewline(sender)
         }
-    }
-
-    @objc func toggleBold(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "**")) }
-    @objc func toggleItalic(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "*")) }
-    @objc func toggleCheckbox(_ sender: Any?) { toggleCheckbox(at: selectedRange().location) }
-
-    private func toggleCheckbox(at index: Int) {
-        if let edit = MarkdownEditing.toggleCheckbox(in: string, at: index, selection: selectedRange()) { apply(edit) }
     }
 
     // MARK: Checkboxes and links
@@ -269,15 +282,6 @@ final class NoteTextView: NSTextView {
         }
     }
 
-    @discardableResult
-    func openLink(at index: Int) -> Bool {
-        guard let storage = textStorage, index < storage.length,
-              let address = storage.attribute(.noteLink, at: index, effectiveRange: nil) as? String,
-              let url = LinkPolicy.openableURL(address) else { return false }
-        openURL(url)
-        return true
-    }
-
     /// The boxes are drawn, so VoiceOver has to be told about them.
     override func accessibilityChildren() -> [Any]? {
         checkboxElements = checkboxes.map { box in
@@ -295,6 +299,36 @@ final class NoteTextView: NSTextView {
             return element
         }
         return checkboxElements
+    }
+}
+
+// MARK: Commands
+
+extension NoteTextView {
+    private func apply(_ edit: TextEdit) {
+        guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }
+        breakUndoCoalescing()
+        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
+        didChangeText()
+        breakUndoCoalescing()
+        setSelectedRange(edit.selection)
+    }
+
+    @objc func toggleBold(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "**")) }
+    @objc func toggleItalic(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "*")) }
+    @objc func toggleCheckbox(_ sender: Any?) { toggleCheckbox(at: selectedRange().location) }
+
+    private func toggleCheckbox(at index: Int) {
+        if let edit = MarkdownEditing.toggleCheckbox(in: string, at: index, selection: selectedRange()) { apply(edit) }
+    }
+
+    @discardableResult
+    func openLink(at index: Int) -> Bool {
+        guard let storage = textStorage, index < storage.length,
+              let address = storage.attribute(.noteLink, at: index, effectiveRange: nil) as? String,
+              let url = LinkPolicy.openableURL(address) else { return false }
+        openURL(url)
+        return true
     }
 }
 

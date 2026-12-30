@@ -5,7 +5,7 @@ import SwiftUI
 /// The settings window, with a toolbar tab per page like other Mac apps.
 @MainActor
 enum SettingsWindow {
-    static func make(preferences: Preferences, notesFolder: URL) -> NSWindow {
+    static func make(preferences: Preferences, notesFolder: URL, chooseColor: @escaping () -> Void) -> NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
         func add(_ title: String, _ symbol: String, _ view: some View) {
@@ -18,7 +18,7 @@ enum SettingsWindow {
             tabs.addTabViewItem(item)
         }
         add("General", "gearshape", GeneralSettings(preferences: preferences, notesFolder: notesFolder))
-        add("Note Style", "paintbrush", StyleSettings(preferences: preferences))
+        add("Note Style", "paintbrush", StyleSettings(preferences: preferences, chooseColor: chooseColor))
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
@@ -43,11 +43,6 @@ private struct GeneralSettings: View {
                     Text("Always on Top").tag(PositionMode.onTop)
                     Text("Normal Window").tag(PositionMode.normal)
                 }
-                Picker("Background", selection: $preferences.newNoteColor) {
-                    ForEach(NoteColors.presets, id: \.name) { preset in
-                        Label { Text(preset.name) } icon: { Image(nsImage: NoteMenu.swatch(preset.rgb)) }.tag(preset.rgb)
-                    }
-                }
             }
             Section("Files") {
                 Picker("Empty trash after", selection: $preferences.trashDays) {
@@ -65,6 +60,7 @@ private struct GeneralSettings: View {
 
 private struct StyleSettings: View {
     @Bindable var preferences: Preferences
+    let chooseColor: () -> Void
     private let families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
 
     var body: some View {
@@ -103,9 +99,53 @@ private struct StyleSettings: View {
                     Text("Strong").tag(ShadowStrength.strong)
                 }
                 .pickerStyle(.segmented)
+                Toggle("Word wrap", isOn: $preferences.noteStyle.wrapsText)
+            }
+            Section {
+                LabeledContent("Default colour") {
+                    ColorSwatches(color: $preferences.newNoteColor, chooseOther: chooseColor)
+                }
+            } footer: {
+                Text("Used for new notes. To change a note you already have, use Background in its ⋯ menu.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The preset colours, and a button for any other.
+private struct ColorSwatches: View {
+    @Binding var color: RGB
+    let chooseOther: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(NoteColors.presets, id: \.name) { preset in
+                swatch(preset.rgb, name: preset.name) { color = preset.rgb }
+            }
+            if !NoteColors.presets.contains(where: { $0.rgb == color }) {
+                swatch(color, name: "Other colour", action: chooseOther)
+            }
+            Button("Other…", action: chooseOther)
+        }
+    }
+
+    private func swatch(_ rgb: RGB, name: String, action: @escaping () -> Void) -> some View {
+        let isSelected = rgb == color
+        return Button(action: action) {
+            Circle()
+                .fill(Color(nsColor: NSColor(rgb)))
+                .strokeBorder(.gray.opacity(0.6))
+                .frame(width: 20, height: 20)
+                .padding(3)
+                .overlay { Circle().strokeBorder(.tint, lineWidth: isSelected ? 2 : 0) }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
