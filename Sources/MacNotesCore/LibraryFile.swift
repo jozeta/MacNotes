@@ -1,4 +1,5 @@
 import CoreGraphics
+import CryptoKit
 import Foundation
 
 /// library.json: everything about the notes except their text.
@@ -15,8 +16,10 @@ struct LibraryFile: Codable {
         let frame: CGRect?
         let position: PositionMode
         let style: NoteStyle
+        /// Of the text as it was last saved, to notice changes made while the app was not running.
+        let textHash: String?
 
-        init(_ note: Note) {
+        init(_ note: Note, savedText: Data?) {
             id = note.id
             created = note.created
             modified = note.modified
@@ -24,10 +27,19 @@ struct LibraryFile: Codable {
             frame = note.frame
             position = note.position
             style = note.style
+            textHash = savedText.map(Self.hash)
         }
 
-        func note(text: String) -> Note {
-            Note(id: id, text: text, created: created, modified: modified, state: state, frame: frame, position: position, style: style)
+        /// `fileDate` is when the file was changed; it counts if the text is not the one we saved.
+        func note(text: String, data: Data, fileDate: Date?) -> Note {
+            let changedOutside = textHash.map { $0 != Self.hash(data) } ?? false
+            let modified = changedOutside ? fileDate ?? modified : modified
+            return Note(
+                id: id, text: text, created: created, modified: modified, state: state, frame: frame, position: position, style: style)
+        }
+
+        private static func hash(_ data: Data) -> String {
+            SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
     }
 

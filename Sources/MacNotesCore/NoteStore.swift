@@ -11,6 +11,8 @@ public enum StoreNotice: Equatable, Sendable {
     case saveFailed(noteID: String, message: String)
     case librarySaveFailed(message: String)
     case deleteFailed(noteID: String, message: String)
+    /// The library lists notes, but the folder with their texts is gone, for example on a disk that is not connected.
+    case notesFolderMissing
 }
 
 /// All notes, and their files: one .md per note with only its text, and library.json for the rest.
@@ -28,7 +30,7 @@ public final class NoteStore {
     @ObservationIgnored private var libraryIsUnsaved = false
     /// What each file held when it was last read or written. Anything else in it was put there by another app.
     @ObservationIgnored private var knownContents: [String: Data] = [:]
-    /// Entries of files that could not be read this time.
+    /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
     @ObservationIgnored private var unreadableEntries: [LibraryFile.Entry] = []
 
     private var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
@@ -43,8 +45,9 @@ public final class NoteStore {
 
     // MARK: Loading
 
-    /// Reads everything. Throws if the folder is there but cannot be read; nothing is changed then.
+    /// Reads everything, once: reading again would drop unsaved text. Throws if the folder is there but cannot be read; nothing is changed then.
     public func load() throws {
+        precondition(!isLoaded, "Use reloadChangedFiles() after the first load")
         let files = try textFiles()
         var entries: [String: LibraryFile.Entry] = [:]
         var loadedNotices: [StoreNotice] = []
@@ -57,7 +60,9 @@ public final class NoteStore {
             }
         }
         notes = []
-        unreadableEntries = []
+        let folderIsMissing = !entries.isEmpty && !FileManager.default.fileExists(atPath: notesFolder.path)
+        unreadableEntries = folderIsMissing ? Array(entries.values) : []
+        if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
         knownContents = [:]
         for file in files {
             let id = Self.id(of: file)
@@ -66,7 +71,7 @@ public final class NoteStore {
                 if let entry = entries[id] { unreadableEntries.append(entry) }
                 continue
             }
-            notes.append(entries[id]?.note(text: text) ?? adoptedNote(id: id, text: text, file: file))
+            notes.append(self.note(entries[id], id: id, text: text, data: data, file: file))
             knownContents[id] = data
         }
         notices = loadedNotices
@@ -81,7 +86,12 @@ public final class NoteStore {
         return try FileManager.default
             .contentsOfDirectory(at: notesFolder, includingPropertiesForKeys: [.isRegularFileKey], options: .skipsHiddenFiles)
             .filter { file in
-                file.pathExtension == "md" && (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+                guard file.pathExtension == "md" else { return false }
+                do {
+                    return try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
+                } catch CocoaError.fileReadNoSuchFile {
+                    return false
+                }
             }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
@@ -101,16 +111,22 @@ public final class NoteStore {
         try FileManager.default.moveItem(at: libraryURL, to: folder.appending(path: name))
     }
 
-    private func adoptedNote(id: String, text: String, file: URL) -> Note {
+    /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
+    private func note(_ entry: LibraryFile.Entry?, id: String, text: String, data: Data, file: URL) -> Note {
         let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        if let entry { return entry.note(text: text, data: data, fileDate: dates?.contentModificationDate) }
         return Note(
             id: id, text: text, created: dates?.creationDate ?? now(), modified: dates?.contentModificationDate ?? now(), state: .hidden)
     }
 
     /// Takes over what other apps changed in the notes folder. A note with unsaved text is left to `flush()`, which
-    /// keeps both versions; a note whose file is gone stays, and is written again when it changes.
+    /// keeps both versions. A note whose file is gone is written again: notes are deleted in the app, not in Finder.
     public func reloadChangedFiles() {
         guard isLoaded, let files = try? textFiles() else { return }
+        for id in followRenames(files) {
+            knownContents[id] = nil
+            unsavedTexts.insert(id)
+        }
         for file in files {
             let id = Self.id(of: file)
             guard !unsavedTexts.contains(id), let data = try? Data(contentsOf: file), data != knownContents[id] else { continue }
@@ -127,10 +143,31 @@ public final class NoteStore {
             } else {
                 let entry = unreadableEntries.first { $0.id == id }
                 unreadableEntries.removeAll { $0.id == id }
-                notes.append(entry?.note(text: text) ?? adoptedNote(id: id, text: text, file: file))
+                notes.append(self.note(entry, id: id, text: text, data: data, file: file))
             }
             libraryIsUnsaved = true
         }
+    }
+
+    /// Finds notes whose file was renamed, and returns the ids of those whose file is really gone.
+    private func followRenames(_ files: [URL]) -> [String] {
+        let present = Set(files.map(Self.id))
+        var missing = notes.map(\.id).filter { knownContents[$0] != nil && !present.contains($0) }
+        for file in files where !missing.isEmpty {
+            let id = Self.id(of: file)
+            guard index(of: id) == nil, let data = try? Data(contentsOf: file),
+                  let old = missing.first(where: { knownContents[$0] == data || $0.lowercased() == id.lowercased() }),
+                  let index = index(of: old) else { continue }
+            let note = notes[index]
+            notes[index] = Note(
+                id: id, text: note.text, created: note.created, modified: note.modified, state: note.state,
+                frame: note.frame, position: note.position, style: note.style)
+            knownContents[id] = knownContents.removeValue(forKey: old)
+            if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
+            missing.removeAll { $0 == old }
+            libraryIsUnsaved = true
+        }
+        return missing
     }
 
     private func report(_ notice: StoreNotice) {
@@ -141,6 +178,7 @@ public final class NoteStore {
 
     @discardableResult
     public func create(text: String = "", style: NoteStyle, position: PositionMode, frame: CGRect? = nil) -> Note {
+        precondition(isLoaded, "Nothing can be saved before the notes are loaded")
         let date = now()
         let note = Note(id: newID(date), text: text, created: date, modified: date, frame: frame, position: position, style: style)
         notes.append(note)
@@ -209,7 +247,8 @@ public final class NoteStore {
         guard libraryIsUnsaved else { return }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let library = LibraryFile(entries: notes.map(LibraryFile.Entry.init) + unreadableEntries)
+            let library = LibraryFile(
+                entries: notes.map { LibraryFile.Entry($0, savedText: knownContents[$0.id]) } + unreadableEntries)
             try library.data().write(to: libraryURL, options: .atomic)
             libraryIsUnsaved = false
         } catch {
@@ -223,29 +262,44 @@ public final class NoteStore {
         guard let index = index(of: id) else { return }
         let data = Data(notes[index].text.utf8)
         try FileManager.default.createDirectory(at: notesFolder, withIntermediateDirectories: true)
-        if let outside = outsideVersion(of: id), outside != data { try setAside(outside, of: notes[index]) }
+        if let outside = try outsideVersion(of: id), outside.data != data { try setAside(outside, of: notes[index]) }
         try data.write(to: file(for: id), options: .atomic)
         knownContents[id] = data
     }
 
-    /// What another app wrote to the note's file since we last read or wrote it.
-    private func outsideVersion(of id: String) -> Data? {
-        guard let data = try? Data(contentsOf: file(for: id)), data != knownContents[id] else { return nil }
-        return data
+    /// What another app put in the place of a note's file.
+    private struct OutsideVersion {
+        /// nil for a link or a folder, which is never read.
+        let data: Data?
+        var text: String? { data.flatMap { String(data: $0, encoding: .utf8) } }
+    }
+
+    /// What another app wrote since we last read or wrote the file. Throws if there is something that cannot be read,
+    /// so that it is not mistaken for nothing and overwritten.
+    private func outsideVersion(of id: String) throws -> OutsideVersion? {
+        let file = file(for: id)
+        do {
+            let type = try FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType
+            guard type == .typeRegular else { return OutsideVersion(data: nil) }
+            let data = try Data(contentsOf: file)
+            return data == knownContents[id] ? nil : OutsideVersion(data: data)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            return nil
+        }
     }
 
     /// Keeps an outside version as a note of its own. The file is moved, so there is no moment without a copy of it.
-    private func setAside(_ data: Data, of note: Note) throws {
+    private func setAside(_ outside: OutsideVersion, of note: Note) throws {
         let id = newID(now())
         try FileManager.default.moveItem(at: file(for: note.id), to: file(for: id))
         knownContents[note.id] = nil
         notices.removeAll { $0 == .unreadableFile(note.id + ".md") }
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let text = outside.text else {
             report(.unreadableFile(id + ".md"))
             return
         }
         notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.position, style: note.style))
-        knownContents[id] = data
+        knownContents[id] = outside.data
         libraryIsUnsaved = true
     }
 }
@@ -266,14 +320,15 @@ extension NoteStore {
         guard let index = index(of: id), notes[index].state == .onScreen else { return }
         setState(.hidden, of: id) { _ in true }
         guard notes[index].text.allSatisfy(\.isWhitespace) else { return }
-        if let outside = outsideVersion(of: id) {
-            guard let text = String(data: outside, encoding: .utf8) else { return }
+        do {
+            guard let outside = try outsideVersion(of: id) else { return remove(id) }
+            guard let text = outside.text else { return }
             notes[index].text = text
             notes[index].modified = now()
-            knownContents[id] = outside
+            knownContents[id] = outside.data
             unsavedTexts.remove(id)
-        } else {
-            remove(id)
+        } catch {
+            // The file cannot be read, so it may hold something: keep the note.
         }
     }
 
@@ -313,9 +368,11 @@ extension NoteStore {
         libraryIsUnsaved = true
     }
 
+    /// Deletes a note and its file. A version that another app wrote is not the one being deleted, and is kept.
     private func remove(_ id: String) {
         notices.removeAll { if case .deleteFailed(id, _) = $0 { true } else { false } }
         do {
+            if let index = index(of: id), let outside = try outsideVersion(of: id) { try setAside(outside, of: notes[index]) }
             try FileManager.default.removeItem(at: file(for: id))
         } catch CocoaError.fileNoSuchFile {
             // Never saved, or removed by another app: nothing left to delete.
@@ -327,32 +384,5 @@ extension NoteStore {
         unsavedTexts.remove(id)
         knownContents[id] = nil
         libraryIsUnsaved = true
-    }
-}
-
-// MARK: Search
-
-extension NoteStore {
-    public enum Filter: CaseIterable, Sendable {
-        case all, onScreen, hidden, trash
-
-        func includes(_ state: NoteState) -> Bool {
-            switch state {
-            case .onScreen: self == .all || self == .onScreen
-            case .hidden: self == .all || self == .hidden
-            case .trashed: self == .trash
-            }
-        }
-    }
-
-    /// The newest change first. Searching ignores case and accents in every language, so "rapa" finds "Räpa".
-    public func notes(in filter: Filter, matching query: String = "") -> [Note] {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return notes
-            .filter { note in
-                filter.includes(note.state)
-                    && (query.isEmpty || note.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
-            }
-            .sorted { ($0.modified, $0.id) > ($1.modified, $1.id) }
     }
 }
