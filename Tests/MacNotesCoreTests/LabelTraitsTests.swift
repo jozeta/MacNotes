@@ -77,6 +77,20 @@ final class LabelTraitsTests: XCTestCase {
         XCTAssertEqual(note.position, .desktop)
     }
 
+    func testANoteTheUserPutBehindItsAppGoesBackThere() {
+        var note = note()
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        (note.position, note.isOnTopForApp) = (.desktop, false)
+        note.setLabel(label { $0.position = .normal }, now: now)
+        note.setLabel(nil, now: now)
+        XCTAssertEqual(note.position, .desktop)
+        XCTAssertFalse(note.isOnTopForApp)
+        note.setLabel(label { $0.position = .normal }, now: now)
+        note.follow(FollowedApp(bundleID: "com.apple.Notes", name: "Notes"))
+        note.setLabel(nil, now: now)
+        XCTAssertEqual(note.position, .onTop, "that was for another app")
+    }
+
     func testEverythingIsSaved() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()
         let id = first.create(text: "a", color: .yellow, position: .desktop).id

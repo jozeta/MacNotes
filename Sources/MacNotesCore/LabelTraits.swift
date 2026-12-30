@@ -38,6 +38,8 @@ public struct NoteTraits: Codable, Hashable, Sendable {
 /// What the label of a note has set, and what was there before.
 struct LabelChange: Codable, Hashable, Sendable {
     let set, before: NoteTraits
+    /// The app that the user had put the note behind.
+    let behind: FollowedApp?
 }
 
 extension Note {
@@ -59,11 +61,12 @@ extension Note {
     /// Gives the note a label with its properties. Those of the label before it are taken back, except what was changed
     /// since. An alarm is only added, never removed or moved.
     public mutating func setLabel(_ label: NoteLabel?, now: Date) {
-        if let labelChange { takeBack(labelChange) }
+        takeBackLabelProperties()
         self.label = label?.id
-        guard let label else { return labelChange = nil }
+        guard let label else { return }
         let set = label.traits
-        labelChange = set == NoteTraits() ? nil : LabelChange(set: set, before: NoteTraits(self))
+        labelChange = set == NoteTraits() ? nil : LabelChange(
+            set: set, before: NoteTraits(self), behind: position == .desktop ? app : nil)
         if let position = set.position { place(position) }
         if let color = set.color { self.color = color }
         if let group = set.group { self.group = group }
@@ -72,9 +75,18 @@ extension Note {
         if alarm == nil, let preset = label.alarm { setAlarm(preset.date(after: now)) }
     }
 
+    /// Its label was deleted. The note still knows which one it was, in case it is restored.
+    public mutating func takeBackLabelProperties() {
+        if let labelChange { takeBack(labelChange) }
+        labelChange = nil
+    }
+
     private mutating func takeBack(_ change: LabelChange) {
         let (set, before) = (change.set, change.before)
-        if set.position == chosenPosition, let position = before.position { place(position) }
+        if set.position == chosenPosition, let position = before.position {
+            place(position)
+            if isOnTopForApp, change.behind == app { (self.position, isOnTopForApp) = (.desktop, false) }
+        }
         if set.color == color, let color = before.color { self.color = color }
         if set.group != nil, set.group == group { group = before.group }
         if set.isPinned == isPinned { isPinned = before.isPinned ?? false }

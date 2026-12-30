@@ -29,6 +29,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     let places = NotePlaces()
     /// Whether notes on top are behind the other windows of this app for now.
     var areNotesBack = false
+    /// To notice that a label was deleted.
+    var knownLabels: Set<String> = []
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
 
@@ -121,6 +123,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         hotKeys.update(preferences.shortcuts)
         visibility.group = preferences.shownGroup
+        labelsChanged()
         changed()
     }
 

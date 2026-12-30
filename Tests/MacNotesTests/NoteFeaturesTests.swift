@@ -225,6 +225,23 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertNil(saved(note).group)
     }
 
+    func testDeletingALabelTakesItsPropertiesBack() throws {
+        let labels = controller.preferences.labels
+        defer { controller.preferences.labels = labels }
+        controller.preferences.labels = NoteLabel.standard
+        controller.preferences.labels[0].traits.position = .onTop
+        controller.labelsChanged()
+        let note = try note(), other = try self.note(), item = NSMenuItem()
+        item.representedObject = controller.preferences.labels[0]
+        note.setLabel(item)
+        controller.change(other.id) { $0.label = "deleted long ago" }
+        let label = controller.preferences.labels.removeFirst()
+        controller.labelsChanged()
+        XCTAssertEqual(saved(note).position, .desktop)
+        XCTAssertEqual(saved(note).label, label.id, "it has its ribbon again when the label is restored")
+        XCTAssertEqual(saved(other).label, "deleted long ago")
+    }
+
     func testAFoldedNoteSaysItsLabelInTheStrip() throws {
         let note = try note("Trip")
         controller.change(note.id) { $0.label = "urgent" }

@@ -69,6 +69,15 @@ extension AppController {
         updateWindows()
     }
 
+    /// Notes with a label that was deleted now go back to how they were.
+    func labelsChanged() {
+        let labels = Set(preferences.labels.map(\.id)), deleted = knownLabels.subtracting(labels)
+        knownLabels = labels
+        for note in store.notes where note.label.map(deleted.contains) ?? false {
+            store.update(note.id) { $0.takeBackLabelProperties() }
+        }
+    }
+
     func showLabelSettings() {
         showSettings(nil)
         if let settingsWindow { SettingsWindow.selectLabels(in: settingsWindow) }
