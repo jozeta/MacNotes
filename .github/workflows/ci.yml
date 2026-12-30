@@ -21,5 +21,8 @@ jobs:
         run: if command -v shellcheck >/dev/null; then shellcheck ./*.sh; else echo "ShellCheck not on this runner; skipped."; fi
       - name: Build and test
         run: swift test
+      - name: Show where it crashed
+        if: failure()
+        run: ./.github/crash-reports.sh
       - name: Build the app
         run: ./make-app.sh release local.macnotes "$RUNNER_TEMP/MacNotes.app"
