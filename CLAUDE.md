@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A sticky notes app for the Mac, it should support a clean interface, custumization, live in the menubar, autostart, always on top, change fonts, colors, nice notes feeling, markdown support.
+A sticky notes app that lives in the Mac's menu bar: floating notes with themes and per-note style, Markdown styled
+as you type, and a library for hidden notes. Personal app, macOS 14+, no network access, no third-party packages.
+
+Approved design (read it before building): `docs/superpowers/specs/2026-12-30-macnotes-design.md`, mockups beside it.
+**Status:** designed, not built; the source is still the starter scaffold.
 
 Project type: Swift / macOS app. Created 2026-12-30. **Keep this file up to date** as the project takes shape:
 replace the starter sections below with the real commands, architecture and rules once they exist.
@@ -26,17 +30,25 @@ swiftlint           # if installed (brew install swiftlint)
 ## Layout
 
 - `Package.swift`: SwiftPM manifest (macOS 14+)
-- `Sources/MacNotes/`: the SwiftUI app; `DesignSystem/LadaGlass.swift` is the copied Låda Glass file
+- `Sources/MacNotes/`: the app (views and windows)
 - `run-app.sh`: starts it as a real `.app`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests
 
+## Architecture (planned)
+
+- SwiftUI for the library, settings and note chrome; AppKit for note windows (`NSPanel`), the editor (`NSTextView`)
+  and window levels.
+- `MacNotesCore` has no UI: notes, storage, Markdown styling, theme rules. Test it first with `swift test`.
+- Storage in `~/Library/Application Support/MacNotes/`: one `.md` per note with only its text, and `library.json` for
+  the rest. Development runs use a separate folder, never the real notes.
+- Never lose text: atomic writes, keep both versions on a conflict, hiding is not deleting.
+
 ## Design
 
-Låda Glass 2.6.2 (`~/Desktop/code/tools/design`, preview: `design/preview.html` there): dark frosted
-glass is the main theme, light the alternative, compact density. Use its `lg-` components and
-tokens instead of new styles; don't edit the vendored copy (update it when `claude-check` says it's
-old). UI must stay responsive (no sideways scrolling at 375 px) and keyboard accessible.
+Own look (`design=own`), not Låda Glass: standard Mac controls, system font and accent colour, light and dark with the
+system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook). `DesignSystem/LadaGlass.swift` is left over
+from the scaffold: don't use it, it is removed in the build. Everything must work by keyboard and with VoiceOver.
 
 ## Working agreements
 
