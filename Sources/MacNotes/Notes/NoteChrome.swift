@@ -151,7 +151,7 @@ final class NoteContentView: NSView {
     let ringingBar = RingingBar()
     let resizeHandle = ResizeHandle()
     let ribbonView = RibbonView()
-    /// Moves the text down when there is a ribbon.
+    /// Moves the bar with the buttons down on a narrow note.
     private let ribbonRoom = NSView()
     private var ribbonHeight: NSLayoutConstraint?
     var ribbon: NoteRibbon? { didSet { if ribbon != oldValue { updateRibbon() } } }
@@ -249,21 +249,19 @@ final class NoteContentView: NSView {
         ribbonView.ribbon = isFolded ? nil : ribbon
         strip.ribbon = ribbon
         strip.hidesOnTheRight = ribbonView.ribbon != nil
-        guard let ribbon = ribbonView.ribbon, let textView = scrollView.documentView as? NoteTextView else {
-            ribbonRoom.isHidden = true
-            return
-        }
-        // The first letter must be clear of the ribbon, which is a slope: text further to the right can start higher.
-        let origin = textView.textStart
-        var room = ribbon.inner + 4 - origin.x - origin.y - FramePlacement.stripHeight
-        // The bar takes a part of the room, or a small note would show no text while it rings.
-        // It stays below the part of the ribbon that would cover its buttons.
+        let textView = scrollView.documentView as? NoteTextView, bar = ringingBar.fittingSize
+        ribbonRoom.isHidden = true
+        guard let ribbon = ribbonView.ribbon else { return textView?.leaveCorner(0) ?? () }
+        var top = FramePlacement.stripHeight
         if isRinging {
-            let bar = ringingBar.fittingSize, free = bounds.width - bar.width
-            room = max(room - bar.height, ribbon.inner - free - ringingBar.edgeInsets.top - FramePlacement.stripHeight)
+            // On a narrow note the ribbon would cover the buttons.
+            let room = max(0, ribbon.inner - (bounds.width - bar.width) - ringingBar.edgeInsets.top - top)
+            ribbonRoom.isHidden = room == 0
+            ribbonHeight?.constant = room
+            top += room + bar.height
         }
-        ribbonRoom.isHidden = room <= 0
-        ribbonHeight?.constant = max(0, room)
+        // The shadow of the ribbon needs a little room too.
+        textView?.leaveCorner(ribbon.inner + 6 - top)
     }
 
     override func setFrameSize(_ newSize: NSSize) {

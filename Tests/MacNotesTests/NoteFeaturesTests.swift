@@ -160,26 +160,12 @@ final class NoteFeaturesTests: XCTestCase {
 
     // MARK: Ribbon
 
-    /// From the note's top left corner.
-    private func firstLetter(_ note: NoteWindowController) throws -> CGPoint {
-        note.content.layoutSubtreeIfNeeded()
-        let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
-        let place = view.convert(view.textStart, to: note.content)
-        return CGPoint(x: place.x, y: note.content.bounds.height - place.y)
-    }
-
-    func testTheRibbonShowsLabelAndAlarmClearOfTheText() throws {
-        let note = try note(), before = try firstLetter(note)
+    func testTheRibbonShowsLabelAndAlarm() throws {
+        let note = try note()
         XCTAssertNil(note.content.ribbon)
         controller.change(note.id) { $0.label = "important" }
         XCTAssertEqual(note.content.ribbon?.name, "Important")
         XCTAssertFalse(note.content.ribbonView.isHidden)
-        for theme in ThemeID.allCases {
-            note.content.scrollView.documentView.map { ($0 as? NoteTextView)?.apply(style: NoteStyle(theme: theme), color: .yellow) }
-            note.content.apply(NotePaper(theme: theme, color: .yellow), padding: .small)
-            let start = try firstLetter(note)
-            XCTAssertGreaterThanOrEqual(start.x + start.y, note.content.ribbon?.inner ?? 0, "\(theme)")
-        }
         controller.store.setAlarm(.now + 3600, for: note.id)
         controller.changed()
         XCTAssertNotNil(note.content.ribbon?.alarm)
@@ -189,8 +175,6 @@ final class NoteFeaturesTests: XCTestCase {
             $0.setAlarm(nil)
         }
         XCTAssertNil(note.content.ribbon)
-        note.content.apply(NotePaper(theme: .mac, color: .yellow), padding: controller.preferences.noteStyle.padding)
-        XCTAssertEqual(try firstLetter(note).y, before.y, accuracy: 30)
         XCTAssertTrue(note.content.ribbonView.isHidden)
     }
 

@@ -29,6 +29,8 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     var roundCheckboxes = true
     /// Every line gets exactly this height, whatever its fonts, to stay on the ruled lines of a notebook.
     var fixedLineHeight: CGFloat?
+    /// How far lines go around a slope across the top left corner. An image beside it gets less room.
+    var cornerReach: CGFloat = 0
     /// Images are made smaller to fit. Also when lines do not wrap, and the container is endless.
     var imageWidth: CGFloat = 200 {
         didSet {
@@ -92,7 +94,7 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         proposedLineFragment: NSRect, glyphPosition: NSPoint, characterIndex: Int
     ) -> NSRect {
         if let image = image(at: characterIndex) {
-            return NSRect(origin: CGPoint(x: glyphPosition.x, y: 0), size: size(of: image))
+            return NSRect(origin: CGPoint(x: glyphPosition.x, y: 0), size: size(of: image, at: proposedLineFragment.minY))
         }
         return NSRect(x: glyphPosition.x, y: 0, width: boxSize(at: characterIndex) + 2, height: proposedLineFragment.height)
     }
@@ -105,8 +107,9 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     ) -> Bool {
         var tallest: CGFloat = 0
         let characters = characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+        let top = lineFragmentRect.pointee.minY
         textStorage?.enumerateAttribute(.noteImage, in: characters) { value, _, _ in
-            if let image = value as? InlineImage { tallest = max(tallest, size(of: image).height + 2 * Self.imageMargin) }
+            if let image = value as? InlineImage { tallest = max(tallest, size(of: image, at: top).height + 2 * Self.imageMargin) }
         }
         if tallest > lineFragmentRect.pointee.height {
             // Whole lines, to stay on the ruled lines of a notebook.
@@ -139,8 +142,9 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
 
     private func isImageStart(_ index: Int) -> Bool { index == 0 || image(at: index - 1) !== image(at: index) }
 
-    private func size(of inline: InlineImage) -> CGSize {
-        let size = inline.image.size, scale = min(1, max(imageWidth, 20) / max(size.width, 1))
+    private func size(of inline: InlineImage, at top: CGFloat) -> CGSize {
+        let room = imageWidth - max(0, cornerReach - max(0, top))
+        let size = inline.image.size, scale = min(1, max(room, 20) / max(size.width, 1))
         return CGSize(width: (size.width * scale).rounded(), height: max(1, (size.height * scale).rounded()))
     }
 
@@ -149,7 +153,8 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         guard let image = image(at: index) else { return .zero }
         let glyph = glyphIndexForCharacter(at: index)
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        return CGRect(origin: CGPoint(x: line.minX + location(forGlyphAt: glyph).x, y: line.minY + Self.imageMargin), size: size(of: image))
+        let origin = CGPoint(x: line.minX + location(forGlyphAt: glyph).x, y: line.minY + Self.imageMargin)
+        return CGRect(origin: origin, size: size(of: image, at: line.minY))
     }
 
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {

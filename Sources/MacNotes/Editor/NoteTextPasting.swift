@@ -141,9 +141,23 @@ extension NoteTextView {
 // MARK: Size
 
 extension NoteTextView {
-    /// Where the first letter is, from the top left corner of this view.
-    var textStart: CGPoint {
-        CGPoint(x: textContainerInset.width + 5 + (style.theme == .notebook ? 28 : 0), y: textContainerInset.height)
+    /// Lets the lines at the top go around a slope that cuts off the top left corner of this view, this far along its
+    /// sides. The other lines stay where they are.
+    func leaveCorner(_ reach: CGFloat) {
+        guard let textContainer else { return }
+        // Every line has some space before its letters already.
+        let space = textContainer.lineFragmentPadding + (style.theme == .notebook ? 28 : 0)
+        let reach = max(0, (reach - textContainerInset.width - textContainerInset.height - space).rounded(.up))
+        guard reach != layout.cornerReach else { return }
+        layout.cornerReach = reach
+        let corner = NSBezierPath()
+        corner.move(to: .zero)
+        corner.line(to: NSPoint(x: reach, y: 0))
+        corner.line(to: NSPoint(x: 0, y: reach))
+        corner.close()
+        textContainer.exclusionPaths = reach > 0 ? [corner] : []
+        needsDisplay = true
+        if minSize.width > 0 { fill(minSize) }
     }
 
     /// Everything that is written, with its margins.

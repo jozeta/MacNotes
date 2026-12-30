@@ -50,18 +50,58 @@ final class NoteRibbonTests: XCTestCase {
         XCTAssertNotNil(strip.hideButton.superview)
     }
 
-    func testTheTextStaysClearWhenTheStyleChanges() throws {
-        let note = try note(), textView = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
-        let styles = [NoteStyle(theme: .notebook), NoteStyle(theme: .mac), NoteStyle(theme: .mac, padding: .extraLarge),
-                      NoteStyle(theme: .mac, padding: .small)]
+    /// The top left corner of each line of letters, from the note's top left corner.
+    private func lines(_ note: NoteWindowController) throws -> [CGPoint] {
+        note.content.layoutSubtreeIfNeeded()
+        let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+        let container = try XCTUnwrap(view.textContainer), origin = view.textContainerOrigin
+        view.layout.ensureLayout(for: container)
+        var result: [CGPoint] = []
+        view.layout.enumerateLineFragments(forGlyphRange: view.layout.glyphRange(for: container)) { fragment, _, _, glyphs, _ in
+            let letter = view.layout.location(forGlyphAt: glyphs.location)
+            let place = view.convert(NSPoint(x: origin.x + fragment.minX + letter.x, y: origin.y + fragment.minY), to: note.content)
+            result.append(CGPoint(x: place.x, y: note.content.bounds.height - place.y))
+        }
+        return result
+    }
+
+    private let styles = [
+        NoteStyle(theme: .notebook), NoteStyle(theme: .mac), NoteStyle(theme: .cartoon), NoteStyle(theme: .mac, padding: .extraLarge),
+        NoteStyle(theme: .realistic, padding: .small),
+    ]
+
+    func testTextIsIndentedBesideTheRibbonAndNotPushedDown() throws {
+        let text = "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+        let note = try note(label: nil)
+        controller.setText(text, for: note.id)
+        controller.changed()
         for style in styles {
             controller.preferences.noteStyle = style
-            controller.changed()
-            note.content.layoutSubtreeIfNeeded()
-            let top = note.content.bounds.height - note.content.scrollView.frame.maxY
-            let start = textView.textStart
-            XCTAssertGreaterThanOrEqual(start.x + start.y + top, note.content.ribbon?.inner ?? .infinity, "\(style)")
+            controller.change(note.id) { $0.label = nil }
+            let plain = try lines(note)
+            controller.change(note.id) { $0.label = "progress" }
+            let beside = try lines(note), inner = try XCTUnwrap(note.content.ribbon?.inner)
+            XCTAssertEqual(beside.map(\.y), plain.map(\.y), "\(style)")
+            for (line, old) in zip(beside, plain) {
+                XCTAssertGreaterThanOrEqual(line.x + line.y, inner, "\(style)")
+                // No further than needed.
+                XCTAssertLessThanOrEqual(line.x, max(old.x, inner + 12 - line.y) + 1, "\(style)")
+            }
+            XCTAssertEqual(beside.last?.x, plain.last?.x)
         }
+    }
+
+    func testALongFirstLineAndAPictureStayClearOfTheRibbon() throws {
+        let note = try note()
+        let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+        view.loadImage = { _ in NSImage(size: NSSize(width: 800, height: 200)) }
+        controller.setText("![](Images/a.png)\n" + String(repeating: "word ", count: 30), for: note.id)
+        controller.changed()
+        let inner = try XCTUnwrap(note.content.ribbon?.inner)
+        for line in try lines(note) { XCTAssertGreaterThanOrEqual(line.x + line.y, inner) }
+        let image = view.layout.imageRect(at: 0).offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
+        XCTAssertGreaterThan(image.width, 100)
+        XCTAssertLessThanOrEqual(image.maxX, view.bounds.width - 5)
     }
 
     func testASmallRingingNoteStillShowsText() throws {
