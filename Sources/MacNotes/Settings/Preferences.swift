@@ -14,6 +14,10 @@ final class Preferences {
     var noteStyle: NoteStyle { didSet { save(noteStyle, "noteStyle") } }
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
+    /// Global shortcuts. One that is missing is turned off.
+    var shortcuts: [ShortcutAction: Shortcut] {
+        didSet { save(Dictionary(uniqueKeysWithValues: shortcuts.map { ($0.key.rawValue, $0.value) }), "shortcuts") }
+    }
 
     init(defaults: UserDefaults) {
         func load<Value: Decodable>(_ key: String) -> Value? {
@@ -26,6 +30,13 @@ final class Preferences {
         noteStyle = load("noteStyle") ?? .standard
         newNoteColor = load("newNoteColor") ?? .yellow
         newNotePosition = load("newNotePosition") ?? .desktop
+        let stored: [String: Shortcut]? = load("shortcuts")
+        shortcuts = stored.flatMap(Self.valid) ?? ShortcutAction.defaults
+    }
+
+    private static func valid(_ stored: [String: Shortcut]) -> [ShortcutAction: Shortcut]? {
+        guard stored.values.allSatisfy(\.hasModifier) else { return nil }
+        return Dictionary(uniqueKeysWithValues: stored.compactMap { key, value in ShortcutAction(rawValue: key).map { ($0, value) } })
     }
 
     private func save(_ value: some Encodable, _ key: String) {

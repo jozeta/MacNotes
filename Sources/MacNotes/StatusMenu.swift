@@ -15,12 +15,13 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         statusItem.button?.image = image
         let menu = NSMenu()
         menu.delegate = self
+        menu.autoenablesItems = false
         statusItem.menu = menu
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(item("New Note", #selector(AppController.newNote(_:))))
+        menu.addItem(item("New Note", #selector(AppController.newNote(_:)), shortcut: .newNote))
         menu.addItem(item("New Note from Clipboard", #selector(AppController.newNoteFromClipboard(_:))))
         let shown = controller.store.notes(in: .onScreen)
         if !shown.isEmpty {
@@ -29,7 +30,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             for note in shown { menu.addItem(noteItem(note)) }
         }
         menu.addItem(.separator())
-        menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:))))
+        let toggle = item(
+            controller.allNotesAreHidden ? "Show All Notes" : "Hide All Notes", #selector(AppController.toggleAllNotes(_:)),
+            shortcut: .hideAll)
+        toggle.isEnabled = !shown.isEmpty
+        menu.addItem(toggle)
+        menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:)), shortcut: .library))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
         menu.addItem(item("About MacNotes", #selector(AppController.showAbout(_:))))
@@ -39,6 +45,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = controller
+        return item
+    }
+
+    /// Shows the global shortcut beside the item.
+    private func item(_ title: String, _ action: Selector, shortcut: ShortcutAction) -> NSMenuItem {
+        let item = item(title, action)
+        if let shortcut = controller.preferences.shortcuts[shortcut], let key = shortcut.character {
+            item.keyEquivalent = key.lowercased()
+            item.keyEquivalentModifierMask = shortcut.flags
+        }
         return item
     }
 

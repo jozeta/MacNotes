@@ -11,6 +11,8 @@ All notable changes to MacNotes are listed here, newest first.
 - Markdown is styled while you type, with checkboxes you can click.
 - Four themes (Mac, Realistic, Cartoon and Notebook), font, text size and shadow for all notes, in a Settings window.
 - Drag the bottom right corner of a note to resize it. The text keeps its size.
+- Hide All Notes, and global shortcuts for new note (⌃⇧N), hide or show all (⌃⇧H) and library (⌃⇧L). They can be
+  changed or turned off in Settings.
 - Settings for word wrap (on by default) and for the default colour of new notes, which can be any colour.
 - A notes library with search, hidden notes and the trash. Press ⌘F in a note to search all of them.
 

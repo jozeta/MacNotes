@@ -5,7 +5,9 @@ import SwiftUI
 /// The settings window, with a toolbar tab per page like other Mac apps.
 @MainActor
 enum SettingsWindow {
-    static func make(preferences: Preferences, notesFolder: URL, chooseColor: @escaping () -> Void) -> NSWindow {
+    static func make(
+        preferences: Preferences, hotKeys: HotKeys, notesFolder: URL, chooseColor: @escaping () -> Void
+    ) -> NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
         func add(_ title: String, _ symbol: String, _ view: some View) {
@@ -19,6 +21,8 @@ enum SettingsWindow {
         }
         add("General", "gearshape", GeneralSettings(preferences: preferences, notesFolder: notesFolder))
         add("Note Style", "paintbrush", StyleSettings(preferences: preferences, chooseColor: chooseColor))
+        let recorder = ShortcutRecorder(preferences: preferences, hotKeys: hotKeys)
+        add("Shortcuts", "keyboard", ShortcutSettings(preferences: preferences, recorder: recorder))
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference

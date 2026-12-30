@@ -147,7 +147,7 @@ All Notes, Notes Library, Settings, About, Quit.
   turned off, and must not need the Accessibility permission. Settings shows an error for a clash within MacNotes,
   with an enabled system shortcut, or when macOS refuses it. A clash with another app cannot always be detected.
 - **Hide All** is temporary: the notes still count as on screen, and come back with Show All or at the next start. A
-  note created or opened meanwhile appears on its own **(call)**.
+  note created or opened meanwhile appears on its own, and the next press still brings back the rest **(call)**.
 - A new note opens near the pointer's screen centre, slightly offset from the last one **(call)**.
 
 ## Library

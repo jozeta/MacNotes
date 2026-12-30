@@ -14,6 +14,7 @@ enum MainMenu {
         ]))
         main.addItem(submenu("File", [
             item("New Note", #selector(AppController.newNote(_:)), "n"),
+            item("Hide or Show All Notes", #selector(AppController.toggleAllNotes(_:)), ""),
             item("Notes Library…", #selector(AppController.showLibrary(_:)), ""),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Note Menu", #selector(NoteWindowController.showNoteMenu(_:)), "m", [.command, .option]),

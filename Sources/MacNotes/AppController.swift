@@ -10,7 +10,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var libraryWindow: NSWindow?
     private lazy var library = LibraryModel(store: store, actions: self)
     private let folder: URL
-    private var windows: [String: NoteWindowController] = [:]
+    private(set) var windows: [String: NoteWindowController] = [:]
     private var statusMenu: StatusMenu?
     private var watcher: FolderWatcher?
     private var saveTimer: Timer?
@@ -18,7 +18,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var alarmTimer: Timer?
     private var trashTimer: Timer?
     private var ringing: Set<String> = []
-    private let alarmSound = NSSound(named: "Glass")
+    var alarmSound = NSSound(named: "Glass")
+    private let hotKeys = HotKeys()
+    /// On screen, but out of sight until Show All or the next start.
+    private var hiddenForNow: Set<String> = []
     private let colors = ColorChooser()
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
@@ -35,6 +38,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         guard loadNotes() else { return NSApp.terminate(nil) }
         statusMenu = StatusMenu(controller: self)
         preferences.onChange = { [weak self] in self?.applyPreferences() }
+        hotKeys.onPress = { [weak self] in self?.run($0) }
         applyPreferences()
         emptyOldTrash()
         trashTimer = Timer.scheduledTimer(withTimeInterval: 86400, repeats: true) { [weak self] _ in
@@ -98,6 +102,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             // Changing it sends the app to the back, with the settings the user is looking at.
             if settingsWindow?.isVisible == true { DispatchQueue.main.async { self.showSettings(nil) } }
         }
+        hotKeys.update(preferences.shortcuts)
         changed()
     }
 
@@ -109,7 +114,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @objc func showSettings(_ sender: Any?) {
         let window = settingsWindow ?? SettingsWindow.make(
-            preferences: preferences, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
+            preferences: preferences, hotKeys: hotKeys, notesFolder: folder.appending(path: "Notes", directoryHint: .isDirectory),
             chooseColor: { [weak self] in self?.chooseDefaultColor() })
         settingsWindow = window
         NSApp.activate()
@@ -150,6 +155,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// Shows a note and puts the cursor in it.
     func open(_ id: String) {
         store.show(id)
+        hiddenForNow.remove(id)
         changed()
         NotePanel.mayTakeFocus = true
         windows[id]?.focus()
@@ -227,6 +233,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func updateWindows() {
         let shown = store.notes.filter { $0.state == .onScreen }
         let ids = Set(shown.map(\.id))
+        hiddenForNow.formIntersection(ids)
         for (id, window) in windows where !ids.contains(id) {
             windows[id] = nil
             window.close()
@@ -240,8 +247,8 @@ final class AppController: NSObject, NSApplicationDelegate {
                     ?? FramePlacement.newNote(on: screens.first ?? .zero, after: nil)
                 let window = NoteWindowController(note: note, frame: frame, controller: self)
                 windows[note.id] = window
-                window.showWithoutFocus()
             }
+            windows[note.id]?.setVisible(!hiddenForNow.contains(note.id))
         }
     }
 
@@ -249,6 +256,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func checkAlarms() {
         let due = Set(store.dueAlarms)
         due.forEach(store.show)
+        hiddenForNow.subtract(due)
         updateWindows()
         if due.isEmpty {
             alarmSound?.stop()
@@ -299,6 +307,26 @@ final class AppController: NSObject, NSApplicationDelegate {
         for window in windows.values { window.moveOntoAScreen() }
     }
 
+}
+
+// MARK: Hide All and global shortcuts
+
+extension AppController {
+    var allNotesAreHidden: Bool { !hiddenForNow.isEmpty }
+
+    /// Temporary: the notes still count as on screen.
+    @objc func toggleAllNotes(_ sender: Any?) {
+        hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
+        updateWindows()
+    }
+
+    private func run(_ action: ShortcutAction) {
+        switch action {
+        case .newNote: newNote()
+        case .hideAll: toggleAllNotes(nil)
+        case .library: showLibrary(nil)
+        }
+    }
 }
 
 // MARK: Menu actions

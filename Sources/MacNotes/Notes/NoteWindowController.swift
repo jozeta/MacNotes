@@ -43,7 +43,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Showing
 
     /// Behind nothing, but without taking the keyboard from the app in front.
-    func showWithoutFocus() { panel.orderFrontRegardless() }
+    func setVisible(_ visible: Bool) {
+        guard visible != panel.isVisible else { return }
+        if visible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+    }
 
     func focus() {
         panel.makeKeyAndOrderFront(nil)
