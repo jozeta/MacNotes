@@ -21,9 +21,12 @@ extension AppController {
     }
 
     static func notesStepBack(isActive: Bool, key: NSWindow?, windows: [NSWindow]) -> Bool {
-        isActive && !(key is NotePanel) && windows.contains {
-            $0.isVisible && $0.level == .normal && $0.styleMask.contains(.titled) && !($0 is NSPanel)
-        }
+        isActive && !(key is NotePanel) && windows.contains(where: isOwnWindow)
+    }
+
+    /// The settings, the library, the help and the update window.
+    private static func isOwnWindow(_ window: NSWindow) -> Bool {
+        window.isVisible && window.level == .normal && window.styleMask.contains(.titled) && !(window is NSPanel)
     }
 
     func setNotesStepBack(_ stepBack: Bool) {
@@ -35,7 +38,9 @@ extension AppController {
 
     /// A window that changes its level, or is shown, comes in front of the others there.
     func keepUsedWindowInFront() {
-        guard areNotesBack, let window = NSApp.keyWindow, !(window is NotePanel) else { return }
-        window.orderFront(nil)
+        guard areNotesBack else { return }
+        // The keyboard may be in the colour panel, which was opened from the settings.
+        NSApp.orderedWindows.first(where: Self.isOwnWindow)?.orderFront(nil)
+        if let window = NSApp.keyWindow, !(window is NotePanel) { window.orderFront(nil) }
     }
 }

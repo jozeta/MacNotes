@@ -126,6 +126,20 @@ final class NoteRibbonTests: XCTestCase {
         }
     }
 
+    func testAnEmptyLineBesideTheRibbonStaysWhereItIs() throws {
+        let text = "Buy\n\nTvättstugebokningarna"
+        let note = try note(size: CGSize(width: 200, height: 240), label: nil)
+        controller.setText(text, for: note.id)
+        controller.changed()
+        let plain = try lines(note)
+        controller.change(note.id) {
+            $0.label = "progress"
+            $0.setAlarm(.now + 90000)
+        }
+        let beside = try lines(note)
+        XCTAssertEqual(beside[1].y, plain[1].y)
+    }
+
     func testTheCursorIsNotUnderTheRibbonInAScrolledNote() throws {
         let note = try note(), view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
         controller.setText((1...40).map { "line \($0)" }.joined(separator: "\n"), for: note.id)

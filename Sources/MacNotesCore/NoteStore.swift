@@ -296,7 +296,9 @@ public final class NoteStore {
             report(.unreadableFile(id + ".md"))
             return
         }
-        notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.position, color: note.color))
+        // It does not follow the app of the note.
+        let position = note.isOnTopForApp ? .desktop : note.position
+        notes.append(Note(id: id, text: text, created: now(), modified: now(), state: .hidden, position: position, color: note.color))
         knownContents[id] = outside.data
         libraryIsUnsaved = true
     }
@@ -312,6 +314,7 @@ extension NoteStore {
         let copy = create(text: original.text, color: original.color, position: original.position)
         update(copy.id) {
             $0.app = original.app
+            $0.isOnTopForApp = original.isOnTopForApp
             $0.group = original.group
             $0.label = original.label
         }

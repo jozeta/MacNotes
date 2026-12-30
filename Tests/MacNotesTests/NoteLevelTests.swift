@@ -192,6 +192,31 @@ final class NoteLevelTests: XCTestCase {
         XCTAssertEqual(note.window?.level, .floating)
     }
 
+    func testTheSettingsStayInFrontOfNotesThatStepBack() throws {
+        let (id, note) = try note(.onTop), panel = try XCTUnwrap(note.window)
+        let settings = NSWindow(
+            contentRect: CGRect(x: 60, y: 60, width: 120, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+        settings.isReleasedWhenClosed = false
+        settings.orderFrontRegardless()
+        defer { settings.close() }
+        func isInFront() throws -> Bool {
+            // Not NSApp.orderedWindows, which leaves out panels.
+            let windows = try XCTUnwrap(NSWindow.windowNumbers(options: [])).map(\.intValue)
+            return try XCTUnwrap(windows.firstIndex(of: settings.windowNumber)) < XCTUnwrap(windows.firstIndex(of: panel.windowNumber))
+        }
+        XCTAssertFalse(try isInFront())
+        controller.setNotesStepBack(true)
+        XCTAssertTrue(try isInFront(), "also when the settings do not have the keyboard")
+        controller.store.setAlarm(.now - 1, for: id)
+        controller.changed()
+        XCTAssertFalse(try isInFront(), "it rings")
+        controller.store.dismissAlarm(id)
+        controller.changed()
+        XCTAssertTrue(try isInFront(), "a note that is no longer raised must not land in front")
+        controller.setNotesStepBack(false)
+        XCTAssertFalse(try isInFront())
+    }
+
     func testANoteGoesBackToTheDesktopWhenItNoLongerFollowsAnApp() throws {
         let (id, note) = try note(.desktop)
         func position() -> PositionMode? { controller.store.notes.first { $0.id == id }?.position }

@@ -90,7 +90,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// it is opened from elsewhere, or rings. Other notes are in front while they are used.
     private func updateLevel() {
         guard note.position == .desktop else {
-            return panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack)
+            let old = panel.level
+            panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack)
+            if panel.level != old { controller.keepUsedWindowInFront() }
+            return
         }
         if isRinging { isInFront = true }
         panel.apply(position: .desktop, raised: isInFront)
@@ -155,8 +158,12 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
             $0.position = position
             $0.isOnTopForApp = false
         }
-        guard position == .desktop, isEdited else { return }
-        // Gives the keyboard back: the note may now be behind the window of another app.
+        if position == .desktop { giveKeyboardBack() }
+    }
+
+    /// The note may now be behind the window of another app.
+    func giveKeyboardBack() {
+        guard isEdited else { return }
         panel.orderOut(nil)
         panel.orderFrontRegardless()
     }

@@ -49,8 +49,9 @@ final class NoteTextContainer: NSTextContainer {
         guard let storage = layoutManager?.textStorage, index < storage.length,
               storage.attribute(.noteImage, at: index, effectiveRange: nil) == nil else { return 0 }
         let text = storage.string as NSString
-        // More than fits on any line beside the ribbon.
-        let range = NSRange(location: index, length: min(200, storage.length - index))
+        // More than fits on any line beside the ribbon, but not of the next paragraph.
+        let paragraph = text.paragraphRange(for: NSRange(location: index, length: 0))
+        let range = NSRange(location: index, length: min(200, NSMaxRange(paragraph) - index))
         let tokenizer = CFStringTokenizerCreate(nil, text, CFRange(range), kCFStringTokenizerUnitLineBreak, nil)
         var end = index, width: CGFloat = 0
         // Markdown symbols that are not shown have no width: go on to the word after them.

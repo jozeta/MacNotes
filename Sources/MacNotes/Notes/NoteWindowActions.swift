@@ -79,17 +79,19 @@ extension NoteWindowController {
         let app = sender.representedObject as? FollowedApp
         // Still visible until the next change of app, to see what was chosen.
         controller.visibility.open(id)
+        let goesToDesktop = app == nil && note.isOnTopForApp
         controller.change(id) {
             $0.app = app
             // Below all windows, the app itself would cover the note.
             if app != nil, $0.position == .desktop {
                 $0.position = .onTop
                 $0.isOnTopForApp = true
-            } else if app == nil, $0.isOnTopForApp {
+            } else if goesToDesktop {
                 $0.position = .desktop
                 $0.isOnTopForApp = false
             }
         }
+        if goesToDesktop { giveKeyboardBack() }
     }
 
     @objc func setGroup(_ sender: NSMenuItem) {

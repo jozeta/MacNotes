@@ -26,6 +26,10 @@ final class NoteStoreConflictTests: XCTestCase {
         for reloadFirst in [true, false] {
             let fixture = StoreFixture(self), (store, id) = try saved("a", fixture)
             store.setText("mine", for: id)
+            store.update(id) {
+                $0.position = .onTop
+                $0.isOnTopForApp = true
+            }
             try fixture.write("outside", id)
             if reloadFirst { store.reloadChangedFiles() }
             store.flush()
@@ -33,6 +37,7 @@ final class NoteStoreConflictTests: XCTestCase {
             let other = try XCTUnwrap(store.notes.first { $0.id != id })
             XCTAssertEqual(other.text, "outside")
             XCTAssertEqual(other.state, .hidden)
+            XCTAssertEqual(other.position, .desktop, "it does not follow the app")
             XCTAssertEqual(store.notes.count, 2)
             XCTAssertEqual(try fixture.read(id), "mine")
             XCTAssertEqual(try fixture.read(other.id), "outside")

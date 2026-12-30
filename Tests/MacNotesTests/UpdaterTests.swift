@@ -118,6 +118,21 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path), ["MacNotes.app"])
     }
 
+    func testTheUpdateWindowIsInFrontOnlyUntilAnotherWindowIsUsed() async throws {
+        try XCTSkipIf(NSApp?.isActive ?? false)
+        try publish("0.2.0")
+        let updater = updater(), shown = UpdateWindow(updater: updater)
+        await updater.check(byUser: false)
+        let window = try XCTUnwrap(shown.window)
+        defer { window.close() }
+        XCTAssertEqual(window.level, .floating)
+        let settings = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        settings.isReleasedWhenClosed = false
+        defer { settings.close() }
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settings)
+        XCTAssertEqual(window.level, .normal)
+    }
+
     func testNothingUnexpectedIsInstalled() async throws {
         let attempts: [(String, () throws -> Void)] = [
             ("another key", { try self.publish("0.2.0", key: Curve25519.Signing.PrivateKey()) }),

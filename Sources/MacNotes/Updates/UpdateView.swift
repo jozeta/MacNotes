@@ -70,12 +70,14 @@ struct UpdateView: View {
 @MainActor
 final class UpdateWindow: NSObject, NSWindowDelegate {
     private let updater: Updater
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
 
     init(updater: Updater) {
         self.updater = updater
         super.init()
         updater.onChange = { [weak self] in self?.update() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(ownWindowIsUsed(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
     }
 
     func checkNow() {
@@ -103,7 +105,12 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
         if NSApp.isActive { window?.makeKeyAndOrderFront(nil) } else { window?.orderFrontRegardless() }
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { window?.level = .normal }
+    /// From then on it is a window like the others, and must not cover the one that is used.
+    @objc private func ownWindowIsUsed(_ notification: Notification) {
+        guard let used = notification.object as? NSWindow, !(used is NotePanel), let window, window.level != .normal else { return }
+        window.level = .normal
+        used.orderFront(nil)
+    }
 
     func windowWillClose(_ notification: Notification) {
         window = nil

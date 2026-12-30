@@ -118,6 +118,7 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(note, first.notes[0])
         XCTAssertEqual(first.duplicate(id)?.group, .work)
         XCTAssertEqual(first.duplicate(id)?.label, "urgent")
+        XCTAssertEqual(first.duplicate(id)?.isOnTopForApp, true)
         let json = try String(contentsOf: fixture.library, encoding: .utf8).replacingOccurrences(of: "\"work\"", with: "\"later\"")
         try Data(json.utf8).write(to: fixture.library)
         let later = try fixture.loadedStore()
