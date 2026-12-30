@@ -47,12 +47,15 @@ extension NoteTests {
         XCTAssertEqual(plain.title, "2 * 3 * 4 snake_case_name")
     }
 
+    /// Compared with reading the whole line, not with the clock: some computers are slow.
     func testTheTitleOfAVeryLongLineIsFast() {
-        let start = Date()
-        let note = Note(id: "a", text: String(repeating: "**a** ", count: 100_000), created: .now, modified: .now)
+        let line = String(repeating: "**a** ", count: 100_000), clock = ContinuousClock()
+        let note = Note(id: "a", text: line, created: .now, modified: .now)
+        let whole = clock.measure { _ = Note.plain(line) }
+        let title = clock.measure { _ = note.title }
         XCTAssertTrue(note.title.hasPrefix("a a a"))
         XCTAssertLessThan(note.title.count, 500)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+        XCTAssertLessThan(title * 3, whole)
     }
 
     func testTheTitleOfALongLinkOrBoldLineHasNoSymbols() {
