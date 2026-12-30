@@ -12,6 +12,9 @@ jobs:
   test:
     runs-on: macos-15
     timeout-minutes: 20
+    env:
+      # The runner's default is an older Swift than the one the app is built with.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - run: swift --version

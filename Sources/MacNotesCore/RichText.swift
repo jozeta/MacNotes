@@ -159,7 +159,9 @@ public enum RichText {
         guard let first = text.firstIndex(where: { !$0.isWhitespace }), let last = text.lastIndex(where: { !$0.isWhitespace }) else {
             return text
         }
-        return text[..<first] + open + text[first...last] + close + text[text.index(after: last)...]
+        let end = text.index(after: last)
+        let before = String(text[..<first]), middle = String(text[first..<end]), after = String(text[end...])
+        return before + open + middle + close + after
     }
 
     // MARK: From Markdown
