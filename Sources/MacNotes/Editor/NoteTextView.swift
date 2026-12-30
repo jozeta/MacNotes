@@ -3,8 +3,11 @@ import MacNotesCore
 
 /// The text of a note: plain Markdown, styled while you type.
 final class NoteTextView: NSTextView {
-    /// With the 5 points that text always has at its sides, this gives the note's margin.
-    static let inset = NSSize(width: NoteContentView.margin - 5, height: 4)
+    /// Text always has 5 points at its sides. At the top, the strip with the buttons already gives some room, and at the
+    /// bottom the note adds the rest.
+    static func inset(for padding: NotePadding) -> NSSize {
+        NSSize(width: padding.points - 5, height: max(0, padding.points - 14))
+    }
 
     var onTextChange: ((String) -> Void)?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
@@ -32,7 +35,7 @@ final class NoteTextView: NSTextView {
         autoresizingMask = [.width]
         isVerticallyResizable = true
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        textContainerInset = Self.inset
+        textContainerInset = Self.inset(for: style.padding)
         isRichText = false
         importsGraphics = false
         usesFontPanel = false
@@ -57,41 +60,14 @@ final class NoteTextView: NSTextView {
     func apply(style: NoteStyle, color: RGB) {
         self.style = style
         self.color = color
+        textContainerInset = Self.inset(for: style.padding)
         layout.roundCheckboxes = style.theme == .mac
         layout.fixedLineHeight = style.theme == .notebook ? lineHeight : nil
         insertionPointColor = textColorForStyle
         typingAttributes = baseAttributes
         restyle(NSRange(location: 0, length: length))
         if isHorizontallyResizable == style.wrapsText { updateWordWrap() }
-    }
-
-    private func updateWordWrap() {
-        guard let textContainer else { return }
-        let wraps = style.wrapsText
-        isHorizontallyResizable = !wraps
-        autoresizingMask = wraps ? [.width] : []
-        textContainer.widthTracksTextView = wraps
-        enclosingScrollView?.hasHorizontalScroller = !wraps
-        if wraps {
-            setFrameSize(NSSize(width: enclosingScrollView?.contentSize.width ?? minSize.width, height: frame.height))
-            textContainer.size.width = frame.width - 2 * textContainerInset.width
-            scroll(.zero)
-        } else {
-            textContainer.size.width = .greatestFiniteMagnitude
-        }
-        sizeToFit()
-    }
-
-    /// Makes the view at least this large, and exactly this wide if the text wraps. It grows by itself, but does not
-    /// become narrower by itself.
-    func fill(_ size: NSSize) {
-        minSize = size
-        if style.wrapsText, frame.width != size.width { setFrameSize(NSSize(width: size.width, height: frame.height)) }
-        sizeToFit()
-        guard !style.wrapsText, let textContainer else { return }
-        layout.ensureLayout(for: textContainer)
-        let used = layout.usedRect(for: textContainer).width + 2 * textContainerInset.width
-        setFrameSize(NSSize(width: max(size.width, used.rounded(.up)), height: frame.height))
+        if minSize.width > 0 { fill(minSize) }
     }
 
     func replaceTextFromDisk(_ text: String) {
@@ -303,6 +279,39 @@ final class NoteTextView: NSTextView {
             return element
         }
         return checkboxElements
+    }
+}
+
+// MARK: Size
+
+extension NoteTextView {
+    private func updateWordWrap() {
+        guard let textContainer else { return }
+        let wraps = style.wrapsText
+        isHorizontallyResizable = !wraps
+        autoresizingMask = wraps ? [.width] : []
+        textContainer.widthTracksTextView = wraps
+        enclosingScrollView?.hasHorizontalScroller = !wraps
+        if wraps {
+            setFrameSize(NSSize(width: enclosingScrollView?.contentSize.width ?? minSize.width, height: frame.height))
+            textContainer.size.width = frame.width - 2 * textContainerInset.width
+            scroll(.zero)
+        } else {
+            textContainer.size.width = .greatestFiniteMagnitude
+        }
+        sizeToFit()
+    }
+
+    /// Makes the view at least this large, and exactly this wide if the text wraps. It grows by itself, but does not
+    /// become narrower by itself.
+    func fill(_ size: NSSize) {
+        minSize = size
+        if style.wrapsText, frame.width != size.width { setFrameSize(NSSize(width: size.width, height: frame.height)) }
+        sizeToFit()
+        guard !style.wrapsText, let textContainer else { return }
+        layout.ensureLayout(for: textContainer)
+        let used = layout.usedRect(for: textContainer).width + 2 * textContainerInset.width
+        setFrameSize(NSSize(width: max(size.width, used.rounded(.up)), height: frame.height))
     }
 }
 

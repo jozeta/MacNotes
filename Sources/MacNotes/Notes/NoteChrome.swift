@@ -100,14 +100,13 @@ final class RingingBar: NSStackView {
 
 /// A note's content: paper, strip, text, and a message when saving fails.
 final class NoteContentView: NSView {
-    /// Between the text and the edge of the paper.
-    static let margin: CGFloat = 18
-
     let strip = NoteStrip()
     let scrollView = NSScrollView()
     private let paperView = PaperView()
     let ringingBar = RingingBar()
     let resizeHandle = ResizeHandle()
+    /// Long text stops here rather than at the edge.
+    private var bottomMargin: NSLayoutConstraint?
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
     private var isHovered = false { didSet { updateButtons() } }
     var isFocused = false { didSet { updateButtons() } }
@@ -137,11 +136,11 @@ final class NoteContentView: NSView {
         addSubview(stack)
         resizeHandle.translatesAutoresizingMaskIntoConstraints = false
         addSubview(resizeHandle)
+        let bottomMargin = bottomAnchor.constraint(equalTo: stack.bottomAnchor)
+        self.bottomMargin = bottomMargin
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            // Long text stops here rather than at the edge.
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -(Self.margin - NoteTextView.inset.height)),
+            stack.topAnchor.constraint(equalTo: topAnchor), bottomMargin,
             strip.heightAnchor.constraint(equalToConstant: FramePlacement.stripHeight),
             strip.widthAnchor.constraint(equalTo: stack.widthAnchor),
             ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -155,12 +154,14 @@ final class NoteContentView: NSView {
         problemLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         updateButtons()
+        apply(NotePaper(theme: .mac, color: .yellow), padding: .medium)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func apply(_ paper: NotePaper) {
+    func apply(_ paper: NotePaper, padding: NotePadding) {
+        bottomMargin?.constant = padding.points - NoteTextView.inset(for: padding).height
         paperView.paper = paper
         strip.setTint(paper.textColor.withAlphaComponent(0.7))
         resizeHandle.tint = paper.textColor.withAlphaComponent(0.5)

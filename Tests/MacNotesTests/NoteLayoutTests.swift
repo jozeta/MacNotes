@@ -38,11 +38,33 @@ final class NoteLayoutTests: XCTestCase {
             for width in [400.0, 300, 220, 160, 350] {
                 resize(width, 240)
                 XCTAssertEqual(textView.frame.width, width, "\(theme)")
-                XCTAssertGreaterThanOrEqual(textRect().minX, NoteContentView.margin)
-                XCTAssertLessThanOrEqual(textRect().maxX, width - NoteContentView.margin)
+                XCTAssertGreaterThanOrEqual(textRect().minX, NotePadding.medium.points)
+                XCTAssertLessThanOrEqual(textRect().maxX, width - NotePadding.medium.points)
                 textView.scrollRangeToVisible(NSRange(location: textView.string.utf16.count, length: 0))
                 XCTAssertEqual(content.scrollView.contentView.bounds.minX, 0)
             }
+        }
+    }
+
+    func testPaddingMovesTheTextAwayFromEveryEdge() {
+        textView.replaceTextFromDisk(String(repeating: "yes the menubar icon is visible ", count: 60))
+        for theme in ThemeID.allCases {
+            var tops: [CGFloat] = []
+            for padding in NotePadding.allCases + [.medium] {
+                let style = NoteStyle(theme: theme, padding: padding)
+                textView.apply(style: style, color: .yellow)
+                content.apply(NotePaper(theme: theme, color: .yellow), padding: padding)
+                for width in [160.0, 400] {
+                    resize(width, 240)
+                    XCTAssertEqual(textView.frame.width, width)
+                    XCTAssertGreaterThanOrEqual(textRect().minX, padding.points)
+                    XCTAssertLessThanOrEqual(textRect().maxX, width - padding.points)
+                    let visible = content.scrollView.convert(content.scrollView.bounds, to: content)
+                    XCTAssertGreaterThanOrEqual(visible.minY + textView.textContainerInset.height, padding.points)
+                }
+                tops.append(240 - textRect().maxY)
+            }
+            XCTAssertEqual(tops.dropLast(), tops.dropLast().sorted()[...], "more padding, more room at the top")
         }
     }
 

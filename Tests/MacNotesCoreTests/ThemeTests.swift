@@ -62,9 +62,10 @@ final class ThemeTests: XCTestCase {
 
     func testTextWrapsUnlessTurnedOffAlsoInSettingsSavedBeforeTheOption() throws {
         XCTAssertTrue(NoteStyle.standard.wrapsText)
+        XCTAssertEqual(NoteStyle.standard.padding, .medium)
         let old = Data(#"{"theme":"cartoon","fontSize":18,"shadow":"light"}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: old), NoteStyle(theme: .cartoon, fontSize: 18, shadow: .light))
-        let off = NoteStyle(wrapsText: false)
+        let off = NoteStyle(wrapsText: false, padding: .large)
         XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: JSONEncoder().encode(off)), off)
     }
 

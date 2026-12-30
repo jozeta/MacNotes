@@ -141,7 +141,7 @@ as backgrounds are not planned.
 ## Menu bar and shortcuts
 
 The menu: New Note, New Note from Clipboard, the notes on screen (click brings one forward), Hide All Notes / Show
-All Notes, Notes Library, Settings, About, Quit.
+All Notes, Notes Library, Settings, Markdown Help, About, Quit.
 
 - Global shortcuts: ⌃⇧N new note, ⌃⇧H hide or show all, ⌃⇧L library. They can be changed or
   turned off, and must not need the Accessibility permission. Settings shows an error for a clash within MacNotes,
@@ -173,6 +173,7 @@ colour, a search field and a + button.
 | General | Position of new notes | Stuck to the desktop |
 | Note Style | Theme, font, text size, shadow (all notes) | Mac, theme's font, 14 pt, medium |
 | Note Style | Word wrap (all notes); when off, a note scrolls sideways | On |
+| Note Style | Padding around the text: small, medium, large or extra large (all notes) | Medium |
 | Note Style | Default colour, for new notes: a preset or any other | Yellow |
 | Shortcuts | The three global shortcuts | As above |
 | About | Version, licence | - |

@@ -8,6 +8,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     let preferences: Preferences
     private var settingsWindow: NSWindow?
     private var libraryWindow: NSWindow?
+    private var helpWindow: NSWindow?
     private lazy var library = LibraryModel(store: store, actions: self)
     private let folder: URL
     private(set) var windows: [String: NoteWindowController] = [:]
@@ -343,6 +344,13 @@ extension AppController: LibraryActions {
 
     @objc func openNoteFromMenu(_ sender: NSMenuItem) {
         if let id = sender.representedObject as? String { open(id) }
+    }
+
+    @objc func showMarkdownHelp(_ sender: Any?) {
+        let window = helpWindow ?? MarkdownHelp.makeWindow()
+        helpWindow = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc func showAbout(_ sender: Any?) {

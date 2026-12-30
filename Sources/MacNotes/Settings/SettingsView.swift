@@ -118,6 +118,12 @@ private struct StyleSettings: View {
                     Text("Strong").tag(ShadowStrength.strong)
                 }
                 .pickerStyle(.segmented)
+                Picker("Padding", selection: $preferences.noteStyle.padding) {
+                    Text("Small").tag(NotePadding.small)
+                    Text("Medium").tag(NotePadding.medium)
+                    Text("Large").tag(NotePadding.large)
+                    Text("Extra Large").tag(NotePadding.extraLarge)
+                }
                 Toggle("Word wrap", isOn: $preferences.noteStyle.wrapsText)
             }
             Section {

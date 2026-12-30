@@ -35,6 +35,9 @@ enum MainMenu {
             item("Italic", #selector(NoteTextView.toggleItalic(_:)), "i"),
             item("Tick or Clear Checkbox", #selector(NoteTextView.toggleCheckbox(_:)), "\r"),
         ]))
+        main.addItem(submenu("Help", [
+            item("Markdown Help", #selector(AppController.showMarkdownHelp(_:)), ""),
+        ]))
         return main
     }
 

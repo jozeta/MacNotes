@@ -1,0 +1,37 @@
+import AppKit
+import MacNotesCore
+import XCTest
+@testable import MacNotes
+
+@MainActor
+final class MarkdownHelpTests: XCTestCase {
+    /// The help must not promise anything the editor does not do.
+    func testEveryExampleIsStyledAsPromised() {
+        XCTAssertEqual(Set(MarkdownHelp.examples.map(\.name)).count, MarkdownHelp.examples.count)
+        for example in MarkdownHelp.examples {
+            let kinds = MarkdownStyler.spans(in: example.markdown).map(\.kind)
+            XCTAssertTrue(kinds.contains(example.kind), "\(example.name): \(kinds)")
+        }
+    }
+
+    func testEverySupportedStyleIsExplained() {
+        let kinds = MarkdownHelp.examples.map(\.kind)
+        for kind in [
+            MarkdownSpan.Kind.heading(1), .heading(2), .heading(3), .bold, .italic, .strikethrough, .code, .bullet, .number,
+            .checkbox(false), .checkbox(true), .link("https://example.com"),
+        ] {
+            XCTAssertTrue(kinds.contains(kind), "\(kind)")
+        }
+    }
+
+    func testTheKeysAreTheOnesInTheMenus() throws {
+        func item(_ title: String, in menu: NSMenu) -> NSMenuItem? {
+            menu.items.lazy.compactMap { $0.title == title ? $0 : $0.submenu.flatMap { item(title, in: $0) } }.first
+        }
+        let menu = MainMenu.make()
+        for (title, key) in [("Bold", "b"), ("Italic", "i"), ("Tick or Clear Checkbox", "\r"), ("Search Notes", "f")] {
+            XCTAssertEqual(try XCTUnwrap(item(title, in: menu)).keyEquivalent, key)
+        }
+        XCTAssertNotNil(item("Markdown Help", in: menu))
+    }
+}

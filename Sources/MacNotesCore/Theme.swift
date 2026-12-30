@@ -34,6 +34,20 @@ public struct RGB: Codable, Hashable, Sendable {
     }
 }
 
+/// The space between a note's text and its edges.
+public enum NotePadding: String, Codable, CaseIterable, Sendable {
+    case small, medium, large, extraLarge
+
+    public var points: Double {
+        switch self {
+        case .small: 10
+        case .medium: 18
+        case .large: 28
+        case .extraLarge: 40
+        }
+    }
+}
+
 /// How all notes look, apart from their colour.
 public struct NoteStyle: Codable, Equatable, Sendable {
     public static let fontSizes = 10.0...36.0
@@ -46,16 +60,18 @@ public struct NoteStyle: Codable, Equatable, Sendable {
     public var shadow: ShadowStrength
     /// Off: long lines stay on one line, and the note scrolls sideways.
     public var wrapsText: Bool
+    public var padding: NotePadding
 
     public init(
         theme: ThemeID = .mac, fontName: String? = nil, fontSize: Double = 14, shadow: ShadowStrength = .medium,
-        wrapsText: Bool = true
+        wrapsText: Bool = true, padding: NotePadding = .medium
     ) {
         self.theme = theme
         self.fontName = fontName
         self.fontSize = Self.clamped(fontSize)
         self.shadow = shadow
         self.wrapsText = wrapsText
+        self.padding = padding
     }
 
     public init(from decoder: Decoder) throws {
@@ -65,7 +81,8 @@ public struct NoteStyle: Codable, Equatable, Sendable {
             fontName: try values.decodeIfPresent(String.self, forKey: .fontName),
             fontSize: try values.decode(Double.self, forKey: .fontSize),
             shadow: try values.decode(ShadowStrength.self, forKey: .shadow),
-            wrapsText: try values.decodeIfPresent(Bool.self, forKey: .wrapsText) ?? true
+            wrapsText: try values.decodeIfPresent(Bool.self, forKey: .wrapsText) ?? true,
+            padding: try values.decodeIfPresent(NotePadding.self, forKey: .padding) ?? .medium
         )
     }
 

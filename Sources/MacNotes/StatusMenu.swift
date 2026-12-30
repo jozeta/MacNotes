@@ -38,6 +38,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:)), shortcut: .library))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
+        menu.addItem(item("Markdown Help", #selector(AppController.showMarkdownHelp(_:))))
         menu.addItem(item("About MacNotes", #selector(AppController.showAbout(_:))))
         menu.addItem(item("Quit MacNotes", #selector(AppController.quit(_:)), key: "q"))
     }

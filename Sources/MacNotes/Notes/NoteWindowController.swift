@@ -75,7 +75,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
             shownStyle = style
             shownColor = note.color
             let paper = NotePaper(theme: style.theme, color: note.color)
-            content.apply(paper)
+            content.apply(paper, padding: style.padding)
             panel.shadowPanel.update(paper: paper, strength: style.shadow)
             textView.apply(style: style, color: note.color)
         }
