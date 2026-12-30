@@ -78,32 +78,28 @@ struct NoteRibbon: Equatable {
     func draw() {
         let base = NSColor(color)
         func mixed(_ amount: CGFloat, _ other: NSColor) -> NSColor { base.blended(withFraction: amount, of: other) ?? base }
-        mixed(0.5, .black).setFill()
+        mixed(0.4, .black).setFill()
         curl.fill()
 
         let front = front
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
-        shadow.shadowBlurRadius = 6
-        shadow.shadowOffset = NSSize(width: 2, height: -3)
-        shadow.shadowColor = .black.withAlphaComponent(0.4)
+        shadow.shadowBlurRadius = 5
+        shadow.shadowOffset = NSSize(width: 1, height: -2)
+        shadow.shadowColor = .black.withAlphaComponent(0.28)
         shadow.set()
         base.setFill()
         front.fill()
         NSGraphicsContext.restoreGraphicsState()
 
-        // Satin: light falls on the upper edge, and on the bends.
+        // Matt, like cotton tape: one flat colour, and only a soft shade where it bends around the edge.
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         front.addClip()
-        let start = NSPoint(x: Self.outer / 2, y: Self.outer / 2), end = NSPoint(x: inner / 2, y: inner / 2)
-        NSGradient(colors: [mixed(0.1, .white), base, mixed(0.14, .black)])?
-            .draw(from: start, to: end, options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation])
-        let shine = NSGradient(colorsAndLocations: (.black.withAlphaComponent(0.3), 0), (.white.withAlphaComponent(0.28), 0.3),
-                               (.white.withAlphaComponent(0), 1))
-        let over = Self.overhang, length = over * 4.5
-        shine?.draw(in: NSRect(x: -over, y: 0, width: length, height: inner + 3 * over), angle: 0)
-        shine?.draw(in: NSRect(x: 0, y: -over, width: inner + 3 * over, height: length), angle: 90)
+        let shade = NSGradient(starting: .black.withAlphaComponent(0.2), ending: .black.withAlphaComponent(0))
+        let over = Self.overhang, length = over * 2.2
+        shade?.draw(in: NSRect(x: -over, y: 0, width: length, height: inner + 3 * over), angle: 0)
+        shade?.draw(in: NSRect(x: 0, y: -over, width: inner + 3 * over, height: length), angle: 90)
     }
 
     // MARK: Text
