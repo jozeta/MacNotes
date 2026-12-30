@@ -1,0 +1,253 @@
+import Foundation
+
+public struct MarkdownSpan: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case heading(Int), bold, italic, strikethrough, code, link(String)
+        /// Characters that only mark up the text, hidden while the cursor is on another line.
+        case symbol
+        /// List markers are always shown.
+        case bullet, number
+        /// The whole "- [ ]".
+        case checkbox(Bool)
+        /// The text after a ticked checkbox.
+        case doneItem
+    }
+
+    /// UTF-16 offsets into the whole text, as NSTextView counts them.
+    public let range: NSRange
+    public let kind: Kind
+
+    public init(range: NSRange, kind: Kind) {
+        self.range = range
+        self.kind = kind
+    }
+}
+
+public enum MarkdownStyler {
+    /// The styled parts of the lines that `range` touches, or of the whole text. No style crosses a line break.
+    public static func spans(in text: String, range: NSRange? = nil) -> [MarkdownSpan] {
+        let string = text as NSString
+        var position = 0
+        var end = string.length
+        if let range {
+            guard range.location <= string.length, NSMaxRange(range) <= string.length else { return [] }
+            let lines = string.lineRange(for: range)
+            position = lines.location
+            end = NSMaxRange(lines)
+        }
+        var spans: [MarkdownSpan] = []
+        while position < end {
+            var next = 0
+            var contentsEnd = 0
+            string.getLineStart(nil, end: &next, contentsEnd: &contentsEnd, for: NSRange(location: position, length: 0))
+            var units = [unichar](repeating: 0, count: contentsEnd - position)
+            string.getCharacters(&units, range: NSRange(location: position, length: units.count))
+            var line = LineParser(units: units, offset: position)
+            line.parse()
+            spans += line.spans
+            position = next
+        }
+        return spans
+    }
+}
+
+private enum Unit {
+    static let space = unichar(32), tab = unichar(9), hash = unichar(35), star = unichar(42), plus = unichar(43)
+    static let minus = unichar(45), dot = unichar(46), underscore = unichar(95), tilde = unichar(126)
+    static let backtick = unichar(96), backslash = unichar(92), openBracket = unichar(91), closeBracket = unichar(93)
+    static let openParenthesis = unichar(40), closeParenthesis = unichar(41)
+
+    static func isBlank(_ unit: unichar) -> Bool { unit == space || unit == tab }
+    static func isDigit(_ unit: unichar) -> Bool { (48...57).contains(unit) }
+    static func isPunctuation(_ unit: unichar) -> Bool {
+        (33...47).contains(unit) || (58...64).contains(unit) || (91...96).contains(unit) || (123...126).contains(unit)
+    }
+    static func isWord(_ unit: unichar) -> Bool {
+        Unicode.Scalar(unit).map { CharacterSet.alphanumerics.contains($0) } ?? false
+    }
+}
+
+/// Parses one line. Failed searches are remembered, so that a line full of unfinished symbols stays fast.
+private struct LineParser {
+    private struct Delimiter: Hashable { let unit: unichar, count: Int }
+
+    let units: [unichar]
+    let offset: Int
+    private(set) var spans: [MarkdownSpan] = []
+    /// Escaped characters and everything in code: never symbols.
+    private var literal: [Bool]
+    /// Where each code part starts, and its closing backtick.
+    private var codeEnds: [Int: Int] = [:]
+
+    init(units: [unichar], offset: Int) {
+        self.units = units
+        self.offset = offset
+        literal = Array(repeating: false, count: units.count)
+        findLiterals()
+    }
+
+    mutating func parse() {
+        parseInline(parseLineStart()..<units.count)
+    }
+
+    private mutating func add(_ kind: MarkdownSpan.Kind, _ range: Range<Int>) {
+        spans.append(MarkdownSpan(range: NSRange(location: offset + range.lowerBound, length: range.count), kind: kind))
+    }
+
+    private mutating func findLiterals() {
+        let lastBacktick = units.lastIndex(of: Unit.backtick) ?? -1
+        var index = 0
+        while index < units.count {
+            if units[index] == Unit.backslash, index + 1 < units.count, Unit.isPunctuation(units[index + 1]) {
+                literal[index] = true
+                literal[index + 1] = true
+                index += 2
+            } else if units[index] == Unit.backtick, index + 1 < lastBacktick, units[index + 1] != Unit.backtick,
+                      let end = units[(index + 1)...].firstIndex(of: Unit.backtick) {
+                codeEnds[index] = end
+                for inside in index...end { literal[inside] = true }
+                index = end + 1
+            } else {
+                index += units[index] == Unit.backtick ? run(at: index, end: units.count) : 1
+            }
+        }
+    }
+
+    /// Handles a heading or list marker, and returns where the rest of the line starts.
+    private mutating func parseLineStart() -> Int {
+        let level = run(of: Unit.hash, at: 0)
+        if (1...6).contains(level), level < units.count, units[level] == Unit.space {
+            add(.heading(level), level + 1..<units.count)
+            add(.symbol, 0..<level + 1)
+            return level + 1
+        }
+        guard let start = units.firstIndex(where: { !Unit.isBlank($0) }) else { return units.count }
+        if [Unit.minus, Unit.star, Unit.plus].contains(units[start]), isSpace(at: start + 1) {
+            return parseBullet(at: start)
+        }
+        let digits = units[start...].prefix(while: Unit.isDigit).count
+        if (1...9).contains(digits), start + digits < units.count, units[start + digits] == Unit.dot, isSpace(at: start + digits + 1) {
+            add(.number, start..<start + digits + 1)
+            return start + digits + 2
+        }
+        return start
+    }
+
+    private mutating func parseBullet(at start: Int) -> Int {
+        let end = start + 5
+        guard end <= units.count, units[start + 2] == Unit.openBracket, units[start + 4] == Unit.closeBracket,
+              end == units.count || units[end] == Unit.space,
+              let mark = Unicode.Scalar(units[start + 3]), " xX".unicodeScalars.contains(mark) else {
+            add(.bullet, start..<start + 1)
+            return start + 2
+        }
+        let done = mark != " "
+        add(.checkbox(done), start..<end)
+        let rest = min(end + 1, units.count)
+        if done, rest < units.count { add(.doneItem, rest..<units.count) }
+        return rest
+    }
+
+    private mutating func parseInline(_ range: Range<Int>) {
+        var failed: Set<Delimiter> = []
+        var closeBracket = -1
+        var linksFailed = false
+        var index = range.lowerBound
+        while index < range.upperBound {
+            let unit = units[index]
+            if let end = codeEnds[index] {
+                add(.code, index + 1..<end)
+                addSymbols(index..<index + 1, end..<end + 1)
+                index = end + 1
+            } else if literal[index] {
+                index += 1
+            } else if unit == Unit.openBracket, !linksFailed {
+                if closeBracket <= index {
+                    closeBracket = nextUnit(Unit.closeBracket, from: index + 1, to: range.upperBound) ?? range.upperBound
+                }
+                if closeBracket == range.upperBound { linksFailed = true }
+                index = parseLink(at: index, closeBracket: closeBracket, end: range.upperBound, linksFailed: &linksFailed) ?? index + 1
+            } else if [Unit.star, Unit.underscore, Unit.tilde].contains(unit) {
+                index = parseEmphasis(at: index, in: range, failed: &failed)
+            } else {
+                index += 1
+            }
+        }
+    }
+
+    private mutating func parseLink(at index: Int, closeBracket: Int, end: Int, linksFailed: inout Bool) -> Int? {
+        guard closeBracket > index + 1, closeBracket + 1 < end, units[closeBracket + 1] == Unit.openParenthesis else { return nil }
+        let start = closeBracket + 2
+        guard let close = nextUnit(Unit.closeParenthesis, from: start, to: end) else {
+            linksFailed = true
+            return nil
+        }
+        guard close > start, !units[start..<close].contains(where: Unit.isBlank) else { return nil }
+        add(.link(String(decoding: units[start..<close], as: UTF16.self)), index + 1..<closeBracket)
+        addSymbols(index..<index + 1, closeBracket..<close + 1)
+        parseInline(index + 1..<closeBracket)
+        return close + 1
+    }
+
+    /// Returns where to go on: after the styled part, or after the symbols if they style nothing.
+    private mutating func parseEmphasis(at index: Int, in range: Range<Int>, failed: inout Set<Delimiter>) -> Int {
+        let unit = units[index]
+        let count = run(at: index, end: range.upperBound)
+        let start = index + count
+        let delimiter = Delimiter(unit: unit, count: count)
+        guard count <= 3, unit != Unit.tilde || count == 2, start < range.upperBound, !Unit.isBlank(units[start]),
+              unit != Unit.underscore || index == 0 || !Unit.isWord(units[index - 1]), !failed.contains(delimiter) else { return start }
+        guard let close = closing(delimiter, from: start, to: range.upperBound) else {
+            failed.insert(delimiter)
+            return start
+        }
+        if unit == Unit.tilde {
+            add(.strikethrough, start..<close)
+        } else {
+            if count >= 2 { add(.bold, start..<close) }
+            if count != 2 { add(.italic, start..<close) }
+        }
+        addSymbols(index..<start, close..<close + count)
+        parseInline(start..<close)
+        return close + count
+    }
+
+    /// Where the closing symbols start. In a longer run they are its last ones, so that `**a *b***` works.
+    private func closing(_ delimiter: Delimiter, from start: Int, to end: Int) -> Int? {
+        var index = start + 1
+        while index < end {
+            guard units[index] == delimiter.unit, !literal[index] else {
+                index += 1
+                continue
+            }
+            let count = run(at: index, end: end)
+            let after = index + count
+            let fits = count == delimiter.count || (count == 3 && delimiter.unit != Unit.tilde)
+            if fits, !Unit.isBlank(units[index - 1]),
+               delimiter.unit != Unit.underscore || after >= units.count || !Unit.isWord(units[after]) {
+                return after - delimiter.count
+            }
+            index = after
+        }
+        return nil
+    }
+
+    private mutating func addSymbols(_ open: Range<Int>, _ close: Range<Int>) {
+        add(.symbol, open)
+        add(.symbol, close)
+    }
+
+    private func isSpace(at index: Int) -> Bool { index < units.count && units[index] == Unit.space }
+
+    private func nextUnit(_ unit: unichar, from start: Int, to end: Int) -> Int? {
+        var index = start
+        while index < end {
+            if units[index] == unit, !literal[index] { return index }
+            index += 1
+        }
+        return nil
+    }
+
+    private func run(at index: Int, end: Int) -> Int { units[index..<end].prefix { $0 == units[index] }.count }
+    private func run(of unit: unichar, at index: Int) -> Int { units[index...].prefix { $0 == unit }.count }
+}

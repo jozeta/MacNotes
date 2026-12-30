@@ -35,23 +35,33 @@ public struct Note: Identifiable, Equatable, Sendable {
         self.style = style
     }
 
-    public var title: String { plainLines.first ?? "New note" }
+    public var title: String { plainLines(1).first ?? "New note" }
 
-    /// The text after the title, on one line.
-    public var excerpt: String { plainLines.dropFirst().joined(separator: " ") }
+    /// The first few lines after the title, on one line.
+    public var excerpt: String { plainLines(6).dropFirst().joined(separator: " ") }
 
     public var progress: (done: Int, total: Int)? {
-        let boxes = lines.compactMap { $0.wholeMatch(of: Self.checkbox)?.output.1 }
-        return boxes.isEmpty ? nil : (boxes.filter { $0 != " " }.count, boxes.count)
+        let boxes = MarkdownStyler.spans(in: text).compactMap { span -> Bool? in
+            if case .checkbox(let done) = span.kind { done } else { nil }
+        }
+        return boxes.isEmpty ? nil : (boxes.filter { $0 }.count, boxes.count)
     }
 
-    private var lines: [Substring] { text.split(whereSeparator: \.isNewline) }
-
-    /// The lines that say something, without their heading or list marker.
-    private var plainLines: [String] {
-        lines.map { $0.replacing(Self.lineMarker, with: "").trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    /// The first lines that say something, without Markdown symbols and list markers.
+    private func plainLines(_ limit: Int) -> [String] {
+        var result: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) where result.count < limit {
+            let plain = NSMutableString(string: String(line))
+            let marks = MarkdownStyler.spans(in: String(line)).filter { span in
+                switch span.kind {
+                case .symbol, .bullet, .number, .checkbox: true
+                default: false
+                }
+            }
+            for mark in marks.sorted(by: { $0.range.location > $1.range.location }) { plain.deleteCharacters(in: mark.range) }
+            let trimmed = plain.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty { result.append(trimmed) }
+        }
+        return result
     }
-
-    nonisolated(unsafe) private static let checkbox = #/\s*[-*+] \[([ xX])\](?: .*)?/#
-    nonisolated(unsafe) private static let lineMarker = #/^\s*(?:#{1,6} |(?:[-*+]|\d+\.) (?:\[[ xX]\](?: |$))?)/#
 }

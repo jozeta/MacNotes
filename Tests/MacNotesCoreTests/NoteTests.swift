@@ -33,3 +33,17 @@ final class NoteTests: XCTestCase {
         XCTAssertEqual(note("a").style, .standard)
     }
 }
+
+extension NoteTests {
+    func testTitleAndExcerptLeaveOutInlineSymbols() {
+        let styled = Note(
+            id: "a", text: "**Call** the `garage`, [map](https://a.se)\n1. ~~Buy~~ *milk*", created: .distantPast, modified: .distantPast)
+        XCTAssertEqual(styled.title, "Call the garage, map")
+        XCTAssertEqual(styled.excerpt, "Buy milk")
+    }
+
+    func testTitleKeepsSymbolsThatAreNotMarkdown() {
+        let plain = Note(id: "a", text: "2 * 3 * 4 snake_case_name", created: .distantPast, modified: .distantPast)
+        XCTAssertEqual(plain.title, "2 * 3 * 4 snake_case_name")
+    }
+}
