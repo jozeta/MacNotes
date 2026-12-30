@@ -150,4 +150,68 @@ final class NoteLevelTests: XCTestCase {
         XCTAssertFalse(panel.isClick(event(.leftMouseDown, in: normal.window)))
         XCTAssertFalse(panel.isClick(nil))
     }
+
+    // MARK: The app's own windows
+
+    private func window(_ isVisible: Bool = true) -> NSWindow {
+        final class Fake: NSWindow {
+            var shows = true
+            override var isVisible: Bool { shows }
+        }
+        let window = Fake(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.shows = isVisible
+        return window
+    }
+
+    func testNotesStepBackOnlyWhileAnotherWindowOfTheAppIsUsed() throws {
+        let note = try note(.onTop).window, settings = window()
+        func stepBack(_ isActive: Bool, _ key: NSWindow?, _ windows: [NSWindow]) -> Bool {
+            AppController.notesStepBack(isActive: isActive, key: key, windows: windows)
+        }
+        let panel = try XCTUnwrap(note.window as? NotePanel)
+        XCTAssertTrue(stepBack(true, settings, [panel, panel.shadowPanel, settings]))
+        XCTAssertFalse(stepBack(true, panel, [panel, settings]), "the note is used")
+        XCTAssertFalse(stepBack(false, nil, [panel, settings]), "another app is used")
+        XCTAssertFalse(stepBack(true, nil, [panel, panel.shadowPanel, window(false)]), "there is no such window")
+    }
+
+    func testANoteOnTopIsBehindTheSettingsWhileTheyAreUsed() throws {
+        let (id, note) = try note(.onTop)
+        XCTAssertEqual(note.window?.level, .floating)
+        controller.setNotesStepBack(true)
+        XCTAssertEqual(note.window?.level, .normal)
+        XCTAssertEqual((note.window as? NotePanel)?.shadowPanel.level, .normal)
+        controller.store.setAlarm(.now - 1, for: id)
+        controller.changed()
+        XCTAssertEqual(note.window?.level, .floating, "it rings")
+        controller.store.dismissAlarm(id)
+        controller.changed()
+        XCTAssertEqual(note.window?.level, .normal)
+        controller.setNotesStepBack(false)
+        XCTAssertEqual(note.window?.level, .floating)
+    }
+
+    func testANoteGoesBackToTheDesktopWhenItNoLongerFollowsAnApp() throws {
+        let (id, note) = try note(.desktop)
+        func position() -> PositionMode? { controller.store.notes.first { $0.id == id }?.position }
+        func choose(_ app: FollowedApp?) {
+            let item = NSMenuItem()
+            item.representedObject = app
+            note.setApp(item)
+        }
+        let mail = FollowedApp(bundleID: "com.apple.mail", name: "Mail"), notes = FollowedApp(bundleID: "com.apple.Notes", name: "Notes")
+        choose(mail)
+        XCTAssertEqual(position(), .onTop)
+        choose(notes)
+        choose(nil)
+        XCTAssertEqual(position(), .desktop)
+
+        choose(mail)
+        let item = NSMenuItem()
+        item.representedObject = PositionMode.onTop
+        note.setPosition(item)
+        choose(nil)
+        XCTAssertEqual(position(), .onTop, "the user chose it")
+    }
 }

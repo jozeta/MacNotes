@@ -48,7 +48,7 @@ swiftlint           # if installed (brew install swiftlint)
   `library.json` for the rest (new properties must be optional).
   Development runs use a separate folder, never the real notes.
 - `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
-- The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`.
+- The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`. `NoteTextContainer` leads the text around it.
 - Pasted HTML is read by `HTMLReader`, never with WebKit or `NSAttributedString(html:)`, which load remote images.
 - Never lose text: atomic writes, keep both versions on a conflict, hiding is not deleting.
 

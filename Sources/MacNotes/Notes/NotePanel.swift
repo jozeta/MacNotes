@@ -31,9 +31,10 @@ final class NotePanel: NSPanel {
     private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
     /// A raised note is in front of everything, whatever its position: while it is being edited, or rings.
-    func apply(position: PositionMode, raised: Bool) {
+    /// `stepsBack` is for a window of this app that is used now.
+    func apply(position: PositionMode, raised: Bool, stepsBack: Bool = false) {
         let level: NSWindow.Level = switch position {
-        case .onTop: .floating
+        case .onTop: stepsBack && !raised ? .normal : .floating
         case .normal: raised ? .floating : .normal
         case .desktop: raised ? .floating : Self.desktopLevel
         }

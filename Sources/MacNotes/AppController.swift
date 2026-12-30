@@ -27,6 +27,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private(set) lazy var images = NoteImageCache(store: store)
     let colors = ColorChooser()
     let places = NotePlaces()
+    /// Whether notes on top are behind the other windows of this app for now.
+    var areNotesBack = false
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
 
@@ -63,6 +65,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(checkAlarms), name: .NSSystemClockDidChange, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
+        followOwnWindows()
         places.start() // again: the displays may have changed while the notes were read
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }

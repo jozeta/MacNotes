@@ -108,6 +108,7 @@ final class NoteFeaturesTests: XCTestCase {
         first.update(id) {
             $0.isFolded = true
             $0.isPinned = true
+            $0.isOnTopForApp = true
             $0.app = FollowedApp(bundleID: "com.apple.mail", name: "Mail")
             $0.group = .work
             $0.label = "urgent"

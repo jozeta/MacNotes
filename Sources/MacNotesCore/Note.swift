@@ -53,6 +53,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var isPinned = false
     /// Shown only while this app is in front.
     public var app: FollowedApp?
+    /// It is on top only because it follows an app, and goes back to the desktop when it no longer does.
+    public var isOnTopForApp = false
     public var group: NoteGroup?
     /// The id of a `NoteLabel`. It may have been deleted since.
     public var label: String?

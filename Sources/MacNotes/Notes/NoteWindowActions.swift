@@ -82,7 +82,13 @@ extension NoteWindowController {
         controller.change(id) {
             $0.app = app
             // Below all windows, the app itself would cover the note.
-            if app != nil, $0.position == .desktop { $0.position = .onTop }
+            if app != nil, $0.position == .desktop {
+                $0.position = .onTop
+                $0.isOnTopForApp = true
+            } else if app == nil, $0.isOnTopForApp {
+                $0.position = .desktop
+                $0.isOnTopForApp = false
+            }
         }
     }
 

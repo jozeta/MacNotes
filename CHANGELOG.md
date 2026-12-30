@@ -8,6 +8,9 @@ All notable changes to MacNotes are listed here, newest first.
 
 - A label no longer pushes the text of a note down. The lines beside the ribbon are indented instead.
 - The ribbon is matt instead of shiny.
+- Notes that are always on top no longer cover the settings, the library, the update window and other windows of MacNotes while you
+  use them.
+- A note that was put on top because it follows an app goes back to the desktop when you choose Any App again.
 
 ## 0.3.0 (2026-12-30)
 

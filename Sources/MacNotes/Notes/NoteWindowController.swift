@@ -68,7 +68,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// Behind nothing, but without taking the keyboard from the app in front.
     func setVisible(_ visible: Bool) {
         guard visible != panel.isVisible else { return }
-        if visible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        guard visible else { return panel.orderOut(nil) }
+        panel.orderFrontRegardless()
+        controller.keepUsedWindowInFront()
     }
 
     func focus() {
@@ -87,7 +89,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// A note stuck to the desktop stays below the windows of all apps, also when it is clicked. It comes in front only when
     /// it is opened from elsewhere, or rings. Other notes are in front while they are used.
     private func updateLevel() {
-        guard note.position == .desktop else { return panel.apply(position: note.position, raised: isRinging || isInUse) }
+        guard note.position == .desktop else {
+            return panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack)
+        }
         if isRinging { isInFront = true }
         panel.apply(position: .desktop, raised: isInFront)
         guard isInFront, !isInUse, !isRinging else { return }
@@ -147,7 +151,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     @objc func setPosition(_ sender: NSMenuItem) {
         guard let position = sender.representedObject as? PositionMode else { return }
         isInFront = false
-        controller.change(id) { $0.position = position }
+        controller.change(id) {
+            $0.position = position
+            $0.isOnTopForApp = false
+        }
         guard position == .desktop, isEdited else { return }
         // Gives the keyboard back: the note may now be behind the window of another app.
         panel.orderOut(nil)

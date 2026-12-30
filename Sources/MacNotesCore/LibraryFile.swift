@@ -22,7 +22,7 @@ struct LibraryFile: Codable {
         let snoozedUntil: Date?
         let alarmRepeat: String?
         let alarmMinutes: Int?
-        let isFolded, isPinned: Bool?
+        let isFolded, isPinned, isOnTopForApp: Bool?
         let app: FollowedApp?
         let group: String?
         let label: String?
@@ -44,6 +44,7 @@ struct LibraryFile: Codable {
             alarmMinutes = note.alarmMinutes
             isFolded = note.isFolded ? true : nil
             isPinned = note.isPinned ? true : nil
+            isOnTopForApp = note.isOnTopForApp ? true : nil
             app = note.app
             group = note.group?.rawValue
             label = note.label
@@ -64,6 +65,7 @@ struct LibraryFile: Codable {
             note.isFolded = isFolded ?? false
             note.isPinned = isPinned ?? false
             note.app = app
+            note.isOnTopForApp = isOnTopForApp ?? false
             note.group = group.flatMap(NoteGroup.init)
             note.label = label
             return note

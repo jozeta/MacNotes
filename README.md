@@ -34,6 +34,7 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 ### 0.3.1
 
 - **Labels take less room:** the text starts at the top and goes around the ribbon, which is now matt
+- **Settings and updates in front:** notes that are always on top step behind the windows of MacNotes while you use them
 
 ### 0.3.0
 

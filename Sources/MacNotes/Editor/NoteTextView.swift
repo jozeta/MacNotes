@@ -31,7 +31,7 @@ final class NoteTextView: NSTextView {
 
     init(size: CGSize) {
         let storage = NSTextStorage()
-        let container = NSTextContainer(size: NSSize(width: size.width, height: .greatestFiniteMagnitude))
+        let container = NoteTextContainer(size: NSSize(width: size.width, height: .greatestFiniteMagnitude))
         container.widthTracksTextView = true
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)

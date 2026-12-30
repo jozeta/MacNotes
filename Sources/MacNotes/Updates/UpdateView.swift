@@ -93,6 +93,8 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
             new.styleMask = [.titled, .closable]
             new.isReleasedWhenClosed = false
             new.delegate = self
+            // Shown at the start, when another app is used: notes on top must not hide it.
+            if !NSApp.isActive { new.level = .floating }
             new.center()
             window = new
         }
@@ -100,6 +102,8 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
         // At the start it must not take the keyboard from what the user is doing.
         if NSApp.isActive { window?.makeKeyAndOrderFront(nil) } else { window?.orderFrontRegardless() }
     }
+
+    func windowDidBecomeKey(_ notification: Notification) { window?.level = .normal }
 
     func windowWillClose(_ notification: Notification) {
         window = nil

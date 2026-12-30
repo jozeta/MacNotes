@@ -104,6 +104,41 @@ final class NoteRibbonTests: XCTestCase {
         XCTAssertLessThanOrEqual(image.maxX, view.bounds.width - 5)
     }
 
+    func testALongWordGoesBelowTheRibbonInsteadOfBeingSplit() throws {
+        let note = try note(size: CGSize(width: 260, height: 240)), text = "# Tvättstugebokning\nappointments"
+        controller.change(note.id) { $0.setAlarm(.now + 90000) }
+        controller.setText(text, for: note.id)
+        controller.changed()
+        for theme in ThemeID.allCases {
+            controller.preferences.noteStyle = NoteStyle(theme: theme)
+            controller.changed()
+            controller.change(note.id) { $0.label = nil }
+            let alarm = note.note.alarm
+            controller.change(note.id) { $0.setAlarm(nil) }
+            XCTAssertEqual(try lines(note).count, 2, "\(theme): it fits on a whole line")
+            controller.change(note.id) {
+                $0.label = "progress"
+                $0.setAlarm(alarm)
+            }
+            XCTAssertEqual(try lines(note).count, 2, "\(theme)")
+            let inner = try XCTUnwrap(note.content.ribbon?.inner)
+            for line in try lines(note) { XCTAssertGreaterThanOrEqual(line.x + line.y, inner, "\(theme)") }
+        }
+    }
+
+    func testTheCursorIsNotUnderTheRibbonInAScrolledNote() throws {
+        let note = try note(), view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+        controller.setText((1...40).map { "line \($0)" }.joined(separator: "\n"), for: note.id)
+        controller.changed()
+        note.content.layoutSubtreeIfNeeded()
+        view.scrollRangeToVisible(NSRange(location: view.length, length: 0))
+        let place = (view.string as NSString).range(of: "line 15").location
+        view.scrollRangeToVisible(NSRange(location: place, length: 0))
+        let line = try lines(note)[14]
+        XCTAssertGreaterThanOrEqual(line.x + line.y, try XCTUnwrap(note.content.ribbon?.inner))
+        XCTAssertLessThan(line.y, note.content.bounds.height)
+    }
+
     func testASmallRingingNoteStillShowsText() throws {
         for padding in NotePadding.allCases {
             controller.preferences.noteStyle = NoteStyle(padding: padding)

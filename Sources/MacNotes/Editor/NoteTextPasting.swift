@@ -144,20 +144,30 @@ extension NoteTextView {
     /// Lets the lines at the top go around a slope that cuts off the top left corner of this view, this far along its
     /// sides. The other lines stay where they are.
     func leaveCorner(_ reach: CGFloat) {
-        guard let textContainer else { return }
+        guard let container = textContainer as? NoteTextContainer else { return }
+        container.coveredHeight = max(0, reach)
         // Every line has some space before its letters already.
-        let space = textContainer.lineFragmentPadding + (style.theme == .notebook ? 28 : 0)
+        let indent: CGFloat = style.theme == .notebook ? 28 : 0
+        let space = container.lineFragmentPadding + indent
         let reach = max(0, (reach - textContainerInset.width - textContainerInset.height - space).rounded(.up))
         guard reach != layout.cornerReach else { return }
         layout.cornerReach = reach
-        let corner = NSBezierPath()
-        corner.move(to: .zero)
-        corner.line(to: NSPoint(x: reach, y: 0))
-        corner.line(to: NSPoint(x: 0, y: reach))
-        corner.close()
-        textContainer.exclusionPaths = reach > 0 ? [corner] : []
+        container.leaveCorner(reach, indent: indent)
         needsDisplay = true
         if minSize.width > 0 { fill(minSize) }
+    }
+
+    /// Goes a little further up, so that a line at the top of a scrolled note is not under the ribbon.
+    override func scrollRangeToVisible(_ range: NSRange) {
+        super.scrollRangeToVisible(range)
+        guard let container = textContainer as? NoteTextContainer, container.coveredHeight > 0,
+              let clip = enclosingScrollView?.contentView, clip.bounds.minY > 0 else { return }
+        let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let line = layout.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: 0, dy: textContainerOrigin.y)
+        let top = max(0, line.minY - container.coveredHeight + textContainerInset.width + container.lineFragmentPadding)
+        guard top < clip.bounds.minY, line.maxY - top <= clip.bounds.height else { return }
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
+        enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
     /// Everything that is written, with its margins.
