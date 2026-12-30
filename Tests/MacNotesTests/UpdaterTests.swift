@@ -129,6 +129,10 @@ final class UpdaterTests: XCTestCase {
         let settings = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
         settings.isReleasedWhenClosed = false
         defer { settings.close() }
+        let popover = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        popover.isReleasedWhenClosed = false
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: popover)
+        XCTAssertEqual(window.level, .floating, "the alarm of a note is chosen")
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settings)
         XCTAssertEqual(window.level, .normal)
     }

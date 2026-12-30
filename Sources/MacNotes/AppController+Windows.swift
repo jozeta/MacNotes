@@ -16,18 +16,20 @@ extension AppController {
     /// Not at once: a window that closes is still visible, and the keyboard may be on its way to the next one.
     @objc private func ownWindowsChanged() {
         DispatchQueue.main.async { [weak self] in
-            self?.setNotesStepBack(Self.notesStepBack(isActive: NSApp.isActive, key: NSApp.keyWindow, windows: NSApp.windows))
+            guard let self else { return }
+            setNotesStepBack(Self.notesStepBack(
+                isActive: NSApp.isActive, key: NSApp.keyWindow, windows: NSApp.windows, colorsNote: colorNoteID != nil))
         }
     }
 
-    static func notesStepBack(isActive: Bool, key: NSWindow?, windows: [NSWindow]) -> Bool {
-        isActive && !(key is NotePanel) && windows.contains(where: isOwnWindow)
+    /// `colorsNote` is whether the colour panel is open for a note.
+    static func notesStepBack(isActive: Bool, key: NSWindow?, windows: [NSWindow], colorsNote: Bool) -> Bool {
+        let isNoteUsed = key is NotePanel || (colorsNote && key is NSColorPanel)
+        return isActive && !isNoteUsed && windows.contains { isMainWindow($0) && $0.isVisible && $0.level == .normal }
     }
 
-    /// The settings, the library, the help and the update window.
-    private static func isOwnWindow(_ window: NSWindow) -> Bool {
-        window.isVisible && window.level == .normal && window.styleMask.contains(.titled) && !(window is NSPanel)
-    }
+    /// The settings, the library, the help and the update window, but no panel or popover.
+    static func isMainWindow(_ window: NSWindow) -> Bool { window.styleMask.contains(.titled) && !(window is NSPanel) }
 
     func setNotesStepBack(_ stepBack: Bool) {
         guard stepBack != areNotesBack else { return }
@@ -40,7 +42,7 @@ extension AppController {
     func keepUsedWindowInFront() {
         guard areNotesBack else { return }
         // The keyboard may be in the colour panel, which was opened from the settings.
-        NSApp.orderedWindows.first(where: Self.isOwnWindow)?.orderFront(nil)
+        NSApp.orderedWindows.first { Self.isMainWindow($0) && $0.isVisible && $0.level == .normal }?.orderFront(nil)
         if let window = NSApp.keyWindow, !(window is NotePanel) { window.orderFront(nil) }
     }
 }

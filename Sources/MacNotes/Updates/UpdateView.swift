@@ -107,7 +107,8 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
 
     /// From then on it is a window like the others, and must not cover the one that is used.
     @objc private func ownWindowIsUsed(_ notification: Notification) {
-        guard let used = notification.object as? NSWindow, !(used is NotePanel), let window, window.level != .normal else { return }
+        guard let used = notification.object as? NSWindow, AppController.isMainWindow(used),
+              let window, window.level != .normal else { return }
         window.level = .normal
         used.orderFront(nil)
     }

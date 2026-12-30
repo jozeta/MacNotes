@@ -166,10 +166,14 @@ final class NoteLevelTests: XCTestCase {
 
     func testNotesStepBackOnlyWhileAnotherWindowOfTheAppIsUsed() throws {
         let note = try note(.onTop).window, settings = window()
-        func stepBack(_ isActive: Bool, _ key: NSWindow?, _ windows: [NSWindow]) -> Bool {
-            AppController.notesStepBack(isActive: isActive, key: key, windows: windows)
+        func stepBack(_ isActive: Bool, _ key: NSWindow?, _ windows: [NSWindow], colorsNote: Bool = false) -> Bool {
+            AppController.notesStepBack(isActive: isActive, key: key, windows: windows, colorsNote: colorsNote)
         }
         let panel = try XCTUnwrap(note.window as? NotePanel)
+        let colors = NSColorPanel.shared
+        XCTAssertTrue(stepBack(true, colors, [panel, settings]), "for the colour of a label")
+        XCTAssertFalse(stepBack(true, colors, [panel, settings], colorsNote: true), "the library behind other apps is not used")
+        XCTAssertTrue(stepBack(true, settings, [panel, settings], colorsNote: true))
         XCTAssertTrue(stepBack(true, settings, [panel, panel.shadowPanel, settings]))
         XCTAssertFalse(stepBack(true, panel, [panel, settings]), "the note is used")
         XCTAssertFalse(stepBack(false, nil, [panel, settings]), "another app is used")
