@@ -21,7 +21,7 @@ struct LabelSettings: View {
                         .disabled(preferences.labels.count >= NoteLabel.maximumCount)
                     Spacer()
                     Button("Restore Standard Labels") { preferences.restoreLabels() }
-                        .help("Brings back the standard labels as they were. Your own are kept.")
+                        .help("Brings back the standard labels as they were. Your own are kept, up to \(NoteLabel.maximumCount) in all.")
                 }
             }
         }
@@ -70,7 +70,15 @@ extension Preferences {
 
     func restoreLabels() {
         let own = labels.filter { label in !NoteLabel.standard.contains { $0.id == label.id } }
-        labels = NoteLabel.valid(NoteLabel.standard + own)
+        // Those that were deleted come back only as far as there is room.
+        let present = Set(labels.map(\.id))
+        var room = NoteLabel.maximumCount - labels.count
+        let standard = NoteLabel.standard.filter { label in
+            if present.contains(label.id) { return true }
+            room -= 1
+            return room >= 0
+        }
+        labels = standard + own
     }
 
     func label(_ id: String?) -> NoteLabel? { labels.first { $0.id == id } }

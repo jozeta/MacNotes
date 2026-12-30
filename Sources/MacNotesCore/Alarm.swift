@@ -33,12 +33,12 @@ public enum AlarmRepeat: String, CaseIterable, Sendable {
         }
     }
 
-    /// The first time after `now`, at the same time of day as `alarm`, or at `minutes` after midnight. Missed ones in
+    /// The first time after `now`, at the same time of day as `alarm`, or at `minutes` in the week. Missed ones in
     /// between are skipped.
     public func next(after now: Date, from alarm: Date, minutes: Int? = nil, calendar: Calendar = .current) -> Date? {
         var parts = calendar.dateComponents([.hour, .minute], from: alarm)
-        if let minutes { (parts.hour, parts.minute) = (minutes / 60, minutes % 60) }
-        if self == .weekly { parts.weekday = calendar.component(.weekday, from: alarm) }
+        if let minutes { (parts.hour, parts.minute) = (minutes / 60 % 24, minutes % 60) }
+        if self == .weekly { parts.weekday = minutes.map { $0 / 1440 + 1 } ?? calendar.component(.weekday, from: alarm) }
         var date = max(now, alarm)
         // Two days of the weekend at most, so this always ends.
         for _ in 0..<3 {
@@ -70,8 +70,8 @@ extension Note {
     /// A new time ends a snooze. Without an alarm nothing repeats.
     public mutating func setAlarm(_ date: Date?, calendar: Calendar = .current) {
         alarm = date
-        let parts = date.map { calendar.dateComponents([.hour, .minute], from: $0) }
-        alarmMinutes = parts.map { ($0.hour ?? 0) * 60 + ($0.minute ?? 0) }
+        let parts = date.map { calendar.dateComponents([.weekday, .hour, .minute], from: $0) }
+        alarmMinutes = parts.map { (($0.weekday ?? 1) - 1) * 1440 + ($0.hour ?? 0) * 60 + ($0.minute ?? 0) }
         snoozedUntil = nil
         if date == nil { alarmRepeat = nil }
     }

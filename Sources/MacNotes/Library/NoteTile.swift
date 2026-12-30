@@ -18,19 +18,19 @@ struct NoteTile: View {
                 if note.isPinned { Image(systemName: "pin.fill").font(.caption).accessibilityLabel("Pinned") }
             }
             if let progress = note.progress { Text("\(progress.done) of \(progress.total) done").font(.callout) }
-            Text(note.excerpt).font(.callout).lineLimit(note.progress == nil ? 3 : 2)
+            Text(note.excerpt).font(.callout).lineLimit((note.progress == nil ? 3 : 2) - (label == nil ? 0 : 1))
             Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                if let label {
-                    Text(label.title.uppercased()).fontWeight(.semibold).lineLimit(1)
-                        .foregroundStyle(NoteColors.textIsDark(on: label.color) ? Color.black : .white)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Color(nsColor: NSColor(label.color)), in: .rect(cornerRadius: 3))
-                        .accessibilityLabel("Label: \(label.title)")
-                }
-                Label(place.title, systemImage: place.symbol)
-                Spacer(minLength: 0)
-                if let alarm = note.ringsAt { Label(AlarmText.time(alarm), systemImage: "alarm").monospacedDigit() }
+            if let label {
+                Text(label.title.uppercased()).font(.caption).fontWeight(.semibold).lineLimit(1)
+                    .foregroundStyle(NoteColors.textIsDark(on: label.color) ? Color.black : .white)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Color(nsColor: NSColor(label.color)), in: .rect(cornerRadius: 3))
+                    .accessibilityLabel("Label: \(label.title)")
+            }
+            ViewThatFits(in: .horizontal) {
+                footer(showsPlace: true)
+                // With an alarm on another day there is only room for the symbol.
+                footer(showsPlace: false)
             }
             .font(.caption)
             .labelStyle(TightLabelStyle())
@@ -45,6 +45,19 @@ struct NoteTile: View {
         .padding(4)
         .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(.tint, lineWidth: isSelected ? 3 : 0) }
         .contentShape(.rect)
+    }
+
+    private func footer(showsPlace: Bool) -> some View {
+        HStack(spacing: 4) {
+            if showsPlace {
+                Label(place.title, systemImage: place.symbol)
+            } else {
+                Image(systemName: place.symbol).accessibilityLabel(place.title)
+            }
+            Spacer(minLength: 0)
+            if let alarm = note.ringsAt { Label(AlarmText.time(alarm), systemImage: "alarm").monospacedDigit() }
+        }
+        .lineLimit(1)
     }
 
     private var place: (title: String, symbol: String) {

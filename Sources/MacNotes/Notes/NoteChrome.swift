@@ -14,6 +14,9 @@ final class NoteStrip: NSView {
     var hidesOnTheRight = false {
         didSet {
             guard hidesOnTheRight != oldValue else { return }
+            // First out of both sides: a view that is moved while it is still in the other would be removed.
+            buttons.setViews([], in: .leading)
+            buttons.setViews([], in: .trailing)
             buttons.setViews(hidesOnTheRight ? [] : [hideButton], in: .leading)
             buttons.setViews(hidesOnTheRight ? [menuButton, hideButton] : [menuButton], in: .trailing)
         }
@@ -51,12 +54,14 @@ final class NoteStrip: NSView {
         if let title {
             if let ribbon, let name = ribbon.name {
                 let ink: NSColor = NoteColors.textIsDark(on: ribbon.color) ? .black : .white
+                // The title needs the room more, to tell notes apart.
+                let short = name.count > 12 ? name.prefix(11).trimmingCharacters(in: .whitespaces) + "…" : name
                 text.append(NSAttributedString(
-                    string: " \(name.uppercased()) ", attributes: [.backgroundColor: NSColor(ribbon.color), .foregroundColor: ink]))
+                    string: " \(short.uppercased()) ", attributes: [.backgroundColor: NSColor(ribbon.color), .foregroundColor: ink]))
                 text.append(NSAttributedString(string: "  "))
             }
-            if let alarm = ribbon?.alarm { text.append(NSAttributedString(string: "⏰ \(alarm)  ")) }
             text.append(NSAttributedString(string: title))
+            if let alarm = ribbon?.alarm { text.append(NSAttributedString(string: "  ⏰ \(alarm)")) }
         }
         let whole = NSRange(location: 0, length: text.length), paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
@@ -150,6 +155,12 @@ final class NoteContentView: NSView {
     private let ribbonRoom = NSView()
     private var ribbonHeight: NSLayoutConstraint?
     var ribbon: NoteRibbon? { didSet { if ribbon != oldValue { updateRibbon() } } }
+    var isRinging = false {
+        didSet {
+            ringingBar.isHidden = !isRinging
+            if isRinging != oldValue { updateRibbon() }
+        }
+    }
     /// Long text stops here rather than at the edge.
     private var bottomMargin: NSLayoutConstraint?
     private var margin: CGFloat = 0
@@ -244,7 +255,9 @@ final class NoteContentView: NSView {
         }
         // The first letter must be clear of the ribbon, which is a slope: text further to the right can start higher.
         let origin = textView.textStart
-        let room = ribbon.inner + 4 - origin.x - origin.y - FramePlacement.stripHeight
+        var room = ribbon.inner + 4 - origin.x - origin.y - FramePlacement.stripHeight
+        // The bar takes a part of the room, or a small note would show no text while it rings.
+        if isRinging { room -= ringingBar.fittingSize.height }
         ribbonRoom.isHidden = room <= 0
         ribbonHeight?.constant = max(0, room)
     }
@@ -252,7 +265,7 @@ final class NoteContentView: NSView {
     /// A click in the margin is meant for the text.
     override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
-        return hit === self || hit?.isDescendant(of: paperView) == true ? scrollView.documentView : hit
+        return hit === self || hit === ribbonRoom || hit?.isDescendant(of: paperView) == true ? scrollView.documentView : hit
     }
 
     /// The text fills the note, so that a click anywhere puts the cursor in it.

@@ -79,6 +79,15 @@ final class NotePasteboardTests: XCTestCase {
         }
     }
 
+    func testMarkersOfOtherAppsAreRemoved() {
+        let style = NSMutableParagraphStyle()
+        style.textLists = [NSTextList(markerFormat: .decimal, options: 0)]
+        for marker in ["1.", "(1)", "1.1.", "a)", "iv."] {
+            let lines = NotePasteboard.lines(NSAttributedString(string: "\t\(marker)\tScope", attributes: [.paragraphStyle: style]))
+            XCTAssertEqual(RichText.markdown(lines), "1. Scope", marker)
+        }
+    }
+
     func testNumbersGoOnAfterANestedItem() {
         let text = NotePasteboard.attributed(RichText.lines(markdown: "1. a\n  - b\n2. c")).string
         XCTAssertEqual(text, "\t1.\ta\n\t•\tb\n\t2.\tc")

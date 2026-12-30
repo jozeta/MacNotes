@@ -31,17 +31,23 @@ extension AppController {
 
 extension AppController {
     func newNote(from pasteboard: NSPasteboard) {
-        let data = NotePasteboard.images(from: pasteboard)
-        let images: [String]
-        do {
-            images = try data.map(store.addImage)
-        } catch {
+        let images = Self.adding(NotePasteboard.images(from: pasteboard), with: store.addImage)
+        if let problem = images.problem {
             NSApp.activate()
-            NoteWindowController.imageAlert(error).runModal()
-            return
+            NoteWindowController.imageAlert(problem).runModal()
+            guard !images.paths.isEmpty else { return }
         }
-        let text = images.map(NoteImages.markdown).joined(separator: "\n")
-        newNote(text: images.isEmpty ? NotePasteboard.text(from: pasteboard) ?? "" : text)
+        let text = images.paths.map(NoteImages.markdown).joined(separator: "\n")
+        newNote(text: images.paths.isEmpty ? NotePasteboard.text(from: pasteboard) ?? "" : text)
+    }
+
+    /// Those that could be added, and why another could not.
+    static func adding(_ data: [Data], with add: (Data) throws -> String) -> (paths: [String], problem: (any Error)?) {
+        var paths: [String] = [], problem: (any Error)?
+        for image in data {
+            do { paths.append(try add(image)) } catch { problem = error }
+        }
+        return (paths, problem)
     }
 
     /// The service "New MacNotes Note", for text that is selected in another app. The name is also in make-app.sh.

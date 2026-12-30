@@ -113,7 +113,7 @@ final class NoteImagesTests: XCTestCase {
         store.create(text: "![](\(used))", color: .yellow, position: .desktop)
         store.removeUnusedImages()
         XCTAssertNotNil(store.imageData(unused), "it may belong to a note that another Mac is still sending")
-        fixture.now += 2 * 86400
+        fixture.now = .now + 2 * 86400
         store.removeUnusedImages()
         XCTAssertNil(store.imageData(unused))
         XCTAssertNotNil(store.imageData(used))
@@ -128,7 +128,7 @@ final class NoteImagesTests: XCTestCase {
         let path = try first.addImage(image())
         let note = first.create(text: "![](\(path))", color: .yellow, position: .desktop)
         first.flush()
-        fixture.now += 2 * 86400
+        fixture.now = .now + 2 * 86400
         let file = fixture.files.appending(path: note.id + ".md"), away = fixture.files.appending(path: "away")
         try FileManager.default.moveItem(at: file, to: away)
 
@@ -151,6 +151,36 @@ final class NoteImagesTests: XCTestCase {
         fourth.removeUnusedImages()
         XCTAssertNil(fourth.imageData(path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: own.path), "the user put it there")
+    }
+
+    func testAnOldImageThatJustArrivedIsKept() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        fixture.now = .now
+        let path = try store.addImage(image())
+        let old = [FileAttributeKey.modificationDate: Date(timeIntervalSince1970: 0), .creationDate: Date(timeIntervalSince1970: 0)]
+        try FileManager.default.setAttributes(old, ofItemAtPath: fixture.files.appending(path: path).path)
+        store.removeUnusedImages()
+        XCTAssertNotNil(store.imageData(path))
+    }
+
+    func testAnImageThatIsTooLargeAfterConversionIsRefused() throws {
+        let side = 2000, bytes = side * side * 8
+        var noise = Data(count: bytes)
+        noise.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, bytes) }
+        let provider = try XCTUnwrap(CGDataProvider(data: noise as CFData))
+        let info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)
+        let picture = try XCTUnwrap(CGImage(
+            width: side, height: side, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: side * 8, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: info, provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        let tiff = NSMutableData()
+        let target = try XCTUnwrap(CGImageDestinationCreateWithData(tiff, UTType.tiff.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(target, picture, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(target))
+        let store = try StoreFixture(self).loadedStore()
+        do {
+            let path = try store.addImage(tiff as Data)
+            XCTAssertNotNil(store.imageData(path), "what is saved can be shown")
+        } catch { XCTAssertEqual(error as? NoteImages.Problem, .tooLarge) }
     }
 
     func testALargeUncompressedImageIsSavedSmaller() throws {

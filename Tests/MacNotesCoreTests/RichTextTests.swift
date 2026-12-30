@@ -31,6 +31,10 @@ final class RichTextTests: XCTestCase {
             ("<ol><li>one<br>more</li><li>two</li></ol><p>x</p><ol><li>new</li></ol>", "1. one\nmore\n2. two\nx\n1. new"),
             ("<ol start=\"4\"><li>four</li></ol>", "4. four"),
             ("<table><tr><td><p>a</p></td> <td><p><b>b</b></p></td></tr></table>", "a\t**b**"),
+            ("<table><tr><td><p>One <b>x</b>.</p><p>Two.</p>Three<br>Four</td></tr></table>", "One **x**.\nTwo.\nThree\nFour"),
+            ("<table><tr><td>a<br>b</td><td><b>c</b></td></tr></table>", "a b\t**c**"),
+            ("<table><tr><td>a<br>b<br>c<br>d</td><td><b>e</b></td></tr></table>", "a\nb\nc\nd\n**e**"),
+            ("<ul><li><code style=\"font-family: monospace\">npm test</code></li></ul>", "- `npm test`"),
             ("<table><tr><td></td><td> <b>b</b></td></tr></table>", "\t**b**"),
             ("<table><tr><td><ul><li>in a page</li></ul></td><td>side</td></tr></table>", "- in a page\nside"),
         ] {

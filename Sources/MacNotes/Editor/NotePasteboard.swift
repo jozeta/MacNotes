@@ -67,7 +67,8 @@ enum NotePasteboard {
                 line.level = (style?.textLists.count ?? 1) - 1
                 if list.isOrdered { line.number = text.itemNumber(in: list, at: position) }
                 // The marker can be part of the text, between tabs.
-                let marker = string.range(of: "^\t([^\\w\\s]|\\w{1,6}[.)]?)\t", options: .regularExpression, range: range)
+                let pattern = "^\t([^\\w\\s]|\\(?\\w{1,6}([.)]\\w{1,6})*[.)]?)\t"
+                let marker = string.range(of: pattern, options: .regularExpression, range: range)
                 if marker.location != NSNotFound { range = NSRange(location: NSMaxRange(marker), length: end - NSMaxRange(marker)) }
             }
             text.enumerateAttributes(in: range) { attributes, part, _ in

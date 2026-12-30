@@ -31,6 +31,10 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(preferences.labels, NoteLabel.standard + [own].compactMap { $0 })
         for _ in 0..<20 { preferences.addLabel() }
         XCTAssertEqual(preferences.labels.count, NoteLabel.maximumCount)
+        preferences.labels = (0..<11).map { NoteLabel(id: "own\($0)", name: "Own", color: .yellow) }
+        preferences.restoreLabels()
+        XCTAssertEqual(preferences.labels.filter { $0.id.hasPrefix("own") }.count, 11, "own labels are never dropped")
+        XCTAssertEqual(preferences.labels.count, NoteLabel.maximumCount)
         preferences.labels = []
         XCTAssertEqual(Preferences(defaults: defaults).labels, [], "deleting all is a choice")
     }

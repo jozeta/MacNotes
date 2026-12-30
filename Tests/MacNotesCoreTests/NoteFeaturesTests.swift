@@ -46,6 +46,18 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(note.alarm, night(29, 2, 30))
     }
 
+    func testAWeeklyAlarmKeepsItsDayInAnotherTimeZone() {
+        var note = Note(id: "a", text: "a", created: .now, modified: .now)
+        let monday = calendar.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 1))!
+        note.setAlarm(monday, calendar: calendar)
+        note.alarmRepeat = .weekly
+        var newYork = calendar
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        note.setNextRepeat(after: monday, calendar: newYork)
+        XCTAssertEqual(note.alarm.map { newYork.component(.weekday, from: $0) }, 2)
+        XCTAssertEqual(note.alarm.map { newYork.component(.hour, from: $0) }, 1)
+    }
+
     func testASnoozeDoesNotMoveTheRepeats() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore(), alarm = fixture.now + 60
         let id = store.create(text: "a", color: .yellow, position: .desktop).id

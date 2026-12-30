@@ -60,7 +60,7 @@ struct LibraryFile: Codable {
             note.displays = displays
             note.snoozedUntil = snoozedUntil
             note.alarmRepeat = alarmRepeat.flatMap(AlarmRepeat.init)
-            note.alarmMinutes = alarmMinutes.flatMap { (0..<1440).contains($0) ? $0 : nil }
+            note.alarmMinutes = alarmMinutes.flatMap { (0..<7 * 1440).contains($0) ? $0 : nil }
             note.isFolded = isFolded ?? false
             note.isPinned = isPinned ?? false
             note.app = app

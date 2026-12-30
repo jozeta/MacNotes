@@ -87,7 +87,7 @@ private struct HTMLReader {
         }
         for child in element.children ?? [] { read(child, inner) }
         if name == "ol", !context.isInCell { numbers.removeLast() }
-        if isBlock, !context.isInCell { endLine() }
+        if !context.isInCell, isBlock || (Self.cells.contains(name) && !inner.isInCell) { endLine() }
     }
 
     private mutating func start(_ element: XMLElement, _ name: String, _ context: Context) {
@@ -144,12 +144,32 @@ private struct HTMLReader {
             if seen > 200 || ["table", "ul", "ol", "pre"].contains(node.name) || headings.contains(node.name ?? "") { return false }
             waiting += node.children ?? []
         }
-        return true
+        let count = lineCount(cell)
+        if count <= 1 { return true }
+        // Several lines are a part of a page, unless they are short and beside other cells.
+        let others = (cell.parent?.children ?? []).filter { $0 !== cell && $0.stringValue?.contains { !$0.isWhitespace } == true }
+        return count <= 3 && !others.isEmpty
+    }
+
+    private static func lineCount(_ cell: XMLElement) -> Int {
+        var count = 0, isInLine = false
+        func visit(_ node: XMLNode) {
+            let ends = node.name == "br" || blocks.contains(node.name ?? "")
+            if ends { isInLine = false }
+            if node.kind == .text, !isInLine, node.stringValue?.contains(where: { !$0.isWhitespace }) == true {
+                count += 1
+                isInLine = true
+            }
+            node.children?.forEach(visit)
+            if ends { isInLine = false }
+        }
+        cell.children?.forEach(visit)
+        return count
     }
 
     /// A tab before all but the first of a row.
     private mutating func startCell(_ cell: XMLElement) {
-        guard Self.isData(cell) else { return }
+        guard Self.isData(cell) else { return endLine() }
         cellCount += 1
         guard cellCount > 1 else { return }
         trimEnd()
@@ -214,7 +234,9 @@ private struct HTMLReader {
             text = String(text.dropFirst().drop { $0 == " " })
         }
         guard !text.isEmpty else { return }
-        if !context.isMonospaced, text.contains(where: { !$0.isWhitespace }) { isCode = false }
+        // Code on a web page is marked as such, or in a list.
+        let isEditor = context.isMonospaced && !context.style.contains(.code) && context.lists.isEmpty
+        if !isEditor, text.contains(where: { !$0.isWhitespace }) { isCode = false }
         // A space between two bold words is bold, wherever the tags are.
         if let last = current.runs.last, last.text != "\t", text.allSatisfy({ $0 == " " }) {
             current.runs[current.runs.count - 1].text += text

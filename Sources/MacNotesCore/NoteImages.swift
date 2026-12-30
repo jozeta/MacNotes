@@ -73,6 +73,7 @@ public enum NoteImages {
         }
         CGImageDestinationAddImage(target, image, nil)
         guard CGImageDestinationFinalize(target) else { throw Problem.notAnImage }
+        guard png.length <= maximumSize else { throw Problem.tooLarge }
         return (png as Data, "png")
     }
 }
@@ -115,8 +116,10 @@ extension NoteStore {
         let files = (try? FileManager.default.contentsOfDirectory(at: imagesFolder, includingPropertiesForKeys: nil)) ?? []
         for file in files {
             let path = "\(NoteImages.folderName)/\(file.lastPathComponent)"
-            let values = try? FileManager.default.attributesOfItem(atPath: file.path)
-            guard NoteImages.isOwn(path), let added = values?[.modificationDate] as? Date, currentDate.timeIntervalSince(added) > 86400,
+            // A copied or synced file keeps its old dates, but not the one of when it came into the folder.
+            let values = try? file.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey])
+            let dates = [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap(\.self)
+            guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400,
                   !notes.contains(where: { $0.text.contains(path) }) else { continue }
             try? FileManager.default.removeItem(at: file)
         }

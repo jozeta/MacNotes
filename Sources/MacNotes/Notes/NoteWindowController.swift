@@ -104,7 +104,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         let rings = controller.store.dueAlarms.contains(id)
         let startsToRing = rings && !isRinging
         isRinging = rings
-        content.ringingBar.isHidden = !rings
+        content.isRinging = rings
         content.ribbon = NoteRibbon(
             label: controller.preferences.label(note.label), alarm: note.ringsAt.map { AlarmText.time($0) }, isRinging: rings)
         setFolded(note.isFolded && !rings && problem == nil)
@@ -117,10 +117,11 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         if shownStyle != style || shownColor != note.color {
             shownStyle = style
             shownColor = note.color
+            // First, because the room for the ribbon depends on where the text starts.
+            textView.apply(style: style, color: note.color)
             let paper = NotePaper(theme: style.theme, color: note.color)
             content.apply(paper, padding: style.padding)
             panel.shadowPanel.update(paper: paper, strength: style.shadow)
-            textView.apply(style: style, color: note.color)
         }
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
     }
