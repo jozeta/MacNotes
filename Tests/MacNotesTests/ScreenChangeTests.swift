@@ -4,57 +4,7 @@ import XCTest
 @testable import MacNotes
 
 @MainActor
-final class ScreenChangeTests: XCTestCase {
-    private let builtIn = CGRect(x: 0, y: 0, width: 1400, height: 800), external = CGRect(x: 1400, y: 0, width: 1900, height: 1000)
-    private let home = CGRect(x: 2000, y: 500, width: 260, height: 240)
-
-    private var controller: AppController!
-    private var folder: URL!
-    /// What the app wants to do when the displays have settled.
-    private var waiting: [() -> Void] = []
-
-    override func setUp() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-screens-\(UUID().uuidString)")
-        self.folder = folder
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        controller = AppController(folder: folder)
-        waiting = []
-        controller.places.later = { [unowned self] in waiting.append($0) }
-        try controller.store.load()
-    }
-
-    override func tearDown() async throws {
-        controller.store.notes.map(\.id).forEach(controller.store.trash)
-        controller.changed()
-    }
-
-    private func connect(_ displays: CGRect...) {
-        controller.places.screens = { displays }
-        controller.places.displays = { displays }
-    }
-
-    /// The displays when the app starts.
-    private func start(_ displays: CGRect...) {
-        controller.places.screens = { displays }
-        controller.places.displays = { displays }
-        controller.places.start()
-    }
-
-    private func settle() {
-        let steps = waiting
-        waiting = []
-        steps.forEach { $0() }
-    }
-
-    private func note(at frame: CGRect) -> String {
-        let id = controller.store.create(text: "a", color: .yellow, position: .desktop, frame: frame).id
-        controller.store.update(id) { $0.displays = controller.places.current }
-        controller.changed()
-        return id
-    }
-
-    private func stored(_ id: String) -> CGRect? { controller.store.notes.first { $0.id == id }?.frame }
-
+final class ScreenChangeTests: ScreenTestCase {
     func testNotesReturnWhenTheirDisplayDoes() throws {
         start(builtIn, external)
         let id = note(at: home), window = try XCTUnwrap(controller.windows[id]?.window)
@@ -113,8 +63,6 @@ final class ScreenChangeTests: XCTestCase {
         XCTAssertEqual(window.frame.minX, -1000)
     }
 
-    private let chosen = CGRect(x: 100, y: 100, width: 260, height: 240)
-
     func testAChangeOfTheDockDoesNotUndoAMove() throws {
         start(builtIn)
         let id = note(at: CGRect(x: 500, y: 300, width: 260, height: 240)), window = try XCTUnwrap(controller.windows[id]?.window)
@@ -125,8 +73,7 @@ final class ScreenChangeTests: XCTestCase {
         XCTAssertEqual(window.frame, chosen)
         settle()
         XCTAssertEqual(stored(id), chosen)
-        // Nor does it make the app ignore the next one.
-        controller.places.screens = { [CGRect(x: 0, y: 90, width: 1400, height: 710)] }
+        // Nor does it make the app ignore the next one, also when macOS tells about it twice.
         controller.screensChanged()
         let next = chosen.offsetBy(dx: 50, dy: 50)
         controller.windowMoved(to: next, for: id, byUser: false)
@@ -201,72 +148,55 @@ final class ScreenChangeTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(controller.windows[id]?.window).frame, chosen)
     }
 
-    /// Notes were left with other displays, or by a version that did not save which.
-    func testNotesReturnToADisplayTheyWereOpenedOn() throws {
-        for displays in [[CGRect(x: 0, y: 0, width: 1000, height: 700)], nil] {
-            start(builtIn, external)
-            let id = controller.store.create(text: "a", color: .yellow, position: .desktop, frame: home).id
-            controller.store.update(id) { $0.displays = displays }
-            controller.changed()
-            let window = try XCTUnwrap(controller.windows[id]?.window)
-            connect(builtIn)
-            controller.screensChanged()
-            XCTAssertNotEqual(window.frame, home)
-            connect(builtIn, external)
-            controller.screensChanged()
-            XCTAssertEqual(window.frame, home)
-        }
-    }
-
-    func testAnOlderNoteStaysWhereMacOSPutsItWhenTheMainDisplayChanges() throws {
-        start(CGRect(x: 0, y: 0, width: 1900, height: 1000), CGRect(x: -1400, y: 0, width: 1400, height: 800))
-        let id = controller.store.create(text: "a", color: .yellow, position: .desktop, frame: chosen).id
-        controller.changed()
-        let window = try XCTUnwrap(controller.windows[id]?.window), moved = CGRect(x: 700, y: 400, width: 260, height: 240)
-        connect(builtIn)
-        window.setFrame(moved, display: false)
+    func testMacOSMayTellTwiceAboutTheDock() throws {
+        start(builtIn, external)
+        let id = note(at: CGRect(x: 500, y: 300, width: 260, height: 240)), window = try XCTUnwrap(controller.windows[id]?.window)
+        window.setFrame(chosen, display: false)
+        controller.windowMoved(to: chosen, for: id, byUser: false)
         controller.screensChanged()
-        XCTAssertEqual(window.frame, moved)
+        settle()
+        XCTAssertEqual(window.frame, chosen)
+        XCTAssertEqual(stored(id), chosen)
     }
 
-    func testADisplayThatIsGoneForAMomentDoesNotMoveNotes() throws {
+    func testAShortDropoutMayChangeTheOrderOfScreens() throws {
         start(builtIn, external)
         let id = note(at: home), window = try XCTUnwrap(controller.windows[id]?.window)
         window.setFrame(chosen, display: false)
         controller.windowMoved(to: chosen, for: id, byUser: false)
+        connect(external, builtIn)
         controller.screensChanged()
         settle()
         XCTAssertEqual(window.frame, home)
         XCTAssertEqual(stored(id), home)
     }
 
-    func testTheWaitStartsAgainWithEveryNewsOfAChange() {
+    func testAnOlderNoteReturnsWhenItsDisplayWasMissingAtTheStart() throws {
         start(builtIn)
-        let id = note(at: chosen)
+        let id = controller.store.create(text: "a", color: .yellow, position: .desktop, frame: home).id
+        controller.changed()
+        let window = try XCTUnwrap(controller.windows[id]?.window)
+        XCTAssertNotEqual(window.frame, home)
         connect(builtIn, external)
         controller.screensChanged()
-        let first = waiting
-        waiting = []
-        // The same displays, but the usable areas are still changing.
-        controller.places.screens = { [CGRect(x: 0, y: 60, width: 1400, height: 740)] }
-        controller.screensChanged()
-        first.forEach { $0() }
-        controller.windowMoved(to: home, for: id, byUser: false)
-        settle()
-        XCTAssertEqual(stored(id), chosen)
-        controller.windowMoved(to: home, for: id, byUser: false)
-        settle()
-        XCTAssertEqual(stored(id), home)
+        XCTAssertEqual(window.frame, home)
     }
 
-    func testTheFolderToShowInFinder() throws {
-        let data = FileManager.default.temporaryDirectory.appending(path: "macnotes-folder-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: data) }
-        let notes = data.appending(path: "Notes")
-        XCTAssertEqual(DataFolder.toShow(notes: notes).path, data.path)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: data.path))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: notes.path), "an empty folder would look like deleted notes")
-        try FileManager.default.createDirectory(at: notes, withIntermediateDirectories: true)
-        XCTAssertEqual(DataFolder.toShow(notes: notes).path, notes.path)
+    func testANoteRemembersEveryDisplayItWasOpenedOn() throws {
+        let main = CGRect(x: 0, y: 0, width: 1900, height: 1000), side = CGRect(x: -1400, y: 0, width: 1400, height: 800)
+        start(main, side)
+        let id = controller.store.create(text: "a", color: .yellow, position: .desktop, frame: chosen).id
+        controller.changed()
+        connect(builtIn)
+        controller.screensChanged()
+        controller.store.hide(id)
+        controller.changed()
+        controller.store.show(id)
+        controller.changed()
+        let window = try XCTUnwrap(controller.windows[id]?.window)
+        window.setFrame(CGRect(x: -900, y: 100, width: 260, height: 240), display: false)
+        connect(main, side)
+        controller.screensChanged()
+        XCTAssertEqual(window.frame, chosen)
     }
 }

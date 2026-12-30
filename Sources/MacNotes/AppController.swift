@@ -302,8 +302,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 // MARK: Places and displays
 
 extension AppController {
-    func windowMoved(to frame: CGRect, for id: String, byUser: Bool) { places.moved(id, to: frame, byUser: byUser) }
-
     func duplicate(_ id: String) {
         guard let original = store.notes.first(where: { $0.id == id }), let copy = store.duplicate(id) else { return }
         store.update(copy.id) {
@@ -319,12 +317,6 @@ extension AppController {
             $0.displays = places.current
         }
         scheduleSave()
-    }
-
-    @objc func screensChanged() {
-        places.displaysChanged {
-            for note in store.notes { windows[note.id]?.place(at: places.frame(for: note), on: places.screens()) }
-        }
     }
 }
 
