@@ -1,0 +1,112 @@
+import Foundation
+
+/// One replacement in a text, and the selection afterwards. All in UTF-16 offsets.
+public struct TextEdit: Equatable, Sendable {
+    public let range: NSRange
+    public let replacement: String
+    public let selection: NSRange
+}
+
+public enum MarkdownEditing {
+    /// Ticks or clears the checkbox on the line at `location`; nil if there is none.
+    public static func toggleCheckbox(in text: String, at location: Int, selection: NSRange) -> TextEdit? {
+        guard location <= (text as NSString).length else { return nil }
+        for span in MarkdownStyler.spans(in: text, range: NSRange(location: location, length: 0)) {
+            if case .checkbox(let done) = span.kind {
+                return TextEdit(
+                    range: NSRange(location: span.range.location + 3, length: 1), replacement: done ? " " : "x", selection: selection)
+            }
+        }
+        return nil
+    }
+
+    /// What Return does in a list: starts the next item, or ends the list on an empty one. nil means an ordinary line break.
+    public static func newline(in text: String, selection: NSRange) -> TextEdit? {
+        let string = text as NSString
+        let line = contents(of: string, at: selection.location)
+        guard let item = listItem.firstMatch(in: text, range: line), selection.location >= NSMaxRange(item.range) else { return nil }
+        let rest = NSRange(location: NSMaxRange(item.range), length: NSMaxRange(line) - NSMaxRange(item.range))
+        if selection.length == 0, string.substring(with: rest).allSatisfy(\.isWhitespace) {
+            return TextEdit(range: line, replacement: "", selection: NSRange(location: line.location, length: 0))
+        }
+        var marker = string.substring(with: item.range(at: 2))
+        if let number = Int(marker.dropLast()) { marker = "\(number + 1)." }
+        let box = item.range(at: 3).length > 0 ? "[ ] " : ""
+        let start = "\n" + string.substring(with: item.range(at: 1)) + marker + " " + box
+        return TextEdit(
+            range: selection, replacement: start, selection: NSRange(location: selection.location + (start as NSString).length, length: 0))
+    }
+
+    /// Puts `symbol` around the selection, or takes it away if it is there. Several lines are wrapped one by one,
+    /// because no style crosses a line break.
+    public static func toggleWrap(in text: String, selection: NSRange, with symbol: String) -> TextEdit {
+        let string = text as NSString
+        let length = (symbol as NSString).length
+        var parts = wrappableParts(of: string, in: selection)
+        if parts.isEmpty { parts = [selection.length == 0 ? selection : NSRange(location: selection.location, length: 0)] }
+        let first = parts[0], last = parts[parts.count - 1]
+        let whole = NSRange(location: first.location, length: NSMaxRange(last) - first.location)
+
+        if parts.count == 1, isWrapped(string, inside: first, by: symbol) {
+            return TextEdit(
+                range: NSRange(location: first.location - length, length: first.length + 2 * length),
+                replacement: string.substring(with: first), selection: NSRange(location: first.location - length, length: first.length))
+        }
+
+        let bare = parts.map { NSRange(location: $0.location + length, length: $0.length - 2 * length) }
+        let unwrap = bare.allSatisfy { $0.length > 0 && isWrapped(string, inside: $0, by: symbol) }
+        let result = NSMutableString(string: string.substring(with: whole))
+        for (part, inner) in zip(parts, bare).reversed() {
+            let replacement = unwrap ? string.substring(with: inner) : symbol + string.substring(with: part) + symbol
+            result.replaceCharacters(in: NSRange(location: part.location - whole.location, length: part.length), with: replacement)
+        }
+        let outer = unwrap ? 0 : length
+        return TextEdit(
+            range: whole, replacement: result as String,
+            selection: NSRange(location: whole.location + outer, length: result.length - 2 * outer))
+    }
+
+    // Constant patterns, so they cannot fail.
+    // swiftlint:disable:next force_try
+    private static let listItem = try! NSRegularExpression(pattern: #"^([ \t]*)([-*+]|\d{1,9}\.) (\[[ xX]\](?: |$))?"#)
+    private static let lineMarker = try! NSRegularExpression( // swiftlint:disable:this force_try
+        pattern: #"^[ \t]*(?:#{1,6} |[-*+] (?:\[[ xX]\](?: |$))?|\d{1,9}\. )"#)
+
+    /// The line at `location`, without its line break.
+    private static func contents(of string: NSString, at location: Int) -> NSRange {
+        var start = 0
+        var end = 0
+        string.getLineStart(&start, end: nil, contentsEnd: &end, for: NSRange(location: location, length: 0))
+        return NSRange(location: start, length: end - start)
+    }
+
+    /// The selected text on each line, without list markers and surrounding spaces.
+    private static func wrappableParts(of string: NSString, in selection: NSRange) -> [NSRange] {
+        var parts: [NSRange] = []
+        var position = selection.location
+        while position < NSMaxRange(selection) {
+            let line = contents(of: string, at: position)
+            var start = max(line.location, selection.location)
+            var end = min(NSMaxRange(line), NSMaxRange(selection))
+            if let marker = lineMarker.firstMatch(in: string as String, range: line) { start = max(start, NSMaxRange(marker.range)) }
+            while start < end, isBlank(string.character(at: start)) { start += 1 }
+            while start < end, isBlank(string.character(at: end - 1)) { end -= 1 }
+            if start < end { parts.append(NSRange(location: start, length: end - start)) }
+            position = NSMaxRange(string.lineRange(for: line))
+        }
+        return parts
+    }
+
+    private static func isBlank(_ unit: unichar) -> Bool { unit == 32 || unit == 9 }
+
+    /// Whether the symbol is directly around the range. `***` counts as both `*` and `**`, but `**` does not count as `*`.
+    private static func isWrapped(_ string: NSString, inside range: NSRange, by symbol: String) -> Bool {
+        let unit = (symbol as NSString).character(at: 0)
+        var before = 0
+        while range.location - before > 0, string.character(at: range.location - before - 1) == unit { before += 1 }
+        var after = 0
+        while NSMaxRange(range) + after < string.length, string.character(at: NSMaxRange(range) + after) == unit { after += 1 }
+        let count = min(before, after)
+        return (symbol as NSString).length == 1 ? count % 2 == 1 : count >= 2
+    }
+}
