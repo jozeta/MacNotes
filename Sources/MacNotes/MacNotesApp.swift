@@ -1,5 +1,4 @@
 import SwiftUI
-import MacNotesCore
 
 @main
 struct MacNotesApp: App {
@@ -20,7 +19,7 @@ struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: LadaGlass.Spacing.m) {
             Text("MacNotes").font(LadaGlass.Typography.title)
-            Text(greeting(for: "world")).foregroundStyle(LadaGlass.Colors.muted)
+            Text("Starter window").foregroundStyle(LadaGlass.Colors.muted)
             LGChip("Ready", status: .ok)
         }
         .lgPanel()

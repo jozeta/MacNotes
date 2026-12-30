@@ -1,0 +1,67 @@
+import XCTest
+@testable import MacNotesCore
+
+final class ThemeTests: XCTestCase {
+    func testStandardStyle() {
+        let style = NoteStyle.standard
+        XCTAssertEqual(style.theme, .mac)
+        XCTAssertEqual(style.color, RGB(hex: 0xFFE677))
+        XCTAssertNil(style.fontName)
+        XCTAssertEqual(style.fontSize, 14)
+        XCTAssertEqual(style.shadow, .medium)
+    }
+
+    func testFontSizeIsKeptBetween10And36() {
+        XCTAssertEqual(NoteStyle(fontSize: 5).fontSize, 10)
+        XCTAssertEqual(NoteStyle(fontSize: 99).fontSize, 36)
+        var style = NoteStyle.standard
+        style.fontSize = 99
+        XCTAssertEqual(style.fontSize, 36)
+    }
+
+    func testFontSizeIsKeptInRangeWhenDecoded() throws {
+        let json = String(data: try JSONEncoder().encode(NoteStyle.standard), encoding: .utf8)!
+        XCTAssertTrue(json.contains("\"fontSize\":14"))
+        let huge = json.replacingOccurrences(of: "\"fontSize\":14", with: "\"fontSize\":99")
+        XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: Data(huge.utf8)).fontSize, 36)
+    }
+
+    func testColourPartsAreKeptBetween0And1() {
+        XCTAssertEqual(RGB(red: -1, green: 2, blue: 0.5), RGB(red: 0, green: 1, blue: 0.5))
+    }
+
+    func testDefaultFonts() {
+        XCTAssertNil(Theme.defaultFontName(.mac))
+        XCTAssertEqual(Theme.defaultFontName(.realistic), "Bradley Hand")
+        XCTAssertEqual(Theme.defaultFontName(.cartoon), "Chalkboard SE")
+        XCTAssertEqual(Theme.defaultFontName(.notebook), "Noteworthy")
+    }
+
+    func testPresets() {
+        XCTAssertEqual(NoteColors.presets.map(\.name), ["Yellow", "Pink", "Blue", "Green", "Orange", "Grey"])
+        XCTAssertEqual(NoteColors.presets.map(\.rgb), [0xFFE677, 0xFFB3C7, 0xA9D8F7, 0xBFE8A4, 0xFFC987, 0xE4E4E8].map(RGB.init(hex:)))
+    }
+
+    func testTextIsDarkOnPresetsAndLightOnNearBlack() {
+        for preset in NoteColors.presets { XCTAssertTrue(NoteColors.textIsDark(on: preset.rgb), preset.name) }
+        XCTAssertFalse(NoteColors.textIsDark(on: RGB(hex: 0x1B1B1B)))
+    }
+
+    func testTextIsReadableOnAnyColour() {
+        // WCAG's formula, written out here so that the test does not lean on the code it checks.
+        func luminance(_ color: RGB) -> Double {
+            func linear(_ part: Double) -> Double { part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+        }
+        var seed: UInt32 = 1
+        func next() -> Double {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return Double(seed >> 8) / Double(1 << 24)
+        }
+        for _ in 0..<1000 {
+            let color = RGB(red: next(), green: next(), blue: next())
+            let contrast = NoteColors.textIsDark(on: color) ? (luminance(color) + 0.05) / 0.05 : 1.05 / (luminance(color) + 0.05)
+            XCTAssertGreaterThanOrEqual(contrast, 4.5, "\(color)")
+        }
+    }
+}
