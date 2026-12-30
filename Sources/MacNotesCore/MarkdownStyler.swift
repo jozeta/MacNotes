@@ -76,12 +76,15 @@ private struct LineParser {
     private(set) var spans: [MarkdownSpan] = []
     /// Escaped characters and everything in code: never symbols.
     private var literal: [Bool]
+    /// No link can end after this one.
+    private let lastParenthesis: Int
     /// Where each code part starts, and its closing backtick.
     private var codeEnds: [Int: Int] = [:]
 
     init(units: [unichar], offset: Int) {
         self.units = units
         self.offset = offset
+        lastParenthesis = units.lastIndex(of: Unit.closeParenthesis) ?? -1
         literal = Array(repeating: false, count: units.count)
         findLiterals()
     }
@@ -166,7 +169,7 @@ private struct LineParser {
                     closeBracket = nextUnit(Unit.closeBracket, from: index + 1, to: range.upperBound) ?? range.upperBound
                 }
                 if closeBracket == range.upperBound { linksFailed = true }
-                index = parseLink(at: index, closeBracket: closeBracket, end: range.upperBound, linksFailed: &linksFailed) ?? index + 1
+                index = parseLink(at: index, closeBracket: closeBracket, end: range.upperBound) ?? index + 1
             } else if [Unit.star, Unit.underscore, Unit.tilde].contains(unit) {
                 index = parseEmphasis(at: index, in: range, failed: &failed)
             } else {
@@ -175,14 +178,10 @@ private struct LineParser {
         }
     }
 
-    private mutating func parseLink(at index: Int, closeBracket: Int, end: Int, linksFailed: inout Bool) -> Int? {
+    private mutating func parseLink(at index: Int, closeBracket: Int, end: Int) -> Int? {
         guard closeBracket > index + 1, closeBracket + 1 < end, units[closeBracket + 1] == Unit.openParenthesis else { return nil }
         let start = closeBracket + 2
-        guard nextUnit(Unit.closeParenthesis, from: start, to: end) != nil else {
-            linksFailed = true
-            return nil
-        }
-        guard let close = addressEnd(from: start, to: end), close > start else { return nil }
+        guard start < lastParenthesis, let close = addressEnd(from: start, to: end), close > start else { return nil }
         add(.link(String(decoding: units[start..<close], as: UTF16.self)), index + 1..<closeBracket)
         addSymbols(index..<index + 1, closeBracket..<close + 1)
         parseInline(index + 1..<closeBracket)

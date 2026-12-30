@@ -135,7 +135,8 @@ final class UpdaterTests: XCTestCase {
             let updater = updater { restarts += 1 }
             await updater.check(byUser: true)
             await updater.install()
-            guard case .failed = updater.state else { return XCTFail("\(name): \(updater.state)") }
+            guard case .failed(_, let offersDownload) = updater.state else { return XCTFail("\(name): \(updater.state)") }
+            XCTAssertFalse(offersDownload, "what was refused here must not be installed by hand instead: \(name)")
             XCTAssertEqual(try installedVersion(), "0.1.0", name)
             XCTAssertEqual(restarts, 0, name)
         }
@@ -219,7 +220,8 @@ final class UpdaterTests: XCTestCase {
         await updater.check(byUser: false)
         XCTAssertEqual(updater.state, .idle)
         await updater.check(byUser: true)
-        guard case .failed = updater.state else { return XCTFail("\(updater.state)") }
+        guard case .failed(_, let offersDownload) = updater.state else { return XCTFail("\(updater.state)") }
+        XCTAssertTrue(offersDownload)
     }
 
     func testCheckingAtStartIsOnUnlessTurnedOff() async throws {

@@ -53,7 +53,10 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// The first lines that say something, without Markdown symbols and list markers.
     private func plainLines(_ limit: Int) -> [String] {
         var result: [String] = []
-        for line in text.split(whereSeparator: \.isNewline) where result.count < limit {
+        for wholeLine in text.split(whereSeparator: \.isNewline) {
+            if result.count == limit { break }
+            // More than fits anywhere it is shown.
+            let line = wholeLine.prefix(400)
             let plain = NSMutableString(string: String(line))
             let marks = MarkdownStyler.spans(in: String(line)).filter { span in
                 switch span.kind {

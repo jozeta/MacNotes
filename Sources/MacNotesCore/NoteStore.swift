@@ -69,7 +69,7 @@ public final class NoteStore {
         knownContents = [:]
         for file in files {
             let id = Self.id(of: file)
-            guard let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) else {
+            guard let data = try? NoteFile.read(file), let text = String(data: data, encoding: .utf8) else {
                 loadedNotices.append(.unreadableFile(file.lastPathComponent))
                 if let entry = entries[id] { unreadableEntries.append(entry) }
                 continue
@@ -132,7 +132,7 @@ public final class NoteStore {
         }
         for file in files {
             let id = Self.id(of: file)
-            guard !unsavedTexts.contains(id), let data = try? Data(contentsOf: file), data != knownContents[id] else { continue }
+            guard !unsavedTexts.contains(id), let data = try? NoteFile.read(file), data != knownContents[id] else { continue }
             guard let text = String(data: data, encoding: .utf8) else {
                 report(.unreadableFile(file.lastPathComponent))
                 continue
@@ -158,7 +158,7 @@ public final class NoteStore {
         var missing = notes.map(\.id).filter { knownContents[$0] != nil && !present.contains($0) }
         for file in files where !missing.isEmpty {
             let id = Self.id(of: file)
-            guard index(of: id) == nil, let data = try? Data(contentsOf: file),
+            guard index(of: id) == nil, let data = try? NoteFile.read(file),
                   let old = missing.first(where: { knownContents[$0] == data || $0.lowercased() == id.lowercased() }),
                   let index = index(of: old) else { continue }
             notes[index].id = id
@@ -282,7 +282,7 @@ public final class NoteStore {
         do {
             let type = try FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType
             guard type == .typeRegular else { return OutsideVersion(data: nil) }
-            let data = try Data(contentsOf: file)
+            let data = try NoteFile.read(file)
             return data == knownContents[id] ? nil : OutsideVersion(data: data)
         } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
             return nil

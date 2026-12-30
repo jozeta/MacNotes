@@ -32,7 +32,9 @@ struct GitHubServer: UpdateServer {
 @MainActor @Observable
 final class Updater {
     enum State: Equatable {
-        case idle, checking, upToDate, available(Release), installing(Release), installed(Release), failed(String)
+        case idle, checking, upToDate, available(Release), installing(Release), installed(Release)
+        /// The page for a download by hand is not offered for something that was refused.
+        case failed(String, offersDownload: Bool)
     }
 
     private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
@@ -75,7 +77,7 @@ final class Updater {
             let isSkipped = preferences.skippedVersion == release.version.description
             state = isSkipped && !byUser ? .idle : .available(release)
         } catch {
-            if step == thisStep { state = byUser ? .failed(Self.message(for: error)) : .idle }
+            if step == thisStep { state = byUser ? Self.failure(error) : .idle }
         }
     }
 
@@ -94,7 +96,7 @@ final class Updater {
             state = .installed(release)
             restart()
         } catch {
-            state = .failed(Self.message(for: error))
+            state = Self.failure(error)
         }
     }
 
@@ -115,8 +117,15 @@ final class Updater {
         state = .idle
     }
 
-    private static func message(for error: Error) -> String {
-        error is Release.Problem ? "The newest version on GitHub is not complete. Try again later." : error.localizedDescription
+    private static func failure(_ error: Error) -> State {
+        if error is Release.Problem {
+            return .failed("The newest version on GitHub is not complete. Try again later.", offersDownload: false)
+        }
+        let isRefused = switch error as? UpdateError {
+        case .notSigned, .wrongContents, .notForThisMac: true
+        default: false
+        }
+        return .failed(error.localizedDescription, offersDownload: !isRefused)
     }
 }
 

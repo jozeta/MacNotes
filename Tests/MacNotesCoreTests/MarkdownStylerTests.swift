@@ -122,6 +122,9 @@ final class MarkdownStylerTests: XCTestCase {
         XCTAssertEqual(links("[a](https://(x [b](https://b.c)"), ["https://b.c"], "one unfinished link does not stop the next")
         let start = Date()
         _ = MarkdownStyler.spans(in: String(repeating: "[a](x", count: 20000))
+        // A closing parenthesis at the end must not make every unfinished link search the whole line.
+        _ = MarkdownStyler.spans(in: String(repeating: "[a](", count: 5000) + " )")
+        _ = MarkdownStyler.spans(in: String(repeating: "[a](b ", count: 50000) + ")")
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
     }
 }

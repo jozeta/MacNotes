@@ -9,7 +9,7 @@ enum UpdateError: LocalizedError {
         switch self {
         case .noRelease: "No published version of MacNotes was found."
         case .badAnswer(let status): "GitHub did not answer as expected (\(status)). Try again later."
-        case .notSigned: "The download is not signed by the developer of MacNotes, so it was not installed."
+        case .notSigned: "The download is not signed by the developer of MacNotes, so it was not installed. Do not install it by hand."
         case .wrongContents: "The download does not contain the expected version of MacNotes, so it was not installed."
         case .notForThisMac: "This version does not work on your Mac or its version of macOS, so it was not installed."
         case .cannotUnpack: "The download could not be unpacked."

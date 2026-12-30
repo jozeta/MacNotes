@@ -103,4 +103,20 @@ final class NoteStoreSafetyTests: XCTestCase {
         XCTAssertEqual(try fixture.read(ids[0]), "mine")
         XCTAssertEqual(try String(contentsOf: secret, encoding: .utf8), "secret")
     }
+
+    /// Another app could swap a note for a link between listing the folder and reading the file.
+    func testOnlyRegularFilesAreRead() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-read-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let note = folder.appending(path: "a.md"), link = folder.appending(path: "b.md"), pipe = folder.appending(path: "c.md")
+        try Data("å".utf8).write(to: note)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
+        XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
+        XCTAssertEqual(try NoteFile.read(note), Data("å".utf8))
+        for other in [link, pipe, folder] { XCTAssertThrowsError(try NoteFile.read(other), other.lastPathComponent) }
+        XCTAssertThrowsError(try NoteFile.read(folder.appending(path: "d.md"))) {
+            XCTAssertEqual(($0 as? CocoaError)?.code, .fileReadNoSuchFile)
+        }
+    }
 }

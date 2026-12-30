@@ -46,4 +46,12 @@ extension NoteTests {
         let plain = Note(id: "a", text: "2 * 3 * 4 snake_case_name", created: .distantPast, modified: .distantPast)
         XCTAssertEqual(plain.title, "2 * 3 * 4 snake_case_name")
     }
+
+    func testTheTitleOfAVeryLongLineIsFast() {
+        let start = Date()
+        let note = Note(id: "a", text: String(repeating: "**a** ", count: 100_000), created: .now, modified: .now)
+        XCTAssertTrue(note.title.hasPrefix("a a a"))
+        XCTAssertLessThan(note.title.count, 500)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+    }
 }

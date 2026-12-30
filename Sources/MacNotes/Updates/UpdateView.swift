@@ -45,11 +45,11 @@ struct UpdateView: View {
                     closeButton("Later")
                     Button("Restart") { updater.restartNow() }.keyboardShortcut(.defaultAction)
                 }
-            case .failed(let message):
+            case .failed(let message, let offersDownload):
                 Text("The update did not work").font(.headline)
                 Text(message)
                 buttons {
-                    Button("Open Download Page") { NSWorkspace.shared.open(Release.page) }
+                    if offersDownload { Button("Open Download Page") { NSWorkspace.shared.open(Release.page) } }
                     closeButton("Close").keyboardShortcut(.defaultAction)
                 }
             }
