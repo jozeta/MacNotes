@@ -74,8 +74,10 @@ final class NoteRibbonTests: XCTestCase {
             XCTAssertFalse(note.content.ringingBar.isHidden)
             XCTAssertGreaterThanOrEqual(note.content.scrollView.frame.height, 18, "\(padding)")
             let snooze = note.content.ringingBar.snoozeButton
-            for corner in [NSPoint(x: 1, y: 1), NSPoint(x: 1, y: snooze.bounds.maxY - 1)] {
-                let hit = note.content.hitTest(snooze.convert(corner, to: note.content))
+            // What is visible: the frame has empty edges in some versions of macOS.
+            let visible = snooze.alignmentRect(forFrame: snooze.frame).insetBy(dx: 1, dy: 1)
+            for corner in [NSPoint(x: visible.minX, y: visible.minY), NSPoint(x: visible.minX, y: visible.maxY)] {
+                let hit = note.content.hitTest(note.content.convert(corner, from: snooze.superview))
                 XCTAssertTrue(hit === snooze, "\(padding): \(String(describing: hit))")
             }
             controller.hide(note.id)
