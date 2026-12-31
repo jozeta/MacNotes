@@ -68,11 +68,10 @@ public final class NoteStore {
                 loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
             }
         }
-        notes = []
         let folderIsMissing = !entries.isEmpty && !FileManager.default.fileExists(atPath: notesFolder.path)
         unreadableEntries = folderIsMissing ? Array(entries.values) : []
         if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
-        knownContents = [:]
+        (notes, knownContents) = ([], [:])
         for file in files {
             let id = Self.id(of: file)
             guard let data = try? NoteFile.read(file), let text = String(data: data, encoding: .utf8) else {
@@ -117,8 +116,8 @@ public final class NoteStore {
 
     /// The original stays until the next save replaces it: what could be read is only in memory until then.
     private func copyLibraryAside() throws {
-        let name = "library-unreadable-\(Self.day(now()))-\(Self.randomPart()).json"
-        try FileManager.default.copyItem(at: libraryURL, to: folder.appending(path: name))
+        let copy = folder.appending(path: "library-unreadable-\(Self.day(now()))-\(Self.randomPart()).json")
+        try FileManager.default.copyItem(at: libraryURL, to: copy)
     }
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
