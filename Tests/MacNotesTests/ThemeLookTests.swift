@@ -76,6 +76,34 @@ final class ThemeLookTests: ExtrasTestCase {
         XCTAssertEqual(color(3, view), view.paper.accentColor)
     }
 
+    /// The accent is only checked on the paper, and an amber highlight is much darker or lighter.
+    func testHighlightedTextKeepsTheColourOfText() {
+        for theme in ThemeID.allCases where theme.hasAccents {
+            for isDark in [false, true] {
+                let view = NoteTextView(size: CGSize(width: 260, height: 240))
+                view.apply(style: NoteStyle(theme: theme), color: .yellow, isDark: isDark)
+                view.replaceTextFromDisk("a ==marked== b\n==[link](https://example.com)== [link](https://example.com)")
+                XCTAssertEqual(color(5, view), view.paper.textColor, "\(theme)")
+                XCTAssertEqual(color(19, view), view.paper.textColor, "\(theme)")
+                XCTAssertEqual(color(50, view), view.paper.accentColor, "\(theme)")
+            }
+        }
+    }
+
+    func testTheRibbonCoversNoButtonsOfANarrowWindow() throws {
+        preferences.noteStyle.theme = .window
+        let note = try note("a") { ($0.label, $0.isLocked, $0.alarm) = ("urgent", true, .now + 3600) }, strip = note.content.strip
+        for width in [160.0, 200, 215, 400] {
+            note.panel.setFrame(CGRect(x: 100, y: 300, width: width, height: 200), display: false)
+            note.content.layoutSubtreeIfNeeded()
+            let end = try XCTUnwrap(note.content.ribbon).inner - strip.bounds.midY
+            for button in [strip.hideButton, strip.menuButton, strip.lockButton] {
+                XCTAssertGreaterThanOrEqual(button.convert(button.bounds, to: strip).minX + 4, end, "\(width) \(button.toolTip ?? "")")
+            }
+            XCTAssertEqual(strip.foldButton.window != nil, width > 210, "\(width)")
+        }
+    }
+
     func testNotesFollowADarkMac() throws {
         preferences.noteStyle.theme = .page
         let note = try note("a"), view = try editor(note)

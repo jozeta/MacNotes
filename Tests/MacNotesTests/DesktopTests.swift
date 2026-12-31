@@ -8,12 +8,16 @@ import XCTest
 final class DesktopTests: ExtrasTestCase {
     private let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
     private var current = "one"
+    /// Of an app in full screen, which is no desktop.
+    private var fullScreen: String?
+    private var all = ["one", "two", "three"]
     private var places: [ObjectIdentifier: String] = [:]
 
     override func setUp() async throws {
         try await super.setUp()
         controller.desktops.read = { [unowned self] in
-            [Desktops.Display(frame: screen, current: current.isEmpty ? nil : current, desktops: ["one", "two", "three"], firstNumber: 1)]
+            [Desktops.Display(
+                frame: screen, current: fullScreen == nil ? current : nil, space: fullScreen ?? current, desktops: all, firstNumber: 1)]
         }
         // Where macOS would have put the window.
         controller.desktops.find = { [unowned self] in places[ObjectIdentifier($0)] }
@@ -88,6 +92,8 @@ final class DesktopTests: ExtrasTestCase {
 
     func testANoteDraggedToAnotherDesktopBelongsThere() throws {
         let note = try note("a") { $0.desktop = "one" }
+        places[ObjectIdentifier(note.panel)] = "one"
+        RunLoop.main.run(until: .now + 2 * Desktops.answerTime)
         places[ObjectIdentifier(note.panel)] = "two"
         go(to: "two")
         XCTAssertTrue(isShown(note))
@@ -110,20 +116,84 @@ final class DesktopTests: ExtrasTestCase {
         XCTAssertNil(saved(note).desktop)
     }
 
+    func testADesktopThatComesBackKeepsItsNotes() throws {
+        all = ["one", "three"]
+        let note = try note("a") { $0.desktop = "two" }
+        XCTAssertTrue(isShown(note), "on all, while its display is disconnected")
+        all = ["one", "two", "three"]
+        // macOS puts a window that was on all desktops on the one that is shown.
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "two")
+        XCTAssertFalse(isShown(note))
+        go(to: "two")
+        XCTAssertTrue(isShown(note))
+    }
+
+    /// Taking the window away and showing it again would take the keyboard from it.
+    func testANoteOpenedOverAFullScreenAppStaysPutAndLeavesAfterwards() throws {
+        let note = try note("a") { $0.desktop = "one" }
+        fullScreen = "app"
+        controller.visibility.open(note.id)
+        controller.changed()
+        places[ObjectIdentifier(note.panel)] = "app"
+        var hidden = 0
+        let observation = note.panel.observe(\.isVisible, options: .new) { _, change in if change.newValue == false { hidden += 1 } }
+        controller.changed()
+        controller.saveNow()
+        XCTAssertEqual(hidden, 0)
+        XCTAssertTrue(isShown(note))
+        controller.visibility.cameToFront("com.example")
+        controller.changed()
+        observation.invalidate()
+        XCTAssertFalse(isShown(note))
+        XCTAssertEqual(saved(note).desktop, "one")
+    }
+
+    func testANoteDraggedInMissionControlStaysThereAlsoIfTheUserDoesNot() throws {
+        let note = try note("a") { $0.desktop = "one" }
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.visibility.open(note.id)
+        controller.changed()
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "two")
+        XCTAssertFalse(controller.visibility.isOpened(note.id), "or it would come back at the next change")
+    }
+
+    func testANewNoteLeavesWhenAnotherDesktopIsChosen() throws {
+        let note = try note("a"), item = NSMenuItem()
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.visibility.open(note.id)
+        item.representedObject = "two"
+        note.setDesktop(item)
+        XCTAssertFalse(isShown(note))
+        XCTAssertEqual(saved(note).desktop, "two")
+    }
+
+    func testChoosingADesktopDoesNotHideANoteOfAnotherApp() throws {
+        let note = try note("a") { $0.app = FollowedApp(bundleID: "com.example", name: "Example") }, item = NSMenuItem()
+        controller.visibility.open(note.id)
+        controller.changed()
+        item.representedObject = "one"
+        note.setDesktop(item)
+        XCTAssertTrue(isShown(note), "it was opened by hand")
+    }
+
     func testTheSettingDecidesForNewNotes() {
         XCTAssertFalse(preferences.newNotesStayOnDesktop)
         XCTAssertNil(controller.desktop(for: screen))
         preferences.newNotesStayOnDesktop = true
         XCTAssertEqual(controller.desktop(for: screen), "one")
-        current = "" // the desktop of an app in full screen, which is gone when the app leaves it
+        fullScreen = "app" // the desktop of an app in full screen, which is gone when the app leaves it
         XCTAssertNil(controller.desktop(for: screen))
     }
 
     func testADesktopOfAnotherDisplay() throws {
         let second = CGRect(x: 1440, y: 0, width: 1440, height: 900)
         controller.desktops.read = { [screen] in
-            [Desktops.Display(frame: screen, current: "one", desktops: ["one", "two"], firstNumber: 1),
-             Desktops.Display(frame: second, current: "four", desktops: ["three", "four"], firstNumber: 3)]
+            [Desktops.Display(frame: screen, current: "one", space: "one", desktops: ["one", "two"], firstNumber: 1),
+             Desktops.Display(frame: second, current: "four", space: "four", desktops: ["three", "four"], firstNumber: 3)]
         }
         preferences.newNotesStayOnDesktop = true
         XCTAssertEqual(controller.desktop(for: second.insetBy(dx: 300, dy: 300)), "four")
@@ -151,8 +221,9 @@ final class DesktopTests: ExtrasTestCase {
         defer { panel.close() }
         for position in PositionMode.allCases {
             panel.apply(position: position, raised: false, staysOnDesktop: true)
+            panel.orderOut(nil)
             panel.orderBack(nil)
-            RunLoop.main.run(until: .now + 0.2)
+            RunLoop.main.run(until: .now + Desktops.answerTime)
             let place = real.find(panel)
             real.refresh()
             // Whoever uses this Mac may switch meanwhile.

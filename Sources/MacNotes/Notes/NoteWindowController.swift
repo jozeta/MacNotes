@@ -23,8 +23,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     var wholeHeight: CGFloat
     /// The window changes its size by itself: not a move of the note.
     var isChangingSize = false
-    /// It was opened, or rings, on another desktop than its own.
-    var isVisiting = false
+    /// macOS has said that the window is on the desktop of the note. If it is on another later, the user has dragged it there.
+    var isAtHome = false
     /// Where a folded note was, and where it is while it is unfolded only because it rings.
     var unfoldedForNow: (from: CGRect, to: CGRect)?
     /// Where a note was that is too small to show its first line while it rings, and where it is until then.

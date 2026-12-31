@@ -35,7 +35,7 @@ final class HostileNoteTests: XCTestCase {
         XCTAssertLessThanOrEqual(loaded, 3 * ImageBudget.mostImages, "also images that cannot be shown")
     }
 
-    func testANoteShowsALimitedNumberOfPixels() {
+    func testANoteShowsALimitedNumberOfPixels() throws {
         // 4 million each.
         let result = images(10, of: 2000)
         XCTAssertEqual(result.shown, 10)
@@ -45,6 +45,11 @@ final class HostileNoteTests: XCTestCase {
         let shown = (0..<60).compactMap { view.layout.image(at: 18 * $0)?.image }
         XCTAssertEqual(shown.count, 60, "the last ones are less sharp, but there")
         XCTAssertEqual(shown.last?.size, NSSize(width: 2000, height: 2000), "and as large on the note")
+        // Visiting a line must not change its image.
+        view.restyle(NSRange(location: 0, length: 17))
+        view.restyle(NSRange(location: 18 * 59, length: 17))
+        XCTAssertEqual(view.layout.image(at: 0).map { ImageBudget.pixels(of: $0.image) }, 4_000_000, "the first stays sharp")
+        XCTAssertLessThan(try XCTUnwrap(view.layout.image(at: 18 * 59).map { ImageBudget.pixels(of: $0.image) }), 1_000_000)
         let same = NSImage(size: NSSize(width: 2000, height: 2000))
         view.loadImage = { _ in same }
         view.replaceTextFromDisk(String(repeating: "![](Images/b.png)\n", count: 60))

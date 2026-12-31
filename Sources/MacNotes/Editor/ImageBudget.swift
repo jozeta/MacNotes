@@ -5,19 +5,28 @@ import AppKit
 struct ImageBudget {
     static let mostImages = 100
     static let mostPixels: CGFloat = 100_000_000
-    /// Of an image that comes when half of the pixels are used. All the images that are allowed fit in the other half.
+    /// Of an image that comes after those that use half of the pixels. All the images that are allowed fit in the other half.
     private static let fewPixels = mostPixels / 2 / CGFloat(mostImages)
 
     private var images = mostImages
     private var pixels = mostPixels
+    /// Used higher up in the note. The first images are the sharp ones, also when only one line is styled again.
+    private var pixelsBefore: CGFloat = 0
 
-    /// What is left beside the images that the text already shows.
-    init(in storage: NSTextStorage) {
-        storage.enumerateAttribute(.noteImage, in: NSRange(location: 0, length: storage.length)) { value, _, _ in
+    /// What is left beside the images that the text already shows, for images from a position on.
+    init(in storage: NSTextStorage, from position: Int) {
+        storage.enumerateAttribute(.noteImage, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
             guard let image = (value as? InlineImage)?.image else { return }
             images -= 1
             pixels -= Self.pixels(of: image)
+            if range.location < position { pixelsBefore += Self.pixels(of: image) }
         }
+    }
+
+    /// If the images that may still come fit beside it.
+    private func canBeSharp(_ image: NSImage) -> Bool {
+        let size = Self.pixels(of: image)
+        return pixelsBefore + size <= Self.mostPixels / 2 && pixels - size >= CGFloat(images) * Self.fewPixels
     }
 
     /// nil if it cannot be shown, or if there are too many. Also an image that is not there takes time to look for.
@@ -25,12 +34,13 @@ struct ImageBudget {
         guard images > 0 else { return nil }
         images -= 1
         guard var image = load() else { return nil }
-        if pixels - Self.pixels(of: image) < Self.mostPixels / 2, Self.pixels(of: image) > Self.fewPixels {
+        if Self.pixels(of: image) > Self.fewPixels, !canBeSharp(image) {
             guard let smaller = Self.lessSharp(image) else { return nil }
             image = smaller
         }
         guard Self.pixels(of: image) <= pixels else { return nil }
         pixels -= Self.pixels(of: image)
+        pixelsBefore += Self.pixels(of: image)
         return image
     }
 

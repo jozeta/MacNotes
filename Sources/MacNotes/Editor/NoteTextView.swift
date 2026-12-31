@@ -136,7 +136,7 @@ final class NoteTextView: NSTextView {
         restyle(new)
     }
 
-    private func restyle(_ range: NSRange) {
+    func restyle(_ range: NSRange) {
         guard let storage = textStorage else { return }
         let range = lines(range)
         guard range.length > 0 else { return }
@@ -145,6 +145,7 @@ final class NoteTextView: NSTextView {
         storage.setAttributes(baseAttributes, range: range)
         for span in MarkdownStyler.spans(in: string, range: range) { add(span, to: storage) }
         if range.location == 0 { styleTitle(in: storage) }
+        keepMarkedTextReadable(in: storage, range)
         storage.endEditing()
         needsDisplay = true
     }
@@ -175,7 +176,7 @@ final class NoteTextView: NSTextView {
         case .strikethrough: storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
         case .highlight: storage.addAttribute(.backgroundColor, value: paper.highlightColor, range: range)
         case .image(let path):
-            var budget = imageBudget ?? ImageBudget(in: storage)
+            var budget = imageBudget ?? ImageBudget(in: storage, from: range.location)
             defer { imageBudget = budget }
             if let image = budget.next({ loadImage(path) }) {
                 storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)

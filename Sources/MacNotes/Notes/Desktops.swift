@@ -10,11 +10,16 @@ final class Desktops {
         let frame: CGRect
         /// nil while an app is in full screen there: its desktop goes away again.
         let current: String?
+        /// What is shown, also if it is an app in full screen.
+        let space: String?
         /// In the order of Mission Control.
         let desktops: [String]
         /// Of the first one. The numbers go on from one display to the next.
         let firstNumber: Int
     }
+
+    /// So long after a window is shown, macOS knows on which desktop it is.
+    static let answerTime: TimeInterval = 0.3
 
     static var isAvailable: Bool { WindowServer.shared != nil }
 
@@ -27,6 +32,7 @@ final class Desktops {
 
     func exists(_ desktop: String?) -> Bool { desktop.map { id in displays.contains { $0.desktops.contains(id) } } ?? false }
     func isShown(_ desktop: String) -> Bool { displays.contains { $0.current == desktop } }
+    func isOnScreen(_ space: String) -> Bool { displays.contains { $0.space == space } }
 
     func display(at frame: CGRect) -> Display? {
         let middle = CGPoint(x: frame.midX, y: frame.maxY - FramePlacement.stripHeight / 2)
@@ -88,7 +94,8 @@ private final class WindowServer {
             // With one set of desktops for all displays, the name is "Main".
             let frame = NSScreen.screens.first { $0.displayID == all.display }?.frame ?? .infinite
             let shown = all.current.flatMap { $0.isDesktop && desktops.contains($0.id) ? $0.id : nil }
-            return Desktops.Display(frame: frame, current: shown, desktops: desktops, firstNumber: number)
+            return Desktops.Display(
+                frame: frame, current: shown, space: all.current?.id, desktops: desktops, firstNumber: number)
         }
     }
 
@@ -148,32 +155,58 @@ extension NoteWindowController {
 
     /// macOS shows and hides the window with its desktop. It only has to be put there once, when that desktop is shown.
     func show(_ showing: NoteShowing) {
-        let desktops = controller.desktops
-        switch showing {
-        case .hidden:
-            isVisiting = false
-            setVisible(false)
-        case .here:
-            // A window that is taken away and shown again comes to the desktop that is shown now.
-            if staysOnDesktop, panel.isVisible, let place = desktops.find(panel), !desktops.isShown(place) { setVisible(false) }
-            setVisible(true)
-            isVisiting = staysOnDesktop && note.desktop.map(desktops.isShown) == false
-        case .onOtherDesktop:
-            guard panel.isVisible, let place = desktops.find(panel), desktops.isShown(place) else { return }
-            if isVisiting {
-                isVisiting = false
-                setVisible(false)
-            } else {
-                // The user dragged it here from its own desktop.
-                controller.store.update(id) { $0.desktop = place }
-                controller.scheduleSave()
+        let desktops = controller.desktops, place = panel.isVisible && staysOnDesktop ? desktops.find(panel) : nil
+        if showing == .hidden || !staysOnDesktop { isAtHome = false }
+        if let place, showing != .hidden {
+            if place == note.desktop {
+                isAtHome = true
+            } else if isAtHome, desktops.exists(place) {
+                // Only the user can have moved it from there.
+                belong(to: place)
+                return
             }
+        }
+        switch showing {
+        case .hidden: setVisible(false)
+        case .here:
+            // A window that is taken away and shown again comes to what is shown now.
+            if let place, !desktops.isOnScreen(place) {
+                isAtHome = false
+                setVisible(false)
+            }
+            setVisible(true)
+            // The user may drag it before anything else changes, and macOS does not know at once where a new window is.
+            guard staysOnDesktop, !isAtHome else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Desktops.answerTime) { [weak self] in self?.noticeHome() }
+        case .onOtherDesktop:
+            // It was here for a moment, or has just been given another desktop.
+            guard place != note.desktop else { return }
+            isAtHome = false
+            setVisible(false)
         }
     }
 
+    private func noticeHome() {
+        if panel.isVisible, staysOnDesktop, controller.desktops.find(panel) == note.desktop { isAtHome = true }
+    }
+
+    private func belong(to desktop: String) {
+        leave(for: desktop)
+        controller.store.update(id) { $0.desktop = desktop }
+        controller.scheduleSave()
+    }
+
+    /// One that was opened by hand would stay here, or come back.
+    private func leave(for desktop: String?) {
+        controller.desktops.refresh()
+        guard let desktop, !controller.desktops.isShown(desktop) else { return }
+        controller.visibility.close([id])
+    }
+
     @objc func setDesktop(_ sender: NSMenuItem) {
-        // It leaves when it now belongs to another.
-        isVisiting = true
-        controller.change(id) { $0.desktop = sender.representedObject as? String }
+        let desktop = sender.representedObject as? String
+        isAtHome = false
+        leave(for: desktop)
+        controller.change(id) { $0.desktop = desktop }
     }
 }

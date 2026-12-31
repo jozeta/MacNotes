@@ -68,8 +68,17 @@ final class NoteStrip: NSView {
         setButtonsVisible(false)
     }
 
+    /// Beside a ribbon there is no room for all buttons on a narrow note. Folding and fitting are also in the menu.
+    private var showsAllButtons: Bool { look.isWindow && (!hidesOnTheRight || bounds.width >= 210) }
+
+    override func setFrameSize(_ size: NSSize) {
+        let before = showsAllButtons
+        super.setFrameSize(size)
+        if showsAllButtons != before { arrangeButtons() }
+    }
+
     private func arrangeButtons() {
-        let closing = look.isWindow ? [hideButton, foldButton, fitButton] : [hideButton]
+        let closing = showsAllButtons ? [hideButton, foldButton, fitButton] : [hideButton]
         // First out of both sides: a view that is moved while it is still in the other would be removed.
         buttons.setViews([], in: .leading)
         buttons.setViews([], in: .trailing)
@@ -88,7 +97,7 @@ final class NoteStrip: NSView {
         fitButton.isEnabled = title == nil
         progressMark.progress = title == nil ? look.progress : nil
         // Beside the buttons, or the ribbon on the left.
-        let closing: CGFloat = look.isWindow ? 74 : 28
+        let closing: CGFloat = showsAllButtons ? 74 : 28
         let end = 34 + (hidesOnTheRight ? closing : 0) + (lockButton.isHidden ? 0 : 28)
         labelStart?.constant = hidesOnTheRight ? 80 : closing + 6
         for constraint in [labelEnd, progressEnd] { constraint?.constant = end }

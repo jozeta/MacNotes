@@ -75,6 +75,15 @@ extension NoteTextView {
         storage.addAttribute(.paragraphStyle, value: paragraph, range: title)
     }
 
+    /// The accent has enough contrast on the paper, but not on a highlight.
+    func keepMarkedTextReadable(in storage: NSTextStorage, _ range: NSRange) {
+        guard style.theme.hasAccents else { return }
+        storage.enumerateAttributes(in: range) { attributes, part, _ in
+            guard attributes[.backgroundColor] != nil, attributes[.foregroundColor] as? NSColor == paper.accentColor else { return }
+            storage.addAttribute(.foregroundColor, value: paper.textColor, range: part)
+        }
+    }
+
     // MARK: Background
 
     override func drawBackground(in rect: NSRect) {
