@@ -156,6 +156,9 @@ struct LibraryEntry: Codable {
         note.group = group.flatMap(NoteGroup.init)
         note.label = label
         note.labelChange = labelChange
+        // One of them may have been damaged. The others mean nothing without it.
+        if alarm == nil { (note.snoozedUntil, note.alarmRepeat, note.alarmMinutes) = (nil, nil, nil) }
+        if app == nil, note.isOnTopForApp { (note.position, note.isOnTopForApp) = (.desktop, false) }
         return note
     }
 

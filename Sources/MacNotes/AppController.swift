@@ -260,9 +260,10 @@ final class AppController: NSObject, NSApplicationDelegate {
             alarmSound?.play()
             // Instead of the end for an earlier alarm, which would cut this one short.
             soundTimer?.invalidate()
-            soundTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.endSound() }
-            }
+            let timer = Timer(timeInterval: 10, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.endSound() } }
+            // Also while a menu is open.
+            RunLoop.main.add(timer, forMode: .common)
+            soundTimer = timer
         }
         alarmTimer?.invalidate()
         alarmTimer = store.nextAlarm.map { date in

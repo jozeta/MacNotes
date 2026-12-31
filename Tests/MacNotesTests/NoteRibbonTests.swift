@@ -283,4 +283,49 @@ extension NoteRibbonTests {
         XCTAssertEqual(note.panel.frame, frame)
         XCTAssertEqual(saved(note), frame)
     }
+
+    func testANoteMadeWiderWhileItRingsKeepsItsOwnHeight() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize), frame = note.panel.frame
+        ring(note)
+        var wider = note.panel.frame
+        wider.size.width = 300
+        note.panel.setFrame(wider, display: false)
+        controller.places.commitMoves()
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, CGRect(x: frame.minX, y: frame.minY, width: 300, height: frame.height))
+        XCTAssertEqual(saved(note), note.panel.frame)
+    }
+
+    func testAFoldedNoteOpenedOrMovedWhileItRingsKeepsItsOwnSize() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        for moves in [false, true] {
+            let note = try note(size: FramePlacement.minimumSize), frame = note.panel.frame
+            note.toggleFold()
+            ring(note)
+            let expected = moves ? frame.offsetBy(dx: 50, dy: -40) : frame
+            if moves {
+                note.panel.setFrame(note.panel.frame.offsetBy(dx: 50, dy: -40), display: false)
+                controller.places.commitMoves()
+            } else {
+                note.toggleFold()
+            }
+            XCTAssertEqual(saved(note), expected)
+            ring(note, false)
+            XCTAssertEqual(note.panel.frame, moves ? FramePlacement.folded(expected) : expected)
+            if moves { note.toggleFold() }
+            XCTAssertEqual(note.panel.frame, expected)
+        }
+    }
+
+    func testAFoldedNotePlacedElsewhereWhileItRingsFoldsThere() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize), home = note.panel.frame.offsetBy(dx: 400, dy: 100)
+        note.toggleFold()
+        ring(note)
+        note.place(at: home, on: controller.places.screens())
+        XCTAssertLessThanOrEqual(try hiddenPart(note), 0.5)
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, FramePlacement.folded(home))
+    }
 }

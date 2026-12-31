@@ -64,7 +64,7 @@ public final class NoteStore {
             let library = try? LibraryFile(data: data)
             for entry in library?.entries ?? [] { entries[entry.id] = entry }
             if library?.isDamaged != false {
-                try setLibraryAside()
+                try copyLibraryAside()
                 loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
             }
         }
@@ -115,9 +115,10 @@ public final class NoteStore {
 
     private static func id(of file: URL) -> String { file.deletingPathExtension().lastPathComponent }
 
-    private func setLibraryAside() throws {
+    /// The original stays until the next save replaces it: what could be read is only in memory until then.
+    private func copyLibraryAside() throws {
         let name = "library-unreadable-\(Self.day(now()))-\(Self.randomPart()).json"
-        try FileManager.default.moveItem(at: libraryURL, to: folder.appending(path: name))
+        try FileManager.default.copyItem(at: libraryURL, to: folder.appending(path: name))
     }
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.

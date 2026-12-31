@@ -54,6 +54,7 @@ final class StartTests: XCTestCase {
         }
         let first = try ring(), firstTimer = try XCTUnwrap(controller.soundTimer)
         XCTAssertEqual(first.timeIntervalSinceNow, 10, accuracy: 2)
+        XCTAssertTrue(CFRunLoopContainsTimer(CFRunLoopGetMain(), firstTimer, .commonModes), "also while a menu is open")
         controller.changed()
         XCTAssertEqual(controller.soundTimer?.fireDate, first, "only a new alarm rings for longer")
         XCTAssertGreaterThan(try ring(), first)

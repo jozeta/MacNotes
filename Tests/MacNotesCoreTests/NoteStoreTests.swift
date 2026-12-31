@@ -99,8 +99,34 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(note(3)?.color, color)
         let aside = try FileManager.default.contentsOfDirectory(atPath: fixture.folder.path).filter { $0.hasPrefix("library-unreadable-") }
         XCTAssertEqual(try aside.map { try Data(contentsOf: fixture.folder.appending(path: $0)) }, [damaged])
+        XCTAssertEqual(try Data(contentsOf: fixture.library), damaged, "there until the new one is saved")
         store.flush()
         XCTAssertEqual(try fixture.loadedStore().notices, [], "told once")
+    }
+
+    func testWhatDependsOnADamagedValueIsResetWithIt() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        let id = first.create(text: "a", color: .yellow, position: .desktop).id
+        first.update(id) {
+            $0.setAlarm(fixture.now)
+            $0.alarmRepeat = .daily
+            $0.snoozedUntil = fixture.now
+            $0.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        }
+        XCTAssertEqual(first.notes[0].position, .onTop)
+        first.flush()
+        var library = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture.library)) as? [String: Any])
+        var entries = try XCTUnwrap(library["entries"] as? [[String: Any]])
+        entries[0]["alarm"] = "soon"
+        entries[0]["app"] = 1
+        library["entries"] = entries
+        try JSONSerialization.data(withJSONObject: library).write(to: fixture.library)
+        let note = try XCTUnwrap(fixture.loadedStore().notes.first)
+        XCTAssertNil(note.alarmRepeat)
+        XCTAssertNil(note.ringsAt)
+        XCTAssertNil(note.alarmMinutes)
+        XCTAssertEqual(note.position, .desktop)
+        XCTAssertFalse(note.isOnTopForApp)
     }
 
     func testAFileThatIsNotUTF8IsLeftAlone() throws {

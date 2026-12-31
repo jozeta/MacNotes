@@ -9,7 +9,7 @@ extension NoteWindowController {
 
     /// Without the room it has only while it rings.
     private var ownFrame: CGRect {
-        guard let enlargedForNow, panel.frame.size == enlargedForNow.to.size else { return panel.frame }
+        guard let enlargedForNow, panel.frame.height == enlargedForNow.to.height else { return panel.frame }
         if panel.frame == enlargedForNow.to { return enlargedForNow.from }
         return FramePlacement.unfolded(panel.frame, height: enlargedForNow.from.height)
     }
@@ -20,11 +20,7 @@ extension NoteWindowController {
         guard !content.isFolded, height > old.height else { return }
         let frame = FramePlacement.resized(old, height: height.rounded(.up), on: screen)
         setSize(frame)
-        if let place = unfoldedForNow {
-            unfoldedForNow = (place.from, frame)
-        } else {
-            enlargedForNow = (old, frame)
-        }
+        enlargedForNow = (old, frame)
     }
 
     func endEnlarging() {
@@ -54,14 +50,14 @@ extension NoteWindowController {
 
     func setFolded(_ isFolded: Bool) {
         content.strip.title = isFolded ? note.title + (note.progress.map { " (\($0.done)/\($0.total))" } ?? "") : nil
-        if !note.isFolded, let place = unfoldedForNow, place.to == panel.frame {
+        if !note.isFolded, let place = unfoldedForNow, place.to == ownFrame {
             // It rang, and was then opened: it stays unfolded here.
             unfoldedForNow = nil
             controller.windowMoved(to: place.to, for: id, byUser: true)
         }
         guard isFolded != content.isFolded else { return }
         var whole = wholeFrame
-        if isFolded, let unfoldedForNow, unfoldedForNow.to == panel.frame { whole = unfoldedForNow.from }
+        if isFolded, let unfoldedForNow, unfoldedForNow.to == ownFrame { whole = unfoldedForNow.from }
         unfoldedForNow = nil
         // Typing must not go on in text that is out of sight.
         if isFolded { panel.makeFirstResponder(nil) }
