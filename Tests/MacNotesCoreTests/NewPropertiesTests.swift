@@ -28,13 +28,18 @@ final class NewPropertiesTests: XCTestCase {
         store.labelRules = { ([waiting, done], NoteTraits()) }
         let id = store.create(text: "- [ ] a", color: .yellow, position: .desktop).id
         store.update(id) { $0.setLabel(waiting, defaults: NoteTraits(), now: fixture.now) }
+        let early = try XCTUnwrap(store.duplicate(id))
+        for text in ["- [x] a", "- [ ] a"] { store.setText(text, for: early.id) }
+        XCTAssertNil(store.notes.first { $0.id == early.id }?.alarm)
+        store.trash(early.id)
         store.setText("- [x] a", for: id)
         let copy = try XCTUnwrap(store.duplicate(id))
         store.setText("- [ ] a", for: copy.id)
         store.setText("- [ ] a", for: id)
-        XCTAssertEqual(store.notes.map(\.label), ["waiting", "waiting"])
-        XCTAssertNotNil(store.notes[0].alarm)
-        XCTAssertNil(store.notes[1].alarm)
+        let original = store.notes.first { $0.id == id }, second = store.notes.first { $0.id == copy.id }
+        XCTAssertEqual([original?.label, second?.label], ["waiting", "waiting"])
+        XCTAssertNotNil(original?.alarm)
+        XCTAssertNil(second?.alarm)
     }
 
     func testANoteOfADeletedGroupIsAlwaysShown() {

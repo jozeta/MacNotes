@@ -9,9 +9,8 @@ public enum LabelTrigger: String, Codable, CaseIterable, Sendable {
 struct RuleLabel: Codable, Hashable, Sendable {
     let given: String
     let before: String?
-    /// Of the label before. Its alarm is gone once the user has set or ended one.
+    /// Of the label before.
     var change: LabelChange?
-    let date: Date
     /// The properties of the note before and after it got the label. What differs now was changed since, and stays.
     let old: NoteTraits
     var new: NoteTraits
@@ -31,9 +30,11 @@ extension Note {
         let current = labels.first { $0.id == self.label }
         if isAllTicked {
             guard let label, label.id != self.label else { return }
-            let old = (id: self.label, change: labelChange, traits: traits)
+            var old = (id: self.label, change: labelChange, traits: traits)
+            // A snoozed alarm has rung, and stays with the note.
+            if snoozedUntil != nil { old.change?.alarm = nil }
             setLabel(label, replacing: current, defaults: defaults, now: now)
-            ruleLabel = RuleLabel(given: label.id, before: old.id, change: old.change, date: now, old: old.traits, new: traits)
+            ruleLabel = RuleLabel(given: label.id, before: old.id, change: old.change, old: old.traits, new: traits)
         } else if let rule = ruleLabel, rule.given == self.label {
             takeBack(rule, now: now)
             // The label from before may have been deleted since.
@@ -53,11 +54,10 @@ extension Note {
         if current.isPinned == new.isPinned, let isPinned = old.isPinned { self.isPinned = isPinned }
         if current.isFolded == new.isFolded, let isFolded = old.isFolded { self.isFolded = isFolded }
         if let set = labelChange?.alarm, set == alarm, snoozedUntil == nil, alarmRepeat == nil { setAlarm(nil) }
-        // The alarm of the label before went with it. It comes back at its own time. If that has passed, it
-        // rings, but only when the box was ticked by mistake just now.
+        // The alarm of the label before went with it. It comes back at its own time, and rings if that has
+        // just passed. One that is long past is not wanted any more.
         var change = rule.change
-        let isUndone = now < rule.date + 60
-        if let set = change?.alarm, alarm == nil, set > now || isUndone {
+        if let set = change?.alarm, alarm == nil, set > now - 600 {
             setAlarm(set)
         } else if change?.alarm != alarm {
             change?.alarm = nil
