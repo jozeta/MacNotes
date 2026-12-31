@@ -51,6 +51,9 @@ extension Note {
     /// Without the change that only keeps it above the app it follows.
     var chosenPosition: PositionMode { isOnTopForApp ? .desktop : position }
 
+    /// Only the user puts a note behind its app.
+    var isBehindApp: Bool { app != nil && position == .desktop }
+
     mutating func place(_ position: PositionMode) {
         // Below all windows, the app itself would cover the note.
         isOnTopForApp = app != nil && position == .desktop
@@ -112,8 +115,6 @@ extension Note {
 
     private mutating func takeBack(_ change: LabelChange?, of label: NoteLabel?, defaults: NoteTraits) {
         let set = (change?.set ?? NoteTraits()).filled(from: label?.traits)
-        // Only the user puts a note behind its app, so that stays.
-        let isBehindApp = app != nil && position == .desktop
         if !isBehindApp, set.position == chosenPosition { place(defaults.position ?? .desktop) }
         if set.color == color { color = defaults.color ?? .yellow }
         if set.group != nil, set.group == group { group = defaults.group }

@@ -84,7 +84,7 @@ extension NoteTextView {
     func finishComposing() {
         guard hasMarkedText() else { return }
         unmarkText()
-        onTextChange?(string)
+        didChangeText()
     }
 
     func setLocked(_ isLocked: Bool) {

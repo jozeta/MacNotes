@@ -99,6 +99,44 @@ final class LabelRuleTests: XCTestCase {
         XCTAssertEqual(alarms(before: { $0.setAlarm(nil) }), [now + 3660, nil], "the one of Done goes with it")
     }
 
+    func testTheAlarmStaysWhenTheOldLabelWasDeletedSince() {
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
+        waiting.alarm = .in15Minutes
+        var note = note("- [ ] a")
+        note.setLabel(waiting, defaults: defaults, now: now)
+        for text in ["- [x] a", "- [ ] a"] { write(text, in: &note) }
+        XCTAssertNil(note.label)
+        XCTAssertEqual(note.alarm, now + 900)
+    }
+
+    func testAFinishedNoteKeepsItsLabelWhenItsAlarmRings() {
+        urgent.trigger = .alarmRings
+        var note = note("- [ ] a")
+        write("- [x] a", in: &note)
+        note.alarmRang(labels: labels, defaults: defaults, now: now)
+        XCTAssertEqual(note.label, "done")
+        write("- [ ] a", in: &note)
+        XCTAssertNil(note.label, "as before the box was ticked")
+        note.setLabel(done, defaults: defaults, now: now)
+        note.alarmRang(labels: labels, defaults: defaults, now: now)
+        XCTAssertEqual(note.label, "urgent", "chosen by hand")
+    }
+
+    func testANoteBehindItsAppStaysThere() {
+        done.traits = NoteTraits(position: .onTop)
+        for isBehind in [true, false] {
+            var note = note("- [ ] a")
+            note.follow(FollowedApp(bundleID: "com.apple.Safari", name: "Safari"))
+            if isBehind { (note.position, note.isOnTopForApp) = (.desktop, false) }
+            let before = note.position
+            write("- [x] a", in: &note)
+            XCTAssertEqual(note.position, .onTop)
+            write("- [ ] a", in: &note)
+            XCTAssertEqual(note.position, before)
+            XCTAssertEqual(note.isOnTopForApp, !isBehind)
+        }
+    }
+
     func testTheAlarmStillBelongsToTheOldLabel() {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes

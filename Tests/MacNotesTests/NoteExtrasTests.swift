@@ -45,6 +45,15 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertEqual([editor.string, saved(note).text], ["aé", "aé"])
     }
 
+    func testHalfComposedCharactersAreStyledWhenTheNoteIsLocked() throws {
+        let note = try note("**a"), editor = try editor(note)
+        editor.setMarkedText("é**", selectedRange: NSRange(location: 3, length: 0), replacementRange: NSRange(location: 3, length: 0))
+        note.toggleLock()
+        let font = try XCTUnwrap(editor.textStorage?.attribute(.font, at: 3, effectiveRange: nil) as? NSFont)
+        XCTAssertTrue(NSFontManager.shared.traits(of: font).contains(.boldFontMask))
+        XCTAssertEqual(saved(note).text, "**aé**")
+    }
+
     func testHalfComposedCharactersAreKeptWhenTextIsAdded() async throws {
         let note = try note("a"), editor = try editor(note)
         editor.setMarkedText("é", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: 1, length: 0))
