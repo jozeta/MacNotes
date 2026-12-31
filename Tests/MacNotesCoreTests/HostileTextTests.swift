@@ -119,4 +119,36 @@ final class HostileTextTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(4))
         XCTAssertEqual(store.notes.first { $0.id == own }?.text.hasSuffix("[[Shopping]]"), true)
     }
+
+    /// None of these is a link, so they can only be read through.
+    func testTextThatAlmostHoldsLinksDoesNotStopTheApp() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "My plan", color: .yellow, position: .desktop).id
+        for text in ["[[" + String(repeating: "*", count: 6000), "[[a" + String(repeating: "\u{301}\u{316}", count: 12_000)] {
+            store.create(text: text, color: .yellow, position: .desktop)
+        }
+        let near = store.create(text: "[[*\n[[[[ MY PLAN ]]", color: .yellow, position: .desktop).id
+        var linking: [String] = []
+        XCTAssertLessThan(fastest { linking = store.notesLinking(to: id).map(\.id) }, .milliseconds(80))
+        XCTAssertEqual(linking, [near])
+    }
+
+    func testTitlesOfManyFilesAreReadInTime() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        first.create(text: "own", color: .yellow, position: .desktop)
+        first.flush()
+        for number in 0..<1500 { try fixture.write(String(repeating: "[[a]] *b* ", count: 1000), "0-\(number)") }
+        let store = try fixture.loadedStore()
+        let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
+        var found: String?
+        XCTAssertLessThan(ContinuousClock().measure { found = store.note(titled: "shopping")?.id }, .seconds(2))
+        XCTAssertEqual(found, id)
+    }
+
+    func testSearchingInEndlessAccentsDoesNotStopTheApp() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        store.create(text: "Räpa e" + String(repeating: "\u{301}\u{316}", count: 20_000) + " plan", color: .yellow, position: .desktop)
+        XCTAssertLessThan(fastest { _ = store.notes(in: .all, matching: "nothing") }, .milliseconds(100))
+        XCTAssertEqual(store.notes(in: .all, matching: "rapa e plan").count, 1)
+    }
 }

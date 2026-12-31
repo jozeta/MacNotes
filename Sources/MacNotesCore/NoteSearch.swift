@@ -39,6 +39,24 @@ extension Note {
     public var openTaskCount: Int { MarkdownStyler.checkboxes(in: text).filter { !$0.isDone }.count }
 }
 
+extension String {
+    /// A letter can have any number of accents and other marks, and searching takes hours with very many. No language has this many.
+    var withoutEndlessMarks: String {
+        let most = 50
+        var run = 0, isEndless = false
+        for scalar in unicodeScalars {
+            run = scalar.value >= 0x300 && scalar.properties.generalCategory == .nonspacingMark ? run + 1 : 0
+            if run > most { isEndless = true; break }
+        }
+        guard isEndless else { return self }
+        run = 0
+        return String(String.UnicodeScalarView(unicodeScalars.filter { scalar in
+            run = scalar.value >= 0x300 && scalar.properties.generalCategory == .nonspacingMark ? run + 1 : 0
+            return run <= most
+        }))
+    }
+}
+
 extension NoteStore {
     public enum Filter: CaseIterable, Sendable {
         case all, onScreen, hidden, tasks, trash
@@ -56,11 +74,12 @@ extension NoteStore {
     /// finds "Räpa".
     public func notes(in filter: Filter, matching query: String = "", where condition: NoteCondition = NoteCondition()) -> [Note] {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         func isPinned(_ note: Note) -> Bool { note.isPinned && filter != .trash }
         return notes
             .filter { note in
                 filter.includes(note) && condition.includes(note)
-                    && (query.isEmpty || note.text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
+                    && (query.isEmpty || note.text.withoutEndlessMarks.range(of: query, options: options) != nil)
             }
             .sorted { isPinned($0) != isPinned($1) ? isPinned($0) : ($0.modified, $0.id) > ($1.modified, $1.id) }
     }

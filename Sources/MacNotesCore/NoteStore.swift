@@ -39,6 +39,8 @@ public final class NoteStore {
     }
 
     var currentDate: Date { now() }
+    /// For tests: before a file is read.
+    var willRead: (TextFile) -> Void = { _ in }
 
     public var hasUnsavedChanges: Bool { !unsavedTexts.isEmpty || libraryIsUnsaved }
 
@@ -69,31 +71,46 @@ public final class NoteStore {
         if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
         // Without a library nobody knows whose they are, and most are the user's.
         let own = isReset ? nil : Set(entries.values.filter { $0.isFromElsewhere != true }.map(\.id))
-        let (files, leftOut) = readable(allFiles, own: own)
+        var (files, leftOut) = readable(allFiles, own: own)
         if leftOut > 0 {
-            loadedNotices.append(.tooManyFiles(leftOut))
             let read = Set(files.map(\.id))
             unreadableEntries += allFiles.compactMap { read.contains($0.id) ? nil : entries[$0.id] }
         }
-        (notes, knownHashes) = ([], [:])
-        for file in files {
-            let id = file.id
-            let data = try? notesFolder?.read(file.name, limit: NoteFile.maximumSize)
-            // One that could not be read is tried again.
-            if data != nil { readStamps[id] = file.stamp }
-            guard let data, let text = String(data: data, encoding: .utf8) else {
-                loadedNotices.append(.unreadableFile(file.name))
-                if let entry = entries[id] { unreadableEntries.append(entry) }
-                continue
-            }
-            let hash = LibraryFile.hash(data)
-            notes.append(self.note(entries[id], id: id, text: text, hash: hash, file: file, isOwn: isReset))
-            knownHashes[id] = hash
-        }
+        let unreadable = readNotes(files, own: own, entries: entries, in: notesFolder, leftOut: &leftOut)
+        loadedNotices += unreadable.prefix(Self.mostNotices).map { .unreadableFile($0) }
+        if leftOut > 0 { loadedNotices.append(.tooManyFiles(leftOut)) }
         filesWereMissing = !Set(entries.keys).isSubset(of: allFiles.map(\.id))
         notices = loadedNotices
         (unsavedTexts, libraryIsUnsaved) = ([], loadedNotices.contains(.libraryReset) || loadedNotices.contains(.libraryDamaged))
         isLoaded = true
+    }
+
+    /// Returns the names of those that cannot be read.
+    private func readNotes(
+        _ files: [TextFile], own: Set<String>?, entries: [String: LibraryFile.Entry], in folder: OpenFolder?, leftOut: inout Int
+    ) -> [String] {
+        (notes, knownHashes) = ([], [:])
+        var unreadable: [String] = [], room = ReadingRoom(files, own: own, limits: limits)
+        for file in files {
+            let id = file.id
+            willRead(file)
+            let isOwn = own?.contains(id) ?? true, limit = room.limit(isOwn: isOwn)
+            let data = try? folder?.read(file.name, limit: limit)
+            // One that could not be read is tried again.
+            if data != nil { readStamps[id] = file.stamp }
+            room.use(data?.count ?? 0, isOwn: isOwn)
+            guard let data, let text = String(data: data, encoding: .utf8) else {
+                // Without enough room it has grown since its size was read.
+                let hasGrown = data == nil && limit < NoteFile.maximumSize && file.stamp.size <= limit
+                if hasGrown { leftOut += 1 } else { unreadable.append(file.name) }
+                if let entry = entries[id] { unreadableEntries.append(entry) }
+                continue
+            }
+            let hash = LibraryFile.hash(data)
+            notes.append(note(entries[id], id: id, text: text, hash: hash, file: file, isOwn: own == nil))
+            knownHashes[id] = hash
+        }
+        return unreadable
     }
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.

@@ -165,4 +165,10 @@ final class LongNoteTests: ExtrasTestCase {
         controller.change(note.id) { $0.isFolded = false }
         XCTAssertTrue(note.content.hasProblem)
     }
+
+    func testALongLineAfterATitleIsShown() {
+        XCTAssertEqual(LongText.shown("Title\n" + String(repeating: "a", count: 300_000))?.utf16.count, 250_000)
+        let lines = String(repeating: "a", count: 249_000) + "\n" + String(repeating: "b", count: 9000)
+        XCTAssertEqual(LongText.shown(lines)?.utf16.count, 249_001)
+    }
 }

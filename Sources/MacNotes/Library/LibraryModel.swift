@@ -146,7 +146,16 @@ final class LibraryModel {
         }
     }
 
-    var messages: [String] { store.notices.compactMap(Self.message) }
+    var messages: [String] { Self.messages(for: store.notices) }
+
+    static func messages(for notices: [StoreNotice]) -> [String] {
+        let unreadable = notices.filter { if case .unreadableFile = $0 { true } else { false } }.count
+        // Each on a line of its own would leave no room for the notes.
+        guard unreadable > 3 else { return notices.compactMap(message) }
+        let others = notices.filter { if case .unreadableFile = $0 { false } else { true } }
+        return ["\(unreadable < 1000 ? "" : "At least ")\(unreadable) files could not be read as text or are larger than 10 MB, "
+            + "so they are not shown here. They have not been changed."] + others.compactMap(message)
+    }
 
     /// nil for what is shown on the note itself.
     static func message(for notice: StoreNotice) -> String? {

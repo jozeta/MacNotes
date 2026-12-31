@@ -14,7 +14,8 @@ All notable changes to MacNotes are listed here, newest first.
 - Images that take long to open are loaded one after the other, while the rest of the app keeps working.
 - Pasting a link with a very long address over many lines gives plain text, instead of filling the memory.
 - Renaming a note and opening its menu are fast, also when another note has a very large number of links.
-- Text with very many accents on one letter no longer stops the app.
+- Text with very many accents on one letter no longer stops the app, also when you search the library.
+- Many files that cannot be read are one message in the library, instead of one line each.
 - Show in Finder selects the notes folder instead of opening it, so that it can never start something that was put in its place.
 - An update never replaces a newer version that is installed already, and the download page is not offered when files of an update are
   missing on GitHub.

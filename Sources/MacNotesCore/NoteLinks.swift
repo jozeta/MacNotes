@@ -5,8 +5,13 @@ extension NoteStore {
     /// The note that a link leads to. Of several with the same title, the first.
     public func note(titled title: String) -> Note? {
         let title = Note.plain(title)
+        // Many first lines of other apps can be made to take long to read.
+        var left = 2_000_000
         return notes.first { note in
-            !note.isTrashed && note.writtenTitle.map { Self.isSame($0, title) } ?? false && !Self.isOnlyALink(note, to: title)
+            guard !note.isTrashed, !note.isFromElsewhere || left > 0 else { return false }
+            let (written, length) = note.readTitle()
+            if note.isFromElsewhere { left -= length }
+            return written.map { Self.isSame($0, title) } ?? false && !Self.isOnlyALink(note, to: title)
         }
     }
 
@@ -66,14 +71,40 @@ extension NoteStore {
             }
             .map(\.0)
         }
-        let linking = notes.filter { $0.text.contains("[[") }
-        // Or a link with symbols, which are not a part of the title.
-        let symbols = #"\[\[[^\[\]\n]*[*_~=`\\][^\[\]\n]*\]\]"#
-        let own = linking.filter {
-            !$0.isFromElsewhere && ($0.text.range(of: title, options: .caseInsensitive) != nil
-                || $0.text.range(of: symbols, options: .regularExpression) != nil)
+        return search(notes.filter { !$0.isFromElsewhere && Self.mayLink($0.text, to: title) }, upTo: 10_000_000)
+            + search(notes.filter { $0.isFromElsewhere && $0.text.contains("[[") }, upTo: 2_000_000)
+    }
+
+    /// Reads the text once. Searching for the title in it can take hours in text that was made for that.
+    private static func mayLink(_ text: String, to title: String) -> Bool {
+        var text = text
+        return text.withUTF8 { bytes in
+            var start: Int?, hasSymbols = false
+            for (index, byte) in bytes.enumerated() {
+                switch byte {
+                case 91: // [
+                    (start, hasSymbols) = (index > 0 && bytes[index - 1] == 91 ? index + 1 : nil, false)
+                case 93: // ]
+                    guard let first = start else { continue }
+                    start = nil
+                    // At most three bytes for each UTF-16 unit.
+                    guard index + 1 < bytes.count, bytes[index + 1] == 93, index - first <= 3 * MarkdownStyler.longestNoteLink
+                    else { continue }
+                    // Only the parser knows what symbols mean.
+                    if hasSymbols { return true }
+                    let written = (String(bytes: bytes[first..<index], encoding: .utf8) ?? "").trimmingCharacters(in: .whitespaces)
+                    if isSame(written, title) { return true }
+                case 10, 13: start = nil
+                default: hasSymbols = hasSymbols || isSymbol(byte)
+                }
+            }
+            return false
         }
-        return search(own, upTo: 10_000_000) + search(linking.filter(\.isFromElsewhere), upTo: 2_000_000)
+    }
+
+    /// ASCII that is not a letter, a digit or a space.
+    private static func isSymbol(_ byte: UInt8) -> Bool {
+        !(48...57).contains(byte) && !(65...90).contains(byte & 0xDF) && byte != 32 && byte < 128
     }
 
     private struct Link { let title: String, range: NSRange }
@@ -83,7 +114,7 @@ extension NoteStore {
         return MarkdownStyler.spans(in: text).compactMap { span in
             guard case .noteLink(let title) = span.kind else { return nil }
             // Most have no symbols, and need not be read once more.
-            let hasSymbols = title.utf8.contains { !(48...57).contains($0) && !(65...90).contains($0 & 0xDF) && $0 != 32 && $0 < 128 }
+            let hasSymbols = title.utf8.contains(where: isSymbol)
             return Link(title: hasSymbols || title.first?.isNumber == true ? Note.plain(title) : title, range: span.range)
         }
         .sorted { $0.range.location < $1.range.location }

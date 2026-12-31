@@ -289,4 +289,52 @@ extension StoreLimitTests {
         store.reloadChangedFiles()
         XCTAssertEqual(store.notes.first { $0.id == "new-0" }?.text, changed)
     }
+
+    /// Sizes are read before the texts, and another app can change the files in between.
+    func testFilesThatGrowWhileTheyAreReadStayWithinTheLimits() throws {
+        let fixture = try usedFixture()
+        for number in 0..<10 { try fixture.write("", "new-\(number)") }
+        let store = store(fixture, files: 100, bytes: 1000)
+        store.willRead = { file in try? fixture.write(String(repeating: "a", count: 200), file.id) }
+        try store.load()
+        XCTAssertEqual(store.notes.count, 2, "files from elsewhere get half")
+        XCTAssertEqual(skipped(store), 8)
+        store.willRead = { _ in }
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notes.count, 2)
+    }
+
+    func testLoadedNotesFromElsewhereOnlyGrowInTheirHalf() throws {
+        let fixture = try usedFixture()
+        for number in 0..<5 { try fixture.write("a", "new-\(number)") }
+        let store = store(fixture, files: 100, bytes: 1000)
+        try store.load()
+        for number in 0..<5 { try fixture.write(String(repeating: "a", count: 190), "new-\(number)") }
+        store.reloadChangedFiles()
+        XCTAssertLessThanOrEqual(store.notes.reduce(0) { $0 + $1.text.utf8.count }, 500)
+        XCTAssertEqual(skipped(store), 3)
+    }
+
+    func testManyFilesWithOtherNamesAreComparedInTime() throws {
+        let fixture = try usedFixture(), store = store(fixture, files: 6000)
+        for number in 0..<3000 { try fixture.write("a", "old-\(number)") }
+        try store.load()
+        for number in 0..<3000 {
+            try FileManager.default.removeItem(at: fixture.file("old-\(number)"))
+            try fixture.write("b", "new-\(number)")
+        }
+        XCTAssertLessThan(ContinuousClock().measure { store.reloadChangedFiles() }, .seconds(1.5))
+        XCTAssertEqual(store.notes.count, 3000)
+    }
+
+    func testNotesWithTheSameTextAreAllFoundUnderTheirNewNames() throws {
+        let fixture = try usedFixture(), store = store(fixture)
+        for number in 0..<3 { try fixture.write("same", "old-\(number)") }
+        try store.load()
+        for number in 0..<3 {
+            try FileManager.default.moveItem(at: fixture.file("old-\(number)"), to: fixture.file("new-\(number)"))
+        }
+        store.reloadChangedFiles()
+        XCTAssertEqual(Set(store.notes.map(\.id)), ["new-0", "new-1", "new-2"])
+    }
 }

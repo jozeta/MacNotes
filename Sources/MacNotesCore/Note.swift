@@ -109,6 +109,13 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// nil if nothing is written that could be one.
     public var writtenTitle: String? { firstLines(1).first?.plain }
 
+    /// With how much had to be read for it.
+    func readTitle() -> (title: String?, length: Int) {
+        var length = 0
+        let title = firstLines(1, length: &length).first?.plain
+        return (title, length)
+    }
+
     /// The line of the title, as written.
     var titleLine: String? { firstLines(1).first?.written }
 
@@ -133,12 +140,18 @@ public struct Note: Identifiable, Equatable, Sendable {
 
     /// The first lines that say something, also without Markdown symbols and list markers.
     private func firstLines(_ limit: Int) -> [(written: String, plain: String)] {
+        var length = 0
+        return firstLines(limit, length: &length)
+    }
+
+    private func firstLines(_ limit: Int, length: inout Int) -> [(written: String, plain: String)] {
         var result: [(written: String, plain: String)] = []
         var rest = beginning.drop(while: \.isWhitespace), read = 0
         while !rest.isEmpty, result.count < limit, read < 200 {
             let line = rest.prefix { !$0.isNewline }
             // Long enough for a link with a very long address.
             let written = String(line.prefix(10_000)), plain = Self.plain(written)
+            length += written.utf8.count
             // More than fits anywhere it is shown.
             if !plain.isEmpty { result.append((written, String(plain.prefix(400)))) }
             rest = rest[line.endIndex...].drop(while: \.isWhitespace)

@@ -175,4 +175,15 @@ final class LibraryModelTests: XCTestCase {
         model.tick(note.openTasks[0], in: note)
         XCTAssertEqual(model.count(of: .tasks), 1)
     }
+
+    func testManyUnreadableFilesAreOneMessage() {
+        let few = (0..<3).map { StoreNotice.unreadableFile("\($0).md") }, many = (0..<4).map { StoreNotice.unreadableFile("\($0).md") }
+        XCTAssertEqual(LibraryModel.messages(for: [.libraryReset] + few).count, 4)
+        XCTAssertEqual(LibraryModel.messages(for: many + [.notesFolderMissing]), [
+            "4 files could not be read as text or are larger than 10 MB, so they are not shown here. They have not been changed.",
+            LibraryModel.message(for: .notesFolderMissing)
+        ])
+        let most = (0..<1000).map { StoreNotice.unreadableFile("\($0).md") }
+        XCTAssertTrue(LibraryModel.messages(for: most)[0].hasPrefix("At least 1000 files"))
+    }
 }

@@ -7,7 +7,7 @@ public enum LongText {
     /// Of those that can be a part of Markdown.
     private static let mostSymbols = 50_000
 
-    /// The beginning, up to a whole line if possible. nil if all of the text can be shown.
+    /// The beginning, up to a whole line if that does not leave out much. nil if all of the text can be shown.
     public static func shown(_ text: String) -> String? {
         // Quick for most notes. UTF-8 is never shorter than UTF-16.
         guard text.utf8.count > mostLines else { return nil }
@@ -25,7 +25,7 @@ public enum LongText {
             // Windows ends a line with two characters.
             let isSecondHalf = unit == 10 && index > 0 && units[index - 1] == 13
             if index == mostCharacters || symbols == mostSymbols || lines == mostLines && !isSecondHalf {
-                if lineStart > 0 { return lineStart }
+                if lineStart > 0, index - lineStart <= index / 10 { return lineStart }
                 return UTF16.isTrailSurrogate(unit) ? index - 1 : index
             }
             switch unit {

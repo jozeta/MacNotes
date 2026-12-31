@@ -9,6 +9,23 @@ struct StoreLimits {
     var library = 100_000_000
 }
 
+/// What may still be read while the notes are loaded. Files can grow after their sizes were read.
+struct ReadingRoom {
+    private var all: Int, elsewhere: Int
+
+    init(_ files: [NoteStore.TextFile], own: Set<String>?, limits: StoreLimits) {
+        let ownSize = files.reduce(0) { $0 + (own?.contains($1.id) ?? true ? min($1.stamp.size, NoteFile.maximumSize) : 0) }
+        (all, elsewhere) = (limits.bytes, min(limits.bytes / 2, max(0, limits.bytes - ownSize)))
+    }
+
+    func limit(isOwn: Bool) -> Int { max(0, min(NoteFile.maximumSize, isOwn ? all : min(all, elsewhere))) }
+
+    mutating func use(_ bytes: Int, isOwn: Bool) {
+        all -= bytes
+        if !isOwn { elsewhere -= bytes }
+    }
+}
+
 extension NoteStore {
     /// The files to read, and how many are left out. `own` are those of the user's notes; nil if all are. Files from elsewhere only get
     /// half of the room, so that they never push out a note of the user. Of each kind the smallest come first.
