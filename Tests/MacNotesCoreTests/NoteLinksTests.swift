@@ -104,4 +104,21 @@ final class NoteLinksTests: XCTestCase {
         XCTAssertFalse(isTitle("more\nCafé"))
         XCTAssertFalse(isTitle(""))
     }
+
+    func testLinksWithManySpacesOrAccentsAreFound() throws {
+        let marks = "s" + String(repeating: "\u{301}", count: 390), spaces = String(repeating: " ", count: 90)
+        let (store, ids) = try store(["Plan", "[[Plan\(spaces)]]", marks, "[[\(marks)]]"])
+        XCTAssertEqual(store.notesLinking(to: ids[0]).map(\.id), [ids[1]])
+        XCTAssertEqual(store.note(titled: marks)?.id, ids[2])
+        XCTAssertEqual(store.notesLinking(to: ids[2]).map(\.id), [ids[3]])
+    }
+
+    func testLookingForPlainTitlesIsQuickForAnyText() {
+        let marks = String(repeating: "\u{301}\u{316}", count: 499)
+        let notes = ["A" + marks, String(repeating: "A" + marks.unicodeScalars.prefix(50).map(String.init).joined(), count: 9)]
+            .map { Note(id: "a", text: $0, created: .now, modified: .now) }
+        for note in notes {
+            XCTAssertLessThan(ContinuousClock().measure { for _ in 0..<2000 { _ = note.plainlyHasTitle("A plan") } }, .seconds(1))
+        }
+    }
 }

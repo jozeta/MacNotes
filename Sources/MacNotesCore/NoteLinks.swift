@@ -4,7 +4,8 @@ import Foundation
 extension NoteStore {
     /// The note that a link leads to. Of several with the same title, the first.
     public func note(titled title: String) -> Note? {
-        let title = Note.plain(title)
+        // As titles are read.
+        let title = Note.plain(title).withoutEndlessMarks
         // Many first lines of other apps can be made to take long to read.
         var left = 2_000_000
         return notes.first { note in
@@ -93,10 +94,8 @@ extension NoteStore {
                     else { continue }
                     // Only the parser knows what symbols mean.
                     if hasSymbols { return true }
-                    // With room for spaces around it, and for accents that are written in another way.
-                    guard index - first <= 4 * title.utf8.count + 20 else { continue }
                     let written = (String(bytes: bytes[first..<index], encoding: .utf8) ?? "").trimmingCharacters(in: .whitespaces)
-                    if isSame(written, title) { return true }
+                    if isSame(written.withoutEndlessMarks, title) { return true }
                 case 10, 13: start = nil
                 default: hasSymbols = hasSymbols || isSymbol(byte)
                 }
@@ -118,7 +117,8 @@ extension NoteStore {
             guard case .noteLink(let title) = span.kind else { return nil }
             // Most have no symbols, and need not be read once more.
             let hasSymbols = title.utf8.contains(where: isSymbol)
-            return Link(title: hasSymbols || title.first?.isNumber == true ? Note.plain(title) : title, range: span.range)
+            let plain = hasSymbols || title.first?.isNumber == true ? Note.plain(title) : title
+            return Link(title: plain.withoutEndlessMarks, range: span.range)
         }
         .sorted { $0.range.location < $1.range.location }
     }

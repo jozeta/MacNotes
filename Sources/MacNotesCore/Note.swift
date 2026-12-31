@@ -119,10 +119,9 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// Whether the first line is the title, without looking for anything but symbols around it. Quick for any text.
     func plainlyHasTitle(_ title: String) -> Bool {
         let start = text.utf8.prefix(2000).drop { $0 <= 32 }.prefix { $0 != 10 && $0 != 13 }
-        // With room for symbols around it, and for accents that are written in another way.
-        guard start.count <= 4 * title.utf8.count + 20, let line = String(start) else { return false }
+        guard let line = String(start) else { return false }
         let around = CharacterSet(charactersIn: "#*_~=`>- \t")
-        return line.trimmingCharacters(in: around).compare(title, options: .caseInsensitive) == .orderedSame
+        return line.withoutEndlessMarks.trimmingCharacters(in: around).compare(title, options: .caseInsensitive) == .orderedSame
     }
 
     /// The line of the title, as written.

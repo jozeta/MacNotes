@@ -95,7 +95,8 @@ extension NoteStore {
         let present = Set(files.map(\.id))
         let gone = notes.filter { knownHashes[$0.id] != nil && !present.contains($0.id) }
         guard !gone.isEmpty else { return [] }
-        let known = Set(notes.map(\.id)), names = Set(gone.map { $0.id.lowercased() })
+        // Also those that come back after they could not be read.
+        let known = Set(notes.map(\.id) + unreadableEntries.map(\.id)), names = Set(gone.map { $0.id.lowercased() })
         // Also with the three bytes that some editors write before the text.
         let sizes = Set(gone.flatMap { [$0.text.utf8.count, $0.text.utf8.count + 3] })
         // While text is unsaved, the size of its file is not known.
@@ -121,8 +122,6 @@ extension NoteStore {
             knownHashes[id] = knownHashes.removeValue(forKey: old)
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.remove(old)
-            // Of another note that had this name.
-            unreadableEntries.removeAll { $0.id == id }
             libraryIsUnsaved = true
         }
         return gone.map(\.id).filter(missing.contains)

@@ -173,15 +173,18 @@ final class LongNoteTests: ExtrasTestCase {
     }
 
     func testARefusedPasteIsExplainedForAWhile() async throws {
-        let note = try note("a"), view = try editor(note)
+        let note = try note("a") { $0.isTransparent = true }, view = try editor(note)
+        note.reducesTransparency = { false }
         note.refusalTime = .milliseconds(300)
         view.insertText(String(repeating: "a", count: 250_001), replacementRange: NSRange(location: 0, length: 0))
         XCTAssertTrue(note.content.hasProblem)
         controller.saveNow()
         controller.changed()
         XCTAssertTrue(note.content.hasProblem, "saving does not take it away")
+        XCTAssertEqual(note.panel.alphaValue, 1)
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertFalse(note.content.hasProblem)
+        XCTAssertLessThan(note.panel.alphaValue, 1, "it lets through again")
         XCTAssertEqual(view.string, "a")
     }
 }

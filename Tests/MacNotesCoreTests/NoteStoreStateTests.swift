@@ -133,7 +133,7 @@ final class NoteStoreStateTests: XCTestCase {
         XCTAssertEqual(isFromElsewhere("labelled"), false)
     }
 
-    func testARenamedNoteDoesNotGetTheLookOfAnother() throws {
+    func testANoteThatCanBeReadAgainIsNotTakenForARenamedOne() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()
         let one = first.create(text: "same", color: .yellow, position: .desktop).id
         let other = first.create(text: "same", color: RGB(red: 1, green: 0, blue: 0), position: .desktop).id
@@ -145,7 +145,8 @@ final class NoteStoreStateTests: XCTestCase {
         store.reloadChangedFiles()
         store.flush()
         let again = try fixture.loadedStore()
-        XCTAssertEqual(again.notes.map(\.id), [other])
-        XCTAssertEqual(again.notes.first?.color, .yellow)
+        XCTAssertEqual(Set(again.notes.map(\.id)), [one, other])
+        XCTAssertEqual(again.notes.first { $0.id == other }?.color, RGB(red: 1, green: 0, blue: 0))
+        XCTAssertEqual(again.notes.first { $0.id == one }?.color, .yellow)
     }
 }

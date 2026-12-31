@@ -173,6 +173,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
             guard (try? await Task.sleep(for: refusalTime)) != nil, let self else { return }
             refusal = nil
             showProblem()
+            updateOpacity()
         }
         showProblem()
     }
