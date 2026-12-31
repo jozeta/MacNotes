@@ -251,8 +251,21 @@ final class HostileFolderTests: XCTestCase {
         try Data("a".utf8).write(to: away.appending(path: name))
         try Data("a".utf8).write(to: away.appending(path: "holiday.png"))
         store.create(text: "![](Images/\(name))", color: .yellow, position: .desktop)
+        store.flush()
         store.removeUnusedImages()
         XCTAssertNotNil(store.imageData("Images/" + name))
         XCTAssertEqual(try files.contentsOfDirectory(atPath: away.path), ["holiday.png"], "only what the app could have made")
+    }
+
+    func testReturningImagesDoesNotMakeANotesFolder() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore(), away = fixture.folder.appending(path: "Unused Images")
+        first.create(text: "a", color: .yellow, position: .desktop)
+        first.flush()
+        try files.createDirectory(at: away, withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: away.appending(path: "2026-01-01-0123abcd.png"))
+        try files.moveItem(at: fixture.files, to: fixture.folder.appending(path: "moved"))
+        let store = try fixture.loadedStore()
+        store.removeUnusedImages()
+        XCTAssertFalse(files.fileExists(atPath: fixture.files.path), "the notes would look deleted at the next start")
     }
 }

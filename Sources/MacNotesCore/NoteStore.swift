@@ -54,14 +54,14 @@ public final class NoteStore {
         var loadedNotices: [StoreNotice] = []
         let (data, isTooLarge) = try readLibrary()
         if isTooLarge { loadedNotices.append(.libraryReset) }
-        var isReset = isTooLarge
+        var isReset = data == nil
         if let data {
             let library = try? LibraryFile(data: data)
             for entry in library?.entries ?? [] { entries[entry.id] = entry }
             if library?.isDamaged != false {
                 try copyLibraryAside(data)
                 loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
-                isReset = true
+                isReset = library == nil
             }
         }
         let folderIsMissing = !entries.isEmpty && notesFolder == nil
@@ -142,6 +142,7 @@ public final class NoteStore {
         note.text = notes[index].text
         note.state = notes[index].state
         guard note != notes[index] else { return }
+        note.isFromElsewhere = false
         notes[index] = note
         libraryIsUnsaved = true
     }
@@ -251,7 +252,7 @@ extension NoteStore {
 
     public func show(_ id: String) {
         setState(.onScreen, of: id) { $0 == .hidden }
-        update(id) { $0.isFromElsewhere = false }
+        if let index = index(of: id), notes[index].isFromElsewhere { notes[index].isFromElsewhere = false }
     }
 
     /// Hides a note. An empty one has nothing to keep, and is discarded.

@@ -146,7 +146,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         if !textView.shows(note.text), !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
         textView.setLocked(note.isLocked || textView.isCut)
         let isCut = "This note is too long. Only its beginning is shown, and it cannot be changed here."
-        content.show(problem: problem ?? (textView.isCut ? isCut : nil))
+        content.show(problem: problem ?? (textView.isCut && !content.isFolded ? isCut : nil))
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title

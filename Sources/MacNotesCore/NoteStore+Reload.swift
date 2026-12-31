@@ -13,26 +13,36 @@ extension NoteStore {
             (knownHashes[id], readStamps[id]) = (nil, nil)
             unsavedTexts.insert(id)
         }
-        let own = notes.filter { !$0.isFromElsewhere }.map(\.id) + unreadableEntries.filter { $0.isFromElsewhere != true }.map(\.id)
-        var (files, leftOut) = readable(allFiles, own: Set(own))
-        // Files can come and go, but what was read of them stays.
-        var room = limits.bytes - notes.reduce(0) { $0 + $1.text.utf8.count }
-        var places = limits.files / 2 - notes.count(where: \.isFromElsewhere)
-        for file in files where !unsavedTexts.contains(file.id) && readStamps[file.id] != file.stamp {
-            let index = index(of: file.id), old = index.map { notes[$0].text.utf8.count } ?? 0
-            let isTooLarge = file.stamp.size > NoteFile.maximumSize
-            guard isTooLarge || file.stamp.size - old <= room, index != nil || places > 0 else {
+        // Files can come and go, but what was read of them stays. Those of loaded notes come first, then the user's own, then the others.
+        let loaded = Set(notes.map(\.id)), own = Set(unreadableEntries.filter { $0.isFromElsewhere != true }.map(\.id))
+        let elsewhere = notes.filter(\.isFromElsewhere)
+        var places = (all: limits.files - notes.count, elsewhere: limits.files / 2 - elsewhere.count)
+        var room = (all: limits.bytes - Self.size(notes), elsewhere: limits.bytes / 2 - Self.size(elsewhere), reading: limits.bytes)
+        var leftOut = 0
+        func kind(_ file: TextFile) -> Int { loaded.contains(file.id) ? 0 : own.contains(file.id) ? 1 : 2 }
+        for file in allFiles.map({ (kind($0), $0.stamp.size, $0) }).sorted(by: { ($0.0, $0.1) < ($1.0, $1.1) }).map(\.2)
+        where !unsavedTexts.contains(file.id) && readStamps[file.id] != file.stamp {
+            let index = index(of: file.id), old = index.map { notes[$0].text.utf8.count } ?? 0, isNew = kind(file) == 2
+            // One that is too large by itself is not read, but reported.
+            let size = file.stamp.size > NoteFile.maximumSize ? 0 : file.stamp.size
+            func fits(_ size: Int) -> Bool { size - old <= room.all && (!isNew || size <= room.elsewhere) }
+            guard fits(size), size <= room.reading, index != nil || places.all > 0 && (!isNew || places.elsewhere > 0) else {
                 leftOut += 1
                 continue
             }
-            guard let data = read(file, in: folder), data.count - old <= room else { continue }
-            guard take(data, of: file, at: index) else { continue }
-            room -= data.count - old
-            if index == nil { places -= 1 }
+            room.reading -= size
+            // It may have grown in between.
+            guard let data = read(file, in: folder), fits(data.count), take(data, of: file, at: index) else { continue }
+            room.all -= data.count - old
+            guard index == nil else { continue }
+            places.all -= 1
+            if isNew { (places.elsewhere, room.elsewhere) = (places.elsewhere - 1, room.elsewhere - data.count) }
         }
         notices.removeAll { if case .tooManyFiles = $0 { true } else { false } }
         if leftOut > 0 { notices.append(.tooManyFiles(leftOut)) }
     }
+
+    private static func size(_ notes: [Note]) -> Int { notes.reduce(0) { $0 + $1.text.utf8.count } }
 
     /// Whether the notes have another text now.
     private func take(_ data: Data, of file: TextFile, at index: Int?) -> Bool {
@@ -74,15 +84,20 @@ extension NoteStore {
         let present = Set(files.map(\.id))
         let gone = notes.filter { knownHashes[$0.id] != nil && !present.contains($0.id) }
         guard !gone.isEmpty else { return [] }
-        let known = Set(notes.map(\.id)), names = Set(gone.map { $0.id.lowercased() }), sizes = Set(gone.map(\.text.utf8.count))
+        let known = Set(notes.map(\.id)), names = Set(gone.map { $0.id.lowercased() })
+        // Also with the three bytes that some editors write before the text.
+        let sizes = Set(gone.flatMap { [$0.text.utf8.count, $0.text.utf8.count + 3] })
         // While text is unsaved, the size of its file is not known.
         let isAnySize = gone.contains { unsavedTexts.contains($0.id) }
-        var missing = gone.map(\.id)
-        for file in files where !missing.isEmpty && !known.contains(file.id) {
+        var missing = gone.map(\.id), left = limits.bytes
+        // Not all of them: there can be very many. Those with the same name in other letters come first.
+        let unknown = files.filter { !known.contains($0.id) }
+        let named = unknown.filter { names.contains($0.id.lowercased()) }
+        let others = unknown.filter { !names.contains($0.id.lowercased()) && (isAnySize || sizes.contains($0.stamp.size)) }
+        for file in named + others where !missing.isEmpty && file.stamp.size <= left {
             let id = file.id
-            // Not all of them: there can be very many.
-            guard isAnySize || sizes.contains(file.stamp.size) || names.contains(id.lowercased()),
-                  let hash = (try? folder?.read(file.name, limit: NoteFile.maximumSize)).map(LibraryFile.hash),
+            left -= file.stamp.size
+            guard let hash = (try? folder?.read(file.name, limit: NoteFile.maximumSize)).map(LibraryFile.hash),
                   let old = missing.first(where: { knownHashes[$0] == hash || $0.lowercased() == id.lowercased() }),
                   let index = index(of: old) else { continue }
             notes[index].id = id
@@ -95,6 +110,7 @@ extension NoteStore {
     }
 
     func report(_ notice: StoreNotice) {
-        if !notices.contains(notice) { notices.append(notice) }
+        // More than anyone reads, and each is compared with all the others.
+        if notices.count < 1000, !notices.contains(notice) { notices.append(notice) }
     }
 }

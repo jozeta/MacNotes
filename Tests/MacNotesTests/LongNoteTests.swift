@@ -157,4 +157,12 @@ final class LongNoteTests: ExtrasTestCase {
         view.insertText("かんじの", replacementRange: none)
         XCTAssertLessThanOrEqual(view.length, 250_000)
     }
+
+    func testAFoldedLongNoteShowsOnlyItsStrip() throws {
+        let note = try note(String(repeating: "word\n", count: 30_000)) { $0.isFolded = true }
+        XCTAssertTrue(note.content.isFolded)
+        XCTAssertFalse(note.content.hasProblem)
+        controller.change(note.id) { $0.isFolded = false }
+        XCTAssertTrue(note.content.hasProblem)
+    }
 }

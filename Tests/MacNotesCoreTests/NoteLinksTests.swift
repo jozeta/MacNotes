@@ -85,4 +85,12 @@ final class NoteLinksTests: XCTestCase {
         store.titleChanged(of: ids[0], from: "Shopping")
         XCTAssertEqual(store.notes[0].text, "Food\nsee [[Food]]")
     }
+
+    func testLinksWithSymbolsInTheTitleAreFound() throws {
+        let (store, ids) = try store(["My **big** plan", "see [[My **big** plan]]"])
+        XCTAssertEqual(store.notesLinking(to: ids[0]).map(\.id), [ids[1]])
+        store.setText("My plan", for: ids[0])
+        store.titleChanged(of: ids[0], from: "My big plan")
+        XCTAssertEqual(store.notes[1].text, "see [[My plan]]")
+    }
 }

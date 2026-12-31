@@ -67,7 +67,12 @@ extension NoteStore {
             .map(\.0)
         }
         let linking = notes.filter { $0.text.contains("[[") }
-        let own = linking.filter { !$0.isFromElsewhere && $0.text.range(of: title, options: .caseInsensitive) != nil }
+        // Or a link with symbols, which are not a part of the title.
+        let symbols = #"\[\[[^\[\]\n]*[*_~=`\\][^\[\]\n]*\]\]"#
+        let own = linking.filter {
+            !$0.isFromElsewhere && ($0.text.range(of: title, options: .caseInsensitive) != nil
+                || $0.text.range(of: symbols, options: .regularExpression) != nil)
+        }
         return search(own, upTo: 10_000_000) + search(linking.filter(\.isFromElsewhere), upTo: 2_000_000)
     }
 

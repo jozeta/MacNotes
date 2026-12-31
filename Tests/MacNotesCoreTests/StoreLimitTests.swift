@@ -12,12 +12,20 @@ final class StoreLimitTests: XCTestCase {
         return store
     }
 
+    /// The app was used before. Without a library all files count as the user's.
+    private func usedFixture() throws -> StoreFixture {
+        let fixture = StoreFixture(self)
+        try FileManager.default.createDirectory(at: fixture.folder, withIntermediateDirectories: true)
+        try Data(#"{"version":1,"entries":[]}"#.utf8).write(to: fixture.library)
+        return fixture
+    }
+
     private func skipped(_ store: NoteStore) -> Int? {
         store.notices.lazy.compactMap { if case .tooManyFiles(let count) = $0 { count } else { nil } }.first
     }
 
     func testOnlySoManyNewFilesAreRead() throws {
-        let fixture = StoreFixture(self)
+        let fixture = try usedFixture()
         for number in 0..<20 { try fixture.write("text", "new-\(number)") }
         let store = store(fixture, files: 10)
         try store.load()
@@ -28,7 +36,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testOnlySoMuchTextIsRead() throws {
-        let fixture = StoreFixture(self)
+        let fixture = try usedFixture()
         for number in 0..<10 { try fixture.write(String(repeating: "a", count: 100), "new-\(number)") }
         let store = store(fixture, bytes: 800)
         try store.load()
@@ -37,7 +45,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testTheUsersOwnNotesComeFirst() throws {
-        let fixture = StoreFixture(self), first = store(fixture, files: 10)
+        let fixture = try usedFixture(), first = store(fixture, files: 10)
         try first.load()
         let own = (0..<7).map { first.create(text: "own \($0)", color: pink, position: .desktop).id }
         first.flush()
@@ -51,7 +59,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testFilesThatComeLaterAreLimitedToo() throws {
-        let fixture = StoreFixture(self), store = store(fixture, files: 10)
+        let fixture = try usedFixture(), store = store(fixture, files: 10)
         try store.load()
         let id = store.create(text: "own", color: pink, position: .desktop).id
         store.flush()
@@ -71,7 +79,7 @@ final class StoreLimitTests: XCTestCase {
 
     /// A note that does not fit comes back as it was once there is room.
     func testANoteThatIsNotReadKeepsItsColour() throws {
-        let fixture = StoreFixture(self), first = store(fixture)
+        let fixture = try usedFixture(), first = store(fixture)
         try first.load()
         let ids = (0..<4).map { first.create(text: "own \($0)", color: pink, position: .desktop).id }
         first.flush()
@@ -86,7 +94,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testALibraryThatIsTooLargeIsSetAside() throws {
-        let fixture = StoreFixture(self), first = store(fixture)
+        let fixture = try usedFixture(), first = store(fixture)
         try first.load()
         first.create(text: "own", color: pink, position: .desktop)
         first.flush()
@@ -101,7 +109,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testALibraryThatWouldBeTooLargeIsNotWritten() throws {
-        let fixture = StoreFixture(self), store = store(fixture)
+        let fixture = try usedFixture(), store = store(fixture)
         try store.load()
         store.create(text: "own", color: pink, position: .desktop)
         store.flush()
@@ -125,7 +133,7 @@ final class StoreLimitTests: XCTestCase {
 
     /// Files from elsewhere are in the library too once it is saved, and must not count as the user's own then.
     func testFilesFromElsewhereNeverPushOutTheUsersNotes() throws {
-        let fixture = StoreFixture(self), first = store(fixture, files: 10, bytes: 1000)
+        let fixture = try usedFixture(), first = store(fixture, files: 10, bytes: 1000)
         for number in 0..<5 { try fixture.write("a", "0-new-\(number)") }
         try first.load()
         let own = first.create(text: String(repeating: "own ", count: 100), color: pink, position: .desktop).id
@@ -144,7 +152,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testFilesThatAreSwappedAllTheTimeDoNotAddUp() throws {
-        let fixture = StoreFixture(self), store = store(fixture, files: 10, bytes: 2000)
+        let fixture = try usedFixture(), store = store(fixture, files: 10, bytes: 2000)
         try store.load()
         for round in 0..<5 {
             for name in (try? FileManager.default.contentsOfDirectory(atPath: fixture.files.path)) ?? [] {
@@ -163,7 +171,7 @@ final class StoreLimitTests: XCTestCase {
     }
 
     func testARenamedNoteIsFoundInAFullFolder() throws {
-        let fixture = StoreFixture(self), store = store(fixture, files: 10)
+        let fixture = try usedFixture(), store = store(fixture, files: 10)
         for number in 0..<5 { try fixture.write("text", "0-new-\(number)") }
         try store.load()
         let id = store.create(text: "own text", color: pink, position: .desktop).id
@@ -173,5 +181,108 @@ final class StoreLimitTests: XCTestCase {
         store.flush()
         XCTAssertEqual(store.notes.first { $0.id == "Shopping" }?.color, pink)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.file(id).path))
+    }
+
+    func testWithoutALibraryAllNotesAreTheUsers() throws {
+        let fixture = StoreFixture(self)
+        for number in 0..<10 { try fixture.write("text", "note-\(number)") }
+        let store = store(fixture, files: 10)
+        try store.load()
+        XCTAssertEqual(store.notes.count, 10, "only the notes were restored from a backup")
+        XCTAssertNil(skipped(store))
+    }
+
+    /// What can be read of the library still says whose the notes are.
+    func testADamagedLibraryDoesNotGiveFilesFromElsewhereMoreRoom() throws {
+        let fixture = try usedFixture(), first = store(fixture, files: 10)
+        try first.load()
+        let own = (0..<4).map { first.create(text: "own text \($0)", color: pink, position: .desktop).id }
+        first.flush()
+        let text = try String(contentsOf: fixture.library, encoding: .utf8)
+        try Data(text.replacingOccurrences(of: "\"position\"", with: "\"other\"").utf8).write(to: fixture.library)
+        for number in 0..<20 { try fixture.write("", "0-new-\(number)") }
+        let second = store(fixture, files: 10)
+        try second.load()
+        XCTAssertTrue(second.notices.contains(.libraryDamaged))
+        XCTAssertTrue(Set(second.notes.map(\.id)).isSuperset(of: own))
+        XCTAssertEqual(second.notes.count, 9)
+    }
+
+    func testANoteThatThePersonPinnedIsTheirs() throws {
+        let fixture = try usedFixture()
+        for number in 0..<3 { try fixture.write("longer text", "new-\(number)") }
+        let first = store(fixture, files: 10)
+        try first.load()
+        first.update("new-1") { _ in }
+        first.update("new-2") { $0.isPinned = true }
+        first.flush()
+        for number in 0..<20 { try fixture.write("", "0-new-\(number)") }
+        let second = store(fixture, files: 10)
+        try second.load()
+        XCTAssertTrue(second.notes.contains { $0.id == "new-2" })
+        XCTAssertFalse(second.notes.contains { $0.id == "new-1" }, "nothing was changed")
+    }
+
+    func testLoadedNotesKeepFollowingTheirFiles() throws {
+        let fixture = try usedFixture()
+        for number in 0..<5 { try fixture.write("some text", "new-\(number)") }
+        let store = store(fixture, files: 10)
+        try store.load()
+        for number in 0..<3 { try fixture.write("", "0-small-\(number)") }
+        store.reloadChangedFiles()
+        XCTAssertEqual(skipped(store), 3)
+        for number in 0..<5 { try fixture.write("changed text", "new-\(number)") }
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notes.map(\.text), Array(repeating: "changed text", count: 5))
+    }
+
+    func testAnOwnNoteThatCanBeReadAgainAlwaysHasAPlace() throws {
+        let fixture = try usedFixture(), first = store(fixture, files: 10)
+        try first.load()
+        let id = first.create(text: "own", color: pink, position: .desktop).id
+        first.flush()
+        for number in 0..<5 { try fixture.write("text", "new-\(number)") }
+        try fixture.setPermissions(0, fixture.file(id))
+        let second = store(fixture, files: 10)
+        try second.load()
+        XCTAssertEqual(second.notes.count, 5)
+        try fixture.setPermissions(0o600, fixture.file(id))
+        second.reloadChangedFiles()
+        XCTAssertEqual(second.notes.first { $0.id == id }?.color, pink)
+    }
+
+    /// Editors on Windows write three bytes before the text, which are not a part of it.
+    func testARenamedFileWithAByteOrderMarkIsFound() throws {
+        let fixture = try usedFixture()
+        try fixture.write(Data([0xEF, 0xBB, 0xBF]) + Data("text".utf8), "old")
+        let store = store(fixture)
+        try store.load()
+        try FileManager.default.moveItem(at: fixture.file("old"), to: fixture.file("new"))
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notes.map(\.id), ["new"])
+    }
+
+    func testLookingForARenamedFileReadsOnlySoMuch() throws {
+        let fixture = try usedFixture(), store = store(fixture, bytes: 100)
+        try store.load()
+        let id = store.create(text: "0123456789", color: pink, position: .desktop).id
+        store.flush()
+        for number in 0..<20 { try fixture.write("other text", "0-new-\(number)") }
+        try FileManager.default.moveItem(at: fixture.file(id), to: fixture.file("1-Shopping"))
+        store.reloadChangedFiles()
+        XCTAssertFalse(store.notes.contains { $0.id == "1-Shopping" }, "it would be found after 200 bytes")
+        XCTAssertTrue(store.notes.contains { $0.id == id }, "and is kept under its old name")
+    }
+
+    func testLoadedNotesFollowTheirFilesWhenTheRoomIsNearlyUsed() throws {
+        let fixture = try usedFixture()
+        for number in 0..<5 { try fixture.write(String(repeating: "a", count: 90), "new-\(number)") }
+        let store = store(fixture, files: 100, bytes: 1000)
+        try store.load()
+        let changed = String(repeating: "b", count: 95)
+        try fixture.write(changed, "new-0")
+        for number in 0..<5 { try fixture.write(String(repeating: "c", count: 40), "0-small-\(number)") }
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notes.first { $0.id == "new-0" }?.text, changed)
     }
 }

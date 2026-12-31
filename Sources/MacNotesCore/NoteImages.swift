@@ -160,7 +160,7 @@ extension NoteStore {
     private func returnImages() {
         guard let unused = try? OpenFolder(unusedImages), let names = try? unused.names() else { return }
         let images = names.filter { NoteImages.isOwn("\(NoteImages.folderName)/\($0)") }
-        guard !images.isEmpty, let folder = try? openNotes(create: true).folder(NoteImages.folderName, create: true) else { return }
+        guard !images.isEmpty, let folder = try? openNotes().folder(NoteImages.folderName, create: true) else { return }
         for name in images { try? unused.move(name, to: name, in: folder) }
     }
 
