@@ -76,6 +76,7 @@ extension Note {
     /// ticked keeps the label for that, so that it can still get its old one back.
     public mutating func alarmRang(labels: [NoteLabel], defaults: NoteTraits, now: Date) {
         guard let label = labels.first(where: { $0.trigger == .alarmRings }), label.id != self.label else { return }
+        labelChange?.alarm = nil // so that it rings on
         // A box can have been cleared in another app while this one was closed.
         if !isAllTicked { takeBackRule(labels: labels, defaults: defaults, now: now) }
         guard label.id != self.label else { return }

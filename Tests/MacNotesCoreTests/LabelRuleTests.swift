@@ -161,6 +161,24 @@ final class LabelRuleTests: XCTestCase {
         XCTAssertEqual(note.color, RGB(hex: 0x0000FF), "chosen by hand")
     }
 
+    func testARingingAlarmIsKeptWhenABoxWasClearedInAnotherApp() {
+        urgent.trigger = .alarmRings
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
+        waiting.alarm = .in15Minutes
+        done.alarm = .in1Hour
+        for before in [nil, waiting] {
+            var note = note("- [ ] a")
+            note.setLabel(before, defaults: defaults, now: now)
+            write("- [x] a", in: &note)
+            let alarm = note.alarm
+            XCTAssertNotNil(alarm)
+            note.text = "- [ ] a" // read at start
+            note.alarmRang(labels: labels + [waiting], defaults: defaults, now: now + 3600)
+            XCTAssertEqual(note.label, "urgent")
+            XCTAssertEqual(note.alarm, alarm)
+        }
+    }
+
     func testTheAlarmStillBelongsToTheOldLabel() {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes
