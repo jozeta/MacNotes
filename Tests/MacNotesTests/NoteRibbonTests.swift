@@ -328,4 +328,21 @@ extension NoteRibbonTests {
         ring(note, false)
         XCTAssertEqual(note.panel.frame, FramePlacement.folded(home))
     }
+
+    /// There it grows upwards.
+    func testANoteAtTheBottomOfTheScreenGoesBackDownAfterItRang() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize)
+        let frame = CGRect(origin: CGPoint(x: 100, y: 0), size: FramePlacement.minimumSize)
+        note.place(at: frame, on: controller.places.screens())
+        ring(note)
+        XCTAssertGreaterThan(note.panel.frame.maxY, frame.maxY)
+        var wider = note.panel.frame
+        wider.size.width = 300
+        note.panel.setFrame(wider, display: false)
+        controller.places.commitMoves()
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, CGRect(x: 100, y: 0, width: 300, height: frame.height))
+        XCTAssertEqual(saved(note), note.panel.frame)
+    }
 }

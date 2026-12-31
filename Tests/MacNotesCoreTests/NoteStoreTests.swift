@@ -109,8 +109,6 @@ final class NoteStoreTests: XCTestCase {
         let id = first.create(text: "a", color: .yellow, position: .desktop).id
         first.update(id) {
             $0.setAlarm(fixture.now)
-            $0.alarmRepeat = .daily
-            $0.snoozedUntil = fixture.now
             $0.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
         }
         XCTAssertEqual(first.notes[0].position, .onTop)
@@ -119,14 +117,44 @@ final class NoteStoreTests: XCTestCase {
         var entries = try XCTUnwrap(library["entries"] as? [[String: Any]])
         entries[0]["alarm"] = "soon"
         entries[0]["app"] = 1
+        entries[0]["alarmMinutes"] = 600
         library["entries"] = entries
         try JSONSerialization.data(withJSONObject: library).write(to: fixture.library)
         let note = try XCTUnwrap(fixture.loadedStore().notes.first)
-        XCTAssertNil(note.alarmRepeat)
         XCTAssertNil(note.ringsAt)
         XCTAssertNil(note.alarmMinutes)
         XCTAssertEqual(note.position, .desktop)
         XCTAssertFalse(note.isOnTopForApp)
+    }
+
+    func testAReminderWithADamagedTimeStillRingsIfItsSnoozeOrRepeatIsKnown() throws {
+        for isSnoozed in [true, false] {
+            let fixture = StoreFixture(self), first = try fixture.loadedStore(), snooze = fixture.now + 600
+            let id = first.create(text: "a", color: .yellow, position: .desktop).id
+            first.update(id) {
+                $0.setAlarm(fixture.now)
+                $0.alarmRepeat = .daily
+                if isSnoozed { $0.snoozedUntil = snooze }
+            }
+            let minutes = try XCTUnwrap(first.notes[0].alarmMinutes)
+            first.flush()
+            var library = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture.library)) as? [String: Any])
+            var entries = try XCTUnwrap(library["entries"] as? [[String: Any]])
+            entries[0]["alarm"] = "soon"
+            library["entries"] = entries
+            try JSONSerialization.data(withJSONObject: library).write(to: fixture.library)
+            let note = try XCTUnwrap(fixture.loadedStore().notes.first), alarm = try XCTUnwrap(note.alarm)
+            XCTAssertEqual(note.alarmRepeat, .daily)
+            XCTAssertEqual(note.alarmMinutes, minutes)
+            if isSnoozed {
+                XCTAssertEqual(note.ringsAt, snooze)
+            } else {
+                XCTAssertGreaterThan(alarm, .now)
+                let time = Calendar.current.dateComponents([.hour, .minute], from: alarm)
+                XCTAssertEqual(time.hour, minutes / 60 % 24)
+                XCTAssertEqual(time.minute, minutes % 60)
+            }
+        }
     }
 
     func testAFileThatIsNotUTF8IsLeftAlone() throws {
