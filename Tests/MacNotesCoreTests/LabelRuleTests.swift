@@ -95,6 +95,32 @@ final class LabelRuleTests: XCTestCase {
         XCTAssertEqual(note.alarm, alarm, "nobody has dismissed it")
     }
 
+    /// A note that Waiting gave an alarm, ticked after `first` seconds and cleared after `second`.
+    private func alarm(first: Double, second: Double, meanwhile: (inout Note) -> Void = { _ in }) -> Date? {
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
+        waiting.alarm = .in15Minutes
+        var note = note("- [ ] a")
+        note.setLabel(waiting, defaults: defaults, now: now)
+        if first > 900 { note.snoozedUntil = now + first + 600 }
+        for (text, time) in [("- [x] a", first), ("- [ ] a", second)] {
+            let old = note.text
+            note.text = text
+            note.textChanged(from: old, labels: labels + [waiting], defaults: defaults, now: now + time)
+            if time == first { meanwhile(&note) }
+        }
+        return note.alarm
+    }
+
+    func testAnAlarmComesBackOnlyWhenItIsStillWanted() {
+        XCTAssertEqual(alarm(first: 300, second: 600), now + 900)
+        XCTAssertNil(alarm(first: 300, second: 86400), "it would ring at once, long after its time")
+        XCTAssertNil(alarm(first: 1000, second: 1010) { $0.setNextRepeat(after: now + 1005) }, "it was dismissed")
+        XCTAssertNil(alarm(first: 300, second: 310) {
+            $0.setAlarm(now + 5000)
+            $0.setAlarm(nil)
+        }, "the user removed the alarm")
+    }
+
     func testTheOldLabelComesBackWholeAlsoWhenTheOtherWasDeleted() {
         urgent.traits = NoteTraits(color: RGB(hex: 0xFF0000), isPinned: true)
         var note = note("- [ ] a")

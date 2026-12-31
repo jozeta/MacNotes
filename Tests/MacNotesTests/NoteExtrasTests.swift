@@ -114,6 +114,15 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertLessThan(note.panel.level.rawValue, NSWindow.Level.normal.rawValue)
     }
 
+    func testADesktopNoteStaysBelowOtherAppsWhenItsLabelChanges() async throws {
+        preferences.setTrigger(.allTicked, of: "done")
+        let note = try note("- [ ] a")
+        note.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        try editor(note).toggleCheckbox(at: 0)
+        XCTAssertEqual(saved(note).label, "done")
+        XCTAssertLessThan(note.panel.level.rawValue, NSWindow.Level.normal.rawValue)
+    }
+
     func testALabelWithADeletedGroupLeavesTheGroupAlone() throws {
         preferences.labels[3].traits = NoteTraits(group: "home")
         preferences.labels[3].trigger = .alarmRings

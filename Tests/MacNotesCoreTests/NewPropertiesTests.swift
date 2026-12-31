@@ -20,6 +20,23 @@ final class NewPropertiesTests: XCTestCase {
         XCTAssertEqual(first.notes[0].label, "done")
     }
 
+    func testACopyDoesNotGetTheAlarmOfTheOriginal() throws {
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow), done = NoteLabel(id: "done", name: "Done", color: .yellow)
+        waiting.alarm = .in15Minutes
+        done.trigger = .allTicked
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        store.labelRules = { ([waiting, done], NoteTraits()) }
+        let id = store.create(text: "- [ ] a", color: .yellow, position: .desktop).id
+        store.update(id) { $0.setLabel(waiting, defaults: NoteTraits(), now: fixture.now) }
+        store.setText("- [x] a", for: id)
+        let copy = try XCTUnwrap(store.duplicate(id))
+        store.setText("- [ ] a", for: copy.id)
+        store.setText("- [ ] a", for: id)
+        XCTAssertEqual(store.notes.map(\.label), ["waiting", "waiting"])
+        XCTAssertNotNil(store.notes[0].alarm)
+        XCTAssertNil(store.notes[1].alarm)
+    }
+
     func testANoteOfADeletedGroupIsAlwaysShown() {
         var note = Note(id: "a", text: "a", created: .now, modified: .now)
         note.group = "home"

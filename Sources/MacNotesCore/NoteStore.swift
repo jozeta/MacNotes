@@ -313,6 +313,7 @@ extension NoteStore {
             $0.group = original.group
             ($0.label, $0.labelChange, $0.ruleLabel) = (original.label, original.labelChange, original.ruleLabel)
             $0.isTransparent = original.isTransparent
+            $0.setAlarm(nil) // nor one that a label remembers
         }
         return self.index(of: copy.id).map { notes[$0] }
     }

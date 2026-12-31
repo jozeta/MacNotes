@@ -75,6 +75,7 @@ extension Note {
         snoozedUntil = nil
         // It is no longer the one of the label.
         labelChange?.alarm = nil
+        ruleLabel?.change?.alarm = nil
         if date == nil { alarmRepeat = nil }
     }
 
