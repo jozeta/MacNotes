@@ -4,6 +4,20 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-31)
+
+- A label can be given by itself: when every box in a note is ticked, or when its alarm rings. Choose it with the sliders next to a
+  label in Settings → Labels. When a box is cleared again, the label from before comes back.
+- A date in the line you are writing shows a button that sets an alarm for it. Can be turned off in Settings → General.
+- Lock Note in the ⋯ menu: the text cannot be changed, but its boxes can be ticked.
+- Groups are your own: add, rename and delete them in Settings → Groups. Notes in Work and Home stay there.
+- The Focus filter lets you choose any of your groups. **If you use it, choose the group there again after this update.**
+- New Note, Add to Note and Show Note for Apple's Shortcuts app.
+- Transparent in the ⋯ menu, or for all notes in Settings → Note Style, where you also choose how much.
+- Links between notes: `[[Title]]`. Linked From in the ⋯ menu lists the notes that link to this one, and links follow a changed title.
+- ⌥⌘O opens the link at the cursor.
+- The download is signed by the developer and notarised by Apple, so macOS no longer stops it the first time.
+
 ## 0.4.2 (2026-12-31)
 
 - One damaged value in `library.json` no longer resets the colours, positions, labels and alarms of all notes. Only that value is

@@ -28,7 +28,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     var enlargedForNow: (from: CGRect, to: CGRect)?
     private var alarmPopover: NSPopover?
     /// The date in the line that is being written.
-    var offer: DateOffer? { didSet { if offer != oldValue { content.show(offer: offer) } } }
+    var offer: DateOffer? { didSet { content.offer = offer } }
     var offerTimer: Timer?
     /// Links to the note follow when it gets another one.
     var titleBeforeEditing: String?

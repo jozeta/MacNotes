@@ -153,6 +153,18 @@ final class NoteExtrasTests: XCTestCase {
         XCTAssertTrue(note.content.offerButton.isHidden)
     }
 
+    func testTheTimeIsReadableOnANarrowNote() throws {
+        let note = try note("a")
+        note.offer = DateOffer.find(in: "tomorrow 14:00", now: .now)
+        XCTAssertTrue(note.content.offerButton.title.hasPrefix("Set Alarm: "))
+        note.panel.setContentSize(NSSize(width: 150, height: 120))
+        note.content.layoutSubtreeIfNeeded()
+        let button = note.content.offerButton
+        XCTAssertLessThanOrEqual(button.fittingSize.width, 150 - 2 * ResizeHandle.size, button.title)
+        XCTAssertTrue(button.title.hasSuffix("14:00"))
+        XCTAssertTrue(button.accessibilityLabel()?.hasPrefix("Set Alarm: ") ?? false)
+    }
+
     func testOffersCanBeTurnedOff() throws {
         preferences.offersAlarms = false
         let note = try note("Call Anna tomorrow 14:00")

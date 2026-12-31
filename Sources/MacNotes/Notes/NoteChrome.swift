@@ -297,6 +297,7 @@ final class NoteContentView: NSView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         if isRinging { updateRibbon() }
+        updateOffer()
     }
 
     /// A click in the margin is meant for the text.
@@ -332,11 +333,17 @@ final class NoteContentView: NSView {
         problemLabel.isHidden = problem == nil
     }
 
-    func show(offer: DateOffer?) {
+    var offer: DateOffer? { didSet { if offer != oldValue { updateOffer() } } }
+
+    private func updateOffer() {
         offerButton.isHidden = offer == nil
         guard let offer else { return }
-        offerButton.title = "Set Alarm: \(AlarmText.time(offer.date))"
-        offerButton.toolTip = "For “\(offer.words)”"
+        let time = AlarmText.time(offer.date)
+        offerButton.title = "Set Alarm: \(time)"
+        offerButton.setAccessibilityLabel(offerButton.title)
+        // The time is what matters on a narrow note.
+        if offerButton.fittingSize.width > bounds.width - 2 * ResizeHandle.size { offerButton.title = time }
+        offerButton.toolTip = "Set an alarm for “\(offer.words)”"
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

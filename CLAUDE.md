@@ -33,9 +33,10 @@ swiftlint           # if installed (brew install swiftlint)
 - `Package.swift`: SwiftPM manifest (macOS 14+)
 - `Sources/MacNotes/`: the app (views and windows)
 - `make-release.sh`: builds and signs the files of a GitHub release (tag `v` + `VERSION`), publishes nothing;
-  `Sources/ReleaseTool/`: the signing. Never make a second key: installed copies would refuse all later updates
-- `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`, with the service and the Focus filter only
-  for `local.macnotes`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
+  sends the app to Apple for notarising (saved login `LadaNotary`), so ask before running it;
+  `Sources/ReleaseTool/`: the update signature. Never make a second key: installed copies would refuse all later updates
+- `make-app.sh`: builds the `.app` bundle for both `run-app.sh` and `install-app.sh`, with the service, the Focus filter and
+  the actions for Shortcuts (`NoteIntents.swift`) only for `local.macnotes`; `Resources/AppIcon.icns`: its icon (made from `AppIcon.svg`)
 - `Sources/MacNotesCore/`: logic, kept out of the views so it can be tested
 - `Tests/MacNotesCoreTests/`: tests
 
@@ -49,6 +50,11 @@ swiftlint           # if installed (brew install swiftlint)
   Development runs use a separate folder, never the real notes.
 - `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
 - The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`. `NoteTextContainer` leads the text around it.
+- Labels are given by themselves in `LabelRules.swift` only, for ticked boxes and ringing alarms, never for another label.
+  `NoteStore` applies it to every change of text.
+- Notes and labels hold only the ids of groups and labels. An id that no longer exists counts as none.
+- Links hold the title (`NoteLinks.swift`), so files can be read without the app. They follow a new title when the note is left.
+- All changes in the editor go through `NoteTextView.apply`, which refuses them in a locked note, except ticking.
 - A label's properties are set, and put back to the defaults for new notes, only by `Note.setLabel`, and a followed app's position by `Note.follow`.
 - Pasted HTML is read by `HTMLReader`, never with WebKit or `NSAttributedString(html:)`, which load remote images.
 - Never lose text: atomic writes, keep both versions on a conflict, hiding is not deleting.
@@ -69,7 +75,7 @@ system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one styl
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.4.2 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.5.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".

@@ -4,7 +4,7 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.4.2 · macOS 14 or later
+**Version:** 0.5.0 · macOS 14 or later
 
 <table>
   <tr>
@@ -16,11 +16,15 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
     <td><img src="docs/tasks.png" alt="The list of open tasks in the library" width="400"><br>Every open checkbox in one list</td>
   </tr>
   <tr>
-    <td><img src="docs/labels.png" alt="The Labels settings with the properties of one label open" width="400"><br>Change the labels, choose what they set, or make your own</td>
+    <td><img src="docs/extras.png" alt="A note that offers an alarm for a date, a locked note with a link, and a transparent note" width="400"><br>A date that offers an alarm, a locked note with a link to another note, and a transparent note</td>
+    <td><img src="docs/groups.png" alt="The Groups settings with three groups" width="400"><br>Your own groups, to show only some notes</td>
+  </tr>
+  <tr>
+    <td><img src="docs/labels.png" alt="The Labels settings with the properties of one label open" width="400"><br>Change the labels, choose what they set and when, or make your own</td>
     <td><img src="docs/shortcuts.png" alt="The Shortcuts settings" width="400"><br>Shortcuts that work in every app</td>
   </tr>
   <tr>
-    <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding and colour</td>
+    <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding, transparency and colour</td>
     <td><img src="docs/help.png" alt="The Markdown Help window" width="400"><br>Markdown Help shows what you can write, and the keys</td>
   </tr>
   <tr>
@@ -30,6 +34,17 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.5.0
+
+- **Labels by themselves:** let a note become Done when every box is ticked, or Urgent when its alarm rings
+- **Dates offer an alarm:** write "call Anna tomorrow 14:00", and one click sets the alarm. English and Swedish dates work
+- **Lock a note** so that it cannot be changed by mistake. You can still tick its boxes
+- **Your own groups,** not only Work and Home. If you use the Focus filter, choose the group there again after this update
+- **Actions for the Shortcuts app:** New Note, Add to Note and Show Note
+- **Transparent notes,** solid while the pointer is over them or you write in them
+- **Links between notes** with `[[Title]]`. They follow when a title changes
+- **Checked by Apple:** the download opens without a detour through System Settings
 
 ### 0.4.2
 
@@ -81,8 +96,7 @@ Older versions are listed in [CHANGELOG.md](CHANGELOG.md).
 
 **Download:** get `MacNotes-<version>.zip` from the
 [latest release](https://github.com/jozeta/MacNotes/releases/latest), open it, and move MacNotes to the Applications
-folder. MacNotes is not notarised by Apple, so macOS stops it the first time: open System Settings → Privacy & Security,
-scroll down and click **Open Anyway**. After that, updates install from within the app.
+folder. It is signed by the developer and checked by Apple (notarised). Updates install from within the app.
 
 **From source** (needs Xcode or its command line tools):
 
@@ -103,6 +117,7 @@ Open them from the menu bar icon → **Settings…**
 | General | Show icon in the Dock | Also shows MacNotes in the Dock and the app switcher | Off |
 | General | Check for updates at startup | Asks GitHub for the newest version | On |
 | General | Position | Where new notes go: Stuck to Desktop, Always on Top or Normal Window | Stuck to Desktop |
+| General | Offer an alarm for dates you write | Shows a button at the bottom of the note for a date in the line you are writing | On |
 | General | Empty trash after | When notes in the trash are deleted for good | 30 days |
 | General | Notes folder | Shows the folder with your notes in Finder | |
 | Note Style | Theme | The look of all notes: Mac, Realistic, Cartoon or Notebook | Mac |
@@ -111,14 +126,19 @@ Open them from the menu bar icon → **Settings…**
 | Note Style | Shadow | None, Light, Medium or Strong | Medium |
 | Note Style | Padding | The space around the text: Small, Medium, Large or Extra Large | Medium |
 | Note Style | Word wrap | Continues long lines on the next line. When off, you scroll sideways | On |
+| Note Style | Transparency | How much transparent notes let through: Light, Medium or Strong | Medium |
+| Note Style | Make all notes transparent | Otherwise you choose it for each note in its ⋯ menu | Off |
 | Note Style | Default colour | The colour of new notes: six to choose from, or any other | Yellow |
+| Groups | Name | Up to 12 groups. Deleting one keeps its notes, which are then always shown | Work, Home |
+| Groups | Add Group, Restore Standard Groups | Makes a new group, or brings back Work and Home with the notes that were in them | |
 | Labels | Colour and name | Changes all notes with that label. Up to 12 labels | Urgent, Important, In Progress, Waiting, Done |
+| Labels | Given by itself | Never, When All Boxes Are Ticked or When the Alarm Rings. Only one label can be given for each | Never |
 | Labels | Position | Always on Top, Stick to Desktop or Normal Window, for a note that gets the label | Don’t Change |
 | Labels | Note colour | One of the six standard colours, for a note that gets the label | Don’t Change |
-| Labels | Group | Work or Home, for a note that gets the label | Don’t Change |
+| Labels | Group | One of your groups, for a note that gets the label | Don’t Change |
 | Labels | Alarm | In 15 minutes, in 1 hour or tomorrow at 09:00, for a note without an alarm that gets the label | Don’t Change |
 | Labels | Pin in the library, Fold to its title | For a note that gets the label | Off |
-| Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones with their names and colours. The properties you chose for them stay | |
+| Labels | Add Label, Restore Standard Labels | Makes a new label, or brings back the five standard ones with their names and colours. The properties you chose for them, and when they are given, stay | |
 | Shortcuts | New note | Works in every app | ⌃⇧N |
 | Shortcuts | Hide or show all notes | Works in every app | ⌃⇧H |
 | Shortcuts | Notes library | Works in every app | ⌃⇧L |
@@ -136,7 +156,11 @@ Open them from the menu bar icon → **Settings…**
 - **Make a note of selected text** in another app: right-click it and choose **Services → New MacNotes Note**. If it is
   missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.
 - **Tick a checkbox:** click it, or press ⌘↩ on its line.
-- **Open a link:** ⌘-click it.
+- **Open a link:** ⌘-click it, or put the cursor in it and press ⌥⌘O.
+- **Link to another note:** write its title in double square brackets, such as `[[Shopping]]`, or select the title and choose
+  **Format → Link to Note**. Opening the link shows the note, also when it is hidden, and makes one if there is none. **⋯ → Linked
+  From** lists the notes that link to this one. When you change the title in a note and leave it, the links follow, unless another note has
+  the old or the new title.
 - **Move and resize:** drag the top of the note, or its bottom right corner.
 - **Fold a note** to its title: double-click its top, or press ⌥⌘F. The same unfolds it.
 - **Fit a note to its text:** double-click its bottom right corner, or press ⌥⌘T.
@@ -151,14 +175,23 @@ Open them from the menu bar icon → **Settings…**
   what it set goes back to your defaults: the position and colour of new notes from the settings, no group, and not pinned or folded.
   Its alarm goes too. What you changed yourself since stays, unless it is the same as
   what the label sets.
+- **Let a note get a label by itself:** in **Settings → Labels**, click the sliders next to a label and choose when under **Given by
+  itself**. If you clear a box again, the note gets the label back that it had before. A label you choose yourself stays.
+- **Set an alarm from the text:** write a date, such as "tomorrow 14:00" or "på fredag kl. 9.30", and click **Set Alarm** at the bottom
+  of the note. It is also first in **⋯ → Label → Set Alarm**. Without a time it is 09:00. Nothing is set until you click.
 - **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note
   comes to the front with a sound until you click **Dismiss**, or **Snooze** for ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
   due while MacNotes was closed rings the next time it starts.
 - **Show a note only with one app:** **⋯ → Show Only with App**, and choose one that is running. The note disappears when you
   go to another app.
+- **Lock a note:** **⋯ → Lock Note**. You can still tick its boxes, copy, move and colour it. Click the lock at its top to unlock it.
+- **See through a note:** **⋯ → Transparent**. It is solid while the pointer is over it, while you write in it, while its alarm rings,
+  and when macOS is set to reduce transparency.
 - **Keep work and home apart:** give notes a group with **⋯ → Group**, then choose what to show under **Showing** in the menu
-  bar menu. Notes without a group are always shown. To let a Focus choose, add the MacNotes filter in System Settings →
+  bar menu. **Edit Groups…** opens the settings, where you make your own. Notes without a group are always shown. To let a Focus choose, add the MacNotes filter in System Settings →
   Focus → your Focus → Focus Filters.
+- **Use the Shortcuts app:** search for MacNotes there to find **New Note**, **Add to Note** and **Show Note**. A locked note cannot be
+  added to.
 - **Hide a note:** press ⌘W. It stays in the library, where you open it again with a double-click.
 - **Hide all notes for a moment:** press ⌃⇧H, and again to bring them back.
 - **Find a note:** press ⌘F in a note, or ⌃⇧L anywhere.
