@@ -4,6 +4,8 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.4.2 (2026-12-31)
+
 - One damaged value in `library.json` no longer resets the colours, positions, labels and alarms of all notes. Only that value is
   reset, the library window says so, and a copy of the damaged file is kept.
 - Pressing ⌘N while MacNotes says that your notes could not be read no longer makes it crash.
