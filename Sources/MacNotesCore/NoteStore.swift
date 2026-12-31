@@ -54,7 +54,7 @@ public final class NoteStore {
             let library = try? LibraryFile(data: data)
             for entry in library?.entries ?? [] { entries[entry.id] = entry }
             if library?.isDamaged != false {
-                try copyLibraryAside()
+                try copyLibraryAside(data)
                 loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
             }
         }
@@ -84,15 +84,15 @@ public final class NoteStore {
     private func contentsIfPresent(of url: URL) throws -> Data? {
         do {
             return try NoteFile.read(followingLinksTo: url, limit: 100_000_000)
-        } catch CocoaError.fileReadNoSuchFile {
+        } catch CocoaError.fileReadNoSuchFile where (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) == nil {
             return nil
         }
     }
 
     /// The original stays until the next save replaces it: what could be read is only in memory until then.
-    private func copyLibraryAside() throws {
+    private func copyLibraryAside(_ data: Data) throws {
         let copy = folder.appending(path: "library-unreadable-\(Self.day(now()))-\(Self.randomPart()).json")
-        try FileManager.default.copyItem(at: libraryURL, to: copy)
+        try data.write(to: copy, options: .withoutOverwriting)
     }
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
@@ -244,7 +244,7 @@ public final class NoteStore {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let library = LibraryFile(
                 entries: notes.map { LibraryFile.Entry($0, savedText: knownContents[$0.id]) } + unreadableEntries)
-            try library.data().write(to: libraryURL, options: .atomic)
+            try library.data().write(to: libraryURL.resolvingSymlinksInPath(), options: .atomic)
             libraryIsUnsaved = false
         } catch {
             notices.append(.librarySaveFailed(message: error.localizedDescription))

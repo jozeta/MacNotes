@@ -153,7 +153,11 @@ final class DesktopTests: ExtrasTestCase {
             panel.apply(position: position, raised: false, staysOnDesktop: true)
             panel.orderBack(nil)
             RunLoop.main.run(until: .now + 0.2)
-            XCTAssertEqual(real.find(panel), shown, "\(position)")
+            let place = real.find(panel)
+            real.refresh()
+            // Whoever uses this Mac may switch meanwhile.
+            guard real.display(at: frame)?.current == shown else { throw XCTSkip("another desktop is shown now") }
+            XCTAssertEqual(place, shown, "\(position)")
             panel.apply(position: position, raised: false)
             RunLoop.main.run(until: .now + 0.2)
             if display.desktops.count > 1 { XCTAssertNil(real.find(panel), "\(position): on all of them") }

@@ -45,6 +45,10 @@ final class HostileNoteTests: XCTestCase {
         let shown = (0..<60).compactMap { view.layout.image(at: 18 * $0)?.image }
         XCTAssertEqual(shown.count, 60, "the last ones are less sharp, but there")
         XCTAssertEqual(shown.last?.size, NSSize(width: 2000, height: 2000), "and as large on the note")
+        let same = NSImage(size: NSSize(width: 2000, height: 2000))
+        view.loadImage = { _ in same }
+        view.replaceTextFromDisk(String(repeating: "![](Images/b.png)\n", count: 60))
+        XCTAssertTrue(view.layout.image(at: 18 * 58)?.image === view.layout.image(at: 18 * 59)?.image, "made smaller once")
         XCTAssertLessThanOrEqual(shown.map(ImageBudget.pixels).reduce(0, +), ImageBudget.mostPixels)
     }
 

@@ -1,6 +1,7 @@
 import AppKit
 
 /// What one note may show in images. More would take too long to read, and fill the memory.
+@MainActor
 struct ImageBudget {
     static let mostImages = 100
     static let mostPixels: CGFloat = 100_000_000
@@ -35,6 +36,16 @@ struct ImageBudget {
 
     /// As large on the note, but with fewer pixels.
     private static func lessSharp(_ image: NSImage) -> NSImage? {
+        if let smaller = smallerImages.object(forKey: image) { return smaller }
+        let smaller = drawSmaller(image)
+        smallerImages.setObject(smaller, forKey: image)
+        return smaller
+    }
+
+    /// For as long as the images themselves are kept: a note is styled again and again.
+    private static let smallerImages = NSMapTable<NSImage, NSImage>.weakToStrongObjects()
+
+    private static func drawSmaller(_ image: NSImage) -> NSImage? {
         let scale = (fewPixels / pixels(of: image)).squareRoot(), size = image.size
         let width = max(1, Int(size.width * scale)), height = max(1, Int(size.height * scale))
         guard let bitmap = NSBitmapImageRep(

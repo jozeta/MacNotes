@@ -98,7 +98,9 @@ extension NoteTextView {
         guard length > 0, let container = textContainer else { return }
         let text = string as NSString, title = titleRange, origin = textContainerOrigin
         func isRow(_ paragraph: NSRange) -> Bool {
-            paragraph.length > 0 && paragraph != title && !text.substring(with: paragraph).allSatisfy(\.isWhitespace)
+            // Without a copy of the text, which can be very long.
+            paragraph.length > 0 && paragraph != title
+                && text.rangeOfCharacter(from: .whitespacesAndNewlines.inverted, range: paragraph).location != NSNotFound
         }
         let glyphs = layout.glyphRange(forBoundingRect: rect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
         let shown = text.paragraphRange(for: layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil))
