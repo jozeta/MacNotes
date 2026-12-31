@@ -252,6 +252,13 @@ extension NoteFeaturesTests {
         controller.change(note.id) { $0.position = .onTop }
         controller.takeBackDeletedLabels()
         XCTAssertEqual(saved(note).position, .onTop, "chosen by the user since")
+        // Restored and deleted once more.
+        controller.preferences.restoreLabels()
+        controller.takeBackDeletedLabels()
+        controller.preferences.labels[0].traits.position = .onTop
+        controller.preferences.labels.removeFirst()
+        controller.takeBackDeletedLabels()
+        XCTAssertEqual(saved(note).position, .desktop)
     }
 
     /// As when the settings could not be read, or are those of another Mac.

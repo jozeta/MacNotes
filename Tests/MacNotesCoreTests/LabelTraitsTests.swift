@@ -70,6 +70,15 @@ final class LabelTraitsTests: XCTestCase {
         XCTAssertEqual(note.position, .normal)
     }
 
+    func testPropertiesTheLabelGotLaterAreResetToo() {
+        var note = note()
+        note.position = .onTop
+        note.setLabel(label(alarm: .in1Hour) { $0.color = blue }, defaults: defaults, now: now)
+        note.setLabel(nil, replacing: label { $0 = NoteTraits(position: .onTop, color: .yellow) }, defaults: defaults, now: now)
+        XCTAssertEqual(note.position, .normal)
+        XCTAssertEqual(note.color, defaults.color, "the label has set the colour it had then")
+    }
+
     func testTheAlarmOfTheLabelGoesWithIt() {
         let alarming = label(alarm: .in1Hour)
         var note = note()

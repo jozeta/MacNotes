@@ -74,9 +74,10 @@ extension AppController {
     func takeBackDeletedLabels() {
         for label in preferences.deletedLabels {
             for note in store.notes where note.label == label.id {
-                store.update(note.id) { $0.takeBackLabelProperties(of: label, defaults: preferences.noteDefaults) }
+                store.update(note.id) { $0.labelWasDeleted(label, defaults: preferences.noteDefaults) }
             }
         }
+        for note in store.notes where preferences.label(note.label) != nil { store.update(note.id) { $0.labelExists() } }
     }
 
     func showLabelSettings() {

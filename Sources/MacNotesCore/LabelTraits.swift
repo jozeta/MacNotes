@@ -18,6 +18,13 @@ public struct NoteTraits: Codable, Hashable, Sendable {
         self.isFolded = isFolded
     }
 
+    /// With those of `other` where it has none.
+    func filled(from other: NoteTraits?) -> NoteTraits {
+        NoteTraits(
+            position: position ?? other?.position, color: color ?? other?.color, group: group ?? other?.group,
+            isPinned: isPinned ?? other?.isPinned, isFolded: isFolded ?? other?.isFolded)
+    }
+
     /// What it does not know, from a later version, is left out: it must not make all notes or labels unreadable.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -33,6 +40,8 @@ public struct NoteTraits: Codable, Hashable, Sendable {
 struct LabelChange: Codable, Hashable, Sendable {
     var set = NoteTraits()
     var alarm: Date?
+    /// The label was deleted, and the note has the defaults since.
+    var isTakenBack: Bool?
     /// Always empty. 0.4.0 cannot read the library without it.
     private(set) var before = NoteTraits()
 }
@@ -54,12 +63,12 @@ extension Note {
     }
 
     /// Gives the note a label with its properties. What the label before it has set goes back to the defaults, except what was
-    /// changed since. `old` is that label as it is now, for a note that got it before it had properties.
+    /// changed since. `old` is that label as it is now, with properties it may have got later.
     public mutating func setLabel(_ label: NoteLabel?, replacing old: NoteLabel? = nil, defaults: NoteTraits, now: Date) {
         // The same label again does not postpone its alarm.
         let alarmToKeep = label?.id == self.label ? labelChange?.alarm : nil
         if alarmToKeep != nil { labelChange?.alarm = nil }
-        takeBackLabelProperties(of: old, defaults: defaults)
+        takeBack(labelChange, of: old, defaults: defaults)
         labelChange = nil
         self.label = label?.id
         guard let label else { return }
@@ -77,11 +86,20 @@ extension Note {
         labelChange = change == LabelChange() ? nil : change
     }
 
-    /// Only once, also when its label was deleted. The note still knows which one it was, in case it is restored.
-    public mutating func takeBackLabelProperties(of label: NoteLabel?, defaults: NoteTraits) {
-        let change = labelChange ?? LabelChange(set: label?.traits ?? NoteTraits())
-        labelChange = LabelChange()
-        let set = change.set
+    /// Its label was deleted. Done only once: the note still knows which label it was, in case that is restored.
+    public mutating func labelWasDeleted(_ label: NoteLabel, defaults: NoteTraits) {
+        guard labelChange?.isTakenBack != true else { return }
+        takeBack(labelChange, of: label, defaults: defaults)
+        labelChange = LabelChange(isTakenBack: true)
+    }
+
+    /// Its label exists. It may have been deleted before.
+    public mutating func labelExists() {
+        if labelChange?.isTakenBack == true { labelChange = nil }
+    }
+
+    private mutating func takeBack(_ change: LabelChange?, of label: NoteLabel?, defaults: NoteTraits) {
+        let set = (change?.set ?? NoteTraits()).filled(from: label?.traits)
         // Only the user puts a note behind its app, so that stays.
         let isBehindApp = app != nil && position == .desktop
         if !isBehindApp, set.position == chosenPosition { place(defaults.position ?? .desktop) }
@@ -89,6 +107,6 @@ extension Note {
         if set.group != nil, set.group == group { group = defaults.group }
         if set.isPinned == isPinned { isPinned = defaults.isPinned ?? false }
         if set.isFolded == isFolded { isFolded = defaults.isFolded ?? false }
-        if change.alarm != nil, change.alarm == alarm, snoozedUntil == nil, alarmRepeat == nil { setAlarm(nil) }
+        if let set = change?.alarm, set == alarm, snoozedUntil == nil, alarmRepeat == nil { setAlarm(nil) }
     }
 }
