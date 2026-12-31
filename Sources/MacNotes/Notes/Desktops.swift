@@ -157,15 +157,7 @@ extension NoteWindowController {
     func show(_ showing: NoteShowing) {
         let desktops = controller.desktops, place = panel.isVisible && staysOnDesktop ? desktops.find(panel) : nil
         if showing == .hidden || !staysOnDesktop { isAtHome = false }
-        if let place, showing != .hidden {
-            if place == note.desktop {
-                isAtHome = true
-            } else if isAtHome, desktops.exists(place) {
-                // Only the user can have moved it from there.
-                belong(to: place)
-                return
-            }
-        }
+        if let place, showing != .hidden, wasMoved(to: place) { return }
         switch showing {
         case .hidden: setVisible(false)
         case .here:
@@ -180,10 +172,20 @@ extension NoteWindowController {
             DispatchQueue.main.asyncAfter(deadline: .now() + Desktops.answerTime) { [weak self] in self?.noticeHome() }
         case .onOtherDesktop:
             // It was here for a moment, or has just been given another desktop.
-            guard place != note.desktop else { return }
+            // Between two desktops, while it is dragged, macOS names none.
+            guard place != note.desktop, place != nil || !isAtHome else { return }
             isAtHome = false
             setVisible(false)
         }
+    }
+
+    /// From its own desktop to another, which is then its own.
+    private func wasMoved(to place: String) -> Bool {
+        if place == note.desktop { isAtHome = true }
+        guard isAtHome, place != note.desktop, controller.desktops.exists(place) else { return false }
+        // By the user, unless macOS is moving windows because a display comes or goes.
+        if controller.places.isSettled(id) { belong(to: place) }
+        return true
     }
 
     private func noticeHome() {

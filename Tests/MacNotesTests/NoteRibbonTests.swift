@@ -92,7 +92,7 @@ final class NoteRibbonTests: XCTestCase {
     func testALongFirstLineAndAPictureStayClearOfTheRibbon() throws {
         let note = try note()
         let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
-        view.loadImage = { _ in NSImage(size: NSSize(width: 800, height: 200)) }
+        view.loadImage = { _, _ in NSImage(size: NSSize(width: 800, height: 200)) }
         controller.setText("![](Images/a.png)\n" + String(repeating: "word ", count: 30), for: note.id)
         controller.changed()
         let inner = try XCTUnwrap(note.content.ribbon?.inner)

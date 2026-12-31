@@ -15,7 +15,7 @@ final class NoteTextView: NSTextView {
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var openNote: (String) -> Void = { _ in }
     /// An image that belongs to the note, by its path.
-    var loadImage: (String) -> NSImage? = { _ in nil }
+    var loadImage: (_ path: String, _ canBeSharp: (CGFloat) -> Bool) -> NSImage? = { _, _ in nil }
     /// Keeps an image with the notes, and returns its path. nil if that failed, which the user has been told.
     var saveImage: (Data) -> String? = { _ in nil }
     /// Off while the note is not in use, so that it looks clean.
@@ -178,7 +178,7 @@ final class NoteTextView: NSTextView {
         case .image(let path):
             var budget = imageBudget ?? ImageBudget(in: storage, from: range.location)
             defer { imageBudget = budget }
-            if let image = budget.next({ loadImage(path) }) {
+            if let image = budget.next({ loadImage(path, $0) }) {
                 storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
             } else {
                 storage.addAttribute(.foregroundColor, value: paper.fadedTextColor(0.5), range: range)

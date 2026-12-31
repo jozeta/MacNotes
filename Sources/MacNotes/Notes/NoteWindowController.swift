@@ -67,7 +67,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.ribbonView.onClick = { [weak self] in self?.showLabelMenu() }
         content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
         connectExtras()
-        textView.loadImage = { [weak controller] in controller?.images.image($0) }
+        textView.loadImage = { [weak controller] in controller?.images.image($0, canBeSharp: $1) }
         textView.saveImage = { [weak self] in self?.saveImage($0) }
         update(note, problem: nil)
     }

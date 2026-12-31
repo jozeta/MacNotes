@@ -23,39 +23,24 @@ struct ImageBudget {
         }
     }
 
-    /// If the images that may still come fit beside it.
-    private func canBeSharp(_ image: NSImage) -> Bool {
-        let size = Self.pixels(of: image)
-        return pixelsBefore + size <= Self.mostPixels / 2 && pixels - size >= CGFloat(images) * Self.fewPixels
+    /// If the images that may still come fit beside one of this size.
+    private func canBeSharp(_ size: CGFloat) -> Bool {
+        size <= Self.fewPixels || pixelsBefore + size <= Self.mostPixels / 2 && pixels - size >= CGFloat(images) * Self.fewPixels
     }
 
     /// nil if it cannot be shown, or if there are too many. Also an image that is not there takes time to look for.
-    mutating func next(_ load: () -> NSImage?) -> NSImage? {
+    /// `load` is told which sizes may be sharp, and gives a less sharp image for the others.
+    mutating func next(_ load: ((CGFloat) -> Bool) -> NSImage?) -> NSImage? {
         guard images > 0 else { return nil }
         images -= 1
-        guard var image = load() else { return nil }
-        if Self.pixels(of: image) > Self.fewPixels, !canBeSharp(image) {
-            guard let smaller = Self.lessSharp(image) else { return nil }
-            image = smaller
-        }
-        guard Self.pixels(of: image) <= pixels else { return nil }
+        guard let image = load(canBeSharp), Self.pixels(of: image) <= pixels else { return nil }
         pixels -= Self.pixels(of: image)
         pixelsBefore += Self.pixels(of: image)
         return image
     }
 
     /// As large on the note, but with fewer pixels.
-    private static func lessSharp(_ image: NSImage) -> NSImage? {
-        if let smaller = smallerImages.object(forKey: image) { return smaller }
-        let smaller = drawSmaller(image)
-        smallerImages.setObject(smaller, forKey: image)
-        return smaller
-    }
-
-    /// For as long as the images themselves are kept: a note is styled again and again.
-    private static let smallerImages = NSMapTable<NSImage, NSImage>.weakToStrongObjects()
-
-    private static func drawSmaller(_ image: NSImage) -> NSImage? {
+    static func lessSharp(_ image: NSImage) -> NSImage? {
         let scale = (fewPixels / pixels(of: image)).squareRoot(), size = image.size
         let width = max(1, Int(size.width * scale)), height = max(1, Int(size.height * scale))
         guard let bitmap = NSBitmapImageRep(

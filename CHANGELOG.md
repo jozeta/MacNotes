@@ -17,8 +17,7 @@ All notable changes to MacNotes are listed here, newest first.
   another name.
 - A note with many large photos shows all of its 100 images. The last ones are less sharp.
 - A note or picture that could not be read for a moment is tried again, and a disk error while the folder is read no longer hides notes.
-- `library.json` may be a link to a file elsewhere again, and stays a link when it is saved. If that file is not there at the start, MacNotes
-  says so instead of starting over.
+- `library.json` cannot be a link. MacNotes says so at the start, and changes nothing. Before, the first save replaced the link.
 - Deleting a note with many images is fast, also when there are many other notes.
 
 ## 0.5.1 (2026-12-31)

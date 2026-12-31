@@ -8,7 +8,7 @@ final class HostileNoteTests: XCTestCase {
     private func images(_ count: Int, of size: CGFloat) -> (shown: Int, loaded: Int) {
         let view = NoteTextView(size: CGSize(width: 300, height: 300))
         var loaded = 0
-        view.loadImage = { _ in
+        view.loadImage = { _, _ in
             loaded += 1
             return NSImage(size: NSSize(width: size, height: size))
         }
@@ -26,7 +26,7 @@ final class HostileNoteTests: XCTestCase {
         XCTAssertEqual(images(10, of: 10).shown, 10)
         let many = NoteTextView(size: CGSize(width: 300, height: 300))
         var loaded = 0
-        many.loadImage = { _ in
+        many.loadImage = { _, _ in
             loaded += 1
             return nil
         }
@@ -40,7 +40,8 @@ final class HostileNoteTests: XCTestCase {
         let result = images(10, of: 2000)
         XCTAssertEqual(result.shown, 10)
         let view = NoteTextView(size: CGSize(width: 300, height: 300))
-        view.loadImage = { _ in NSImage(size: NSSize(width: 2000, height: 2000)) }
+        let large = NSImage(size: NSSize(width: 2000, height: 2000))
+        view.loadImage = { _, canBeSharp in canBeSharp(4_000_000) ? large : ImageBudget.lessSharp(large) }
         view.replaceTextFromDisk(String(repeating: "![](Images/a.png)\n", count: 60))
         let shown = (0..<60).compactMap { view.layout.image(at: 18 * $0)?.image }
         XCTAssertEqual(shown.count, 60, "the last ones are less sharp, but there")
@@ -50,10 +51,6 @@ final class HostileNoteTests: XCTestCase {
         view.restyle(NSRange(location: 18 * 59, length: 17))
         XCTAssertEqual(view.layout.image(at: 0).map { ImageBudget.pixels(of: $0.image) }, 4_000_000, "the first stays sharp")
         XCTAssertLessThan(try XCTUnwrap(view.layout.image(at: 18 * 59).map { ImageBudget.pixels(of: $0.image) }), 1_000_000)
-        let same = NSImage(size: NSSize(width: 2000, height: 2000))
-        view.loadImage = { _ in same }
-        view.replaceTextFromDisk(String(repeating: "![](Images/b.png)\n", count: 60))
-        XCTAssertTrue(view.layout.image(at: 18 * 58)?.image === view.layout.image(at: 18 * 59)?.image, "made smaller once")
         XCTAssertLessThanOrEqual(shown.map(ImageBudget.pixels).reduce(0, +), ImageBudget.mostPixels)
     }
 
@@ -78,6 +75,12 @@ final class HostileNoteTests: XCTestCase {
         try XCTUnwrap(png).write(to: file)
         XCTAssertNotNil(cache.image("Images/a.png"))
         XCTAssertNotNil(cache.image("Images/a.png"))
+        XCTAssertEqual(decoded, 2)
+        // A note with many is styled again and again.
+        let small = cache.image("Images/a.png") { _ in false }
+        XCTAssertNotNil(small)
+        XCTAssertTrue(cache.image("Images/a.png") { _ in false } === small)
+        XCTAssertEqual(ImageBudget.pixels(of: try XCTUnwrap(cache.image("Images/a.png"))), 16, "sharp where there is room")
         XCTAssertEqual(decoded, 2)
         try FileManager.default.removeItem(at: file)
         XCTAssertNil(cache.image("Images/a.png"))

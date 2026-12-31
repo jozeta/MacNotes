@@ -117,33 +117,31 @@ final class HostileFolderTests: XCTestCase {
     }
 
     /// Some keep it in a synced folder. It is the user's own choice: other apps are only let into the notes folder.
-    func testTheLibraryMayBeALinkToAFile() throws {
+    /// Another app could make it lead to something private, which would be copied into the folder and then replaced.
+    func testALibraryThatIsALinkIsRefused() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
-        let id = store.create(text: "a", color: RGB(hex: 0x123456), position: .desktop).id
-        store.flush()
-        let elsewhere = fixture.folder.appending(path: "synced.json")
-        try files.moveItem(at: fixture.library, to: elsewhere)
-        try files.createSymbolicLink(at: fixture.library, withDestinationURL: elsewhere)
-        let again = try fixture.loadedStore()
-        XCTAssertEqual(again.notes.first { $0.id == id }?.color, RGB(hex: 0x123456))
-        again.update(id) { $0.color = RGB(hex: 0x654321) }
-        again.flush()
-        XCTAssertEqual(try files.destinationOfSymbolicLink(atPath: fixture.library.path), elsewhere.path, "it stays a link")
-        XCTAssertEqual(try LibraryFile(data: Data(contentsOf: elsewhere)).entries.first?.color, RGB(hex: 0x654321))
-        try files.removeItem(at: elsewhere)
-        XCTAssertThrowsError(try fixture.store().load(), "its disk may not be there yet: this is no first start")
-    }
-
-    func testADamagedLibraryBehindALinkIsReallyCopied() throws {
-        let fixture = StoreFixture(self), elsewhere = fixture.folder.appending(path: "synced.json"), damaged = Data("damaged".utf8)
-        try files.createDirectory(at: fixture.folder, withIntermediateDirectories: true)
-        try damaged.write(to: elsewhere)
-        try files.createSymbolicLink(at: fixture.library, withDestinationURL: elsewhere)
-        let store = try fixture.loadedStore()
         store.create(text: "a", color: .yellow, position: .desktop)
         store.flush()
-        let copy = try XCTUnwrap(files.contentsOfDirectory(atPath: fixture.folder.path).first { $0.hasPrefix("library-unreadable") })
-        XCTAssertEqual(try Data(contentsOf: fixture.folder.appending(path: copy)), damaged)
+        try files.removeItem(at: fixture.library)
+        let elsewhere = fixture.folder.appending(path: "private.txt")
+        for exists in [true, false] {
+            if exists { try Data("private".utf8).write(to: elsewhere) } else { try files.removeItem(at: elsewhere) }
+            try? files.removeItem(at: fixture.library)
+            try files.createSymbolicLink(at: fixture.library, withDestinationURL: elsewhere)
+            XCTAssertThrowsError(try fixture.store().load()) { XCTAssertTrue($0.localizedDescription.contains("is a link"), "\($0)") }
+            XCTAssertFalse(try files.contentsOfDirectory(atPath: fixture.folder.path).contains { $0.hasPrefix("library-unreadable") })
+        }
+    }
+
+    func testSavingNeverWritesThroughALink() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), elsewhere = fixture.folder.appending(path: "private.txt")
+        try files.createDirectory(at: fixture.folder, withIntermediateDirectories: true)
+        try Data("private".utf8).write(to: elsewhere)
+        try files.createSymbolicLink(at: fixture.library, withDestinationURL: elsewhere)
+        store.create(text: "a", color: .yellow, position: .desktop)
+        store.flush()
+        XCTAssertEqual(try String(contentsOf: elsewhere, encoding: .utf8), "private")
+        XCTAssertEqual(try fixture.loadedStore().notes.count, 1)
     }
 
     /// Each path must not be looked for in all the text of all notes.

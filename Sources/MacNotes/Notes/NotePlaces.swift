@@ -61,6 +61,9 @@ final class NotePlaces {
         }
     }
 
+    /// If a window is where it is because the user wants it there, as far as is known.
+    func isSettled(_ id: String) -> Bool { change == nil && pendingMoves[id] == nil && current == knownDisplays }
+
     /// All notes at once, by Tidy Up or its undo.
     func tidied(_ frames: [String: CGRect], before: [String: CGRect]) {
         for (id, frame) in frames {
@@ -133,6 +136,8 @@ extension AppController {
 
     @objc func screensChanged() {
         places.displaysChanged {
+            // A window that is moved with its display was not dragged.
+            windows.values.forEach { $0.isAtHome = false }
             for note in store.notes { windows[note.id]?.place(at: places.frame(for: note), on: places.screens()) }
         }
     }

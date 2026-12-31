@@ -82,6 +82,13 @@ final class NoteVisibility {
 final class NoteImageCache {
     private let store: NoteStore
     private let cache = NSCache<NSString, NSImage>()
+    /// Of large ones, for a note with many. Kept apart, so that these do not push each other out.
+    private let lessSharp = NSCache<NSString, LessSharp>()
+    private final class LessSharp {
+        let image: NSImage, pixelsBefore: CGFloat
+
+        init(_ image: NSImage, pixelsBefore: CGFloat) { (self.image, self.pixelsBefore) = (image, pixelsBefore) }
+    }
     /// Files that hold no image that can be shown.
     private var refused: Set<String> = []
     var decode: (Data) -> CGImage? = NoteImages.decode
@@ -89,12 +96,15 @@ final class NoteImageCache {
     init(store: NoteStore) {
         self.store = store
         cache.totalCostLimit = 200_000_000
+        lessSharp.totalCostLimit = 250_000_000
     }
 
-    func image(_ path: String) -> NSImage? {
+    func image(_ path: String, canBeSharp: (CGFloat) -> Bool = { _ in true }) -> NSImage? {
         // By the file and not by its name, which can be written in many ways.
         guard let stamp = store.imageStamp(path), !refused.contains(stamp) else { return nil }
-        if let image = cache.object(forKey: stamp as NSString) { return image }
+        let key = stamp as NSString
+        if let small = lessSharp.object(forKey: key), !canBeSharp(small.pixelsBefore) { return small.image }
+        if let image = cache.object(forKey: key) { return canBeSharp(ImageBudget.pixels(of: image)) ? image : makeLessSharp(image, key) }
         // One that could not be read is tried again.
         guard let data = store.imageData(path) else { return nil }
         guard let image = decode(data) else {
@@ -102,7 +112,15 @@ final class NoteImageCache {
             return nil
         }
         let result = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-        cache.setObject(result, forKey: stamp as NSString, cost: image.width * image.height * 4)
+        guard canBeSharp(ImageBudget.pixels(of: result)) else { return makeLessSharp(result, key) }
+        cache.setObject(result, forKey: key, cost: image.width * image.height * 4)
         return result
+    }
+
+    private func makeLessSharp(_ image: NSImage, _ key: NSString) -> NSImage? {
+        guard let small = ImageBudget.lessSharp(image) else { return nil }
+        let cost = Int(ImageBudget.pixels(of: small)) * 4
+        lessSharp.setObject(LessSharp(small, pixelsBefore: ImageBudget.pixels(of: image)), forKey: key, cost: cost)
+        return small
     }
 }

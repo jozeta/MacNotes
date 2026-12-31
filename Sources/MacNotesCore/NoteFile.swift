@@ -10,9 +10,16 @@ enum NoteFile {
         var errorDescription: String? { "The text is longer than 10 MB. Move a part of it to another note." }
     }
 
-    /// Only for a file outside the notes folder, which the user may keep elsewhere.
-    static func read(followingLinksTo file: URL, limit: Int) throws -> Data {
-        try read(open(file.path, flags & ~O_NOFOLLOW), file.path, limit: limit)
+    struct IsLink: LocalizedError {
+        let name: String
+        var errorDescription: String? { "“\(name)” is a link. Put the file itself in its place." }
+    }
+
+    /// Never through a link: another app could have put it there, and what it leads to would be copied or replaced.
+    static func read(_ file: URL, limit: Int) throws -> Data {
+        let target = try? FileManager.default.destinationOfSymbolicLink(atPath: file.path)
+        guard target == nil else { throw IsLink(name: file.lastPathComponent) }
+        return try read(open(file.path, flags), file.path, limit: limit)
     }
 
     /// Reads a file that was opened with `flags`, but never follows a link. The check is made on the opened file, so the file cannot

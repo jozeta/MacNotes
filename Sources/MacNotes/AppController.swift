@@ -103,9 +103,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     func applicationDidResignActive(_ notification: Notification) { saveNow() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        places.commitMoves()
-        windows.values.forEach { $0.linksFollowTitle() }
-        saveNow()
+        saveBeforeQuitting()
         guard store.hasUnsavedChanges else { return .terminateNow }
         let alert = NSAlert()
         alert.alertStyle = .critical
@@ -303,9 +301,17 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 }
 
-// MARK: Places and displays
+// MARK: Places, displays and quitting
 
 extension AppController {
+    func saveBeforeQuitting() {
+        places.commitMoves()
+        windows.values.forEach { $0.linksFollowTitle() }
+        // May notice that a note was dragged to another desktop, which has to be saved too.
+        updateWindows()
+        saveNow()
+    }
+
     private func remember(_ frame: CGRect, for id: String) {
         store.update(id) {
             ($0.frame, $0.displays) = (frame, places.current)

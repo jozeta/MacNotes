@@ -17,7 +17,7 @@ final class NotePasteboardTests: XCTestCase {
         window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = view
-        view.loadImage = { $0 == "Images/a.png" ? NSImage(size: NSSize(width: 520, height: 260)) : nil }
+        view.loadImage = { path, _ in path == "Images/a.png" ? NSImage(size: NSSize(width: 520, height: 260)) : nil }
         view.replaceTextFromDisk(text)
         view.setSelectedRange(NSRange(location: view.length, length: 0))
         return view

@@ -161,6 +161,47 @@ final class DesktopTests: ExtrasTestCase {
         XCTAssertFalse(controller.visibility.isOpened(note.id), "or it would come back at the next change")
     }
 
+    private func noteAtHome() throws -> NoteWindowController {
+        let note = try note("a") { $0.desktop = "one" }
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.changed()
+        controller.saveNow()
+        return note
+    }
+
+    func testADragJustBeforeQuittingIsSaved() throws {
+        let note = try noteAtHome()
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.saveBeforeQuitting()
+        XCTAssertEqual(saved(note).desktop, "two")
+        XCTAssertFalse(controller.store.hasUnsavedChanges, "or the app would warn of a full disk")
+    }
+
+    func testANoteBetweenTwoDesktopsIsLeftAlone() throws {
+        let note = try noteAtHome()
+        places[ObjectIdentifier(note.panel)] = nil
+        go(to: "two")
+        XCTAssertTrue(isShown(note))
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "two")
+    }
+
+    func testANoteMovedWithItsDisplayKeepsItsDesktop() throws {
+        var displays = [screen]
+        controller.places.displays = { displays }
+        controller.places.later = { _ in }
+        controller.places.start()
+        let note = try noteAtHome()
+        displays.append(screen.offsetBy(dx: 1440, dy: 0))
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "one", "macOS has not told yet")
+        controller.screensChanged()
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "one")
+    }
+
     func testANewNoteLeavesWhenAnotherDesktopIsChosen() throws {
         let note = try note("a"), item = NSMenuItem()
         places[ObjectIdentifier(note.panel)] = "one"
