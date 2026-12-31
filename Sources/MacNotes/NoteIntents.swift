@@ -36,7 +36,7 @@ enum NoteActions {
         let note = try note(id, in: controller)
         guard !note.isLocked else { throw Problem.locked }
         // What is being written with an input method must not replace the note afterwards.
-        controller.windows[id]?.textView.unmarkText()
+        controller.windows[id]?.textView.finishComposing()
         let old = controller.store.notes.first { $0.id == id }?.text ?? note.text
         controller.setText(old.isEmpty || old.hasSuffix("\n") ? old + text : old + "\n" + text, for: id)
         controller.saveNow()

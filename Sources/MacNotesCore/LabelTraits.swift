@@ -51,7 +51,7 @@ extension Note {
     /// Without the change that only keeps it above the app it follows.
     var chosenPosition: PositionMode { isOnTopForApp ? .desktop : position }
 
-    private mutating func place(_ position: PositionMode) {
+    mutating func place(_ position: PositionMode) {
         // Below all windows, the app itself would cover the note.
         isOnTopForApp = app != nil && position == .desktop
         self.position = isOnTopForApp ? .onTop : position

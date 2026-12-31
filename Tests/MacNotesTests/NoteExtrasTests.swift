@@ -3,42 +3,9 @@ import MacNotesCore
 import XCTest
 @testable import MacNotes
 
-/// Locked and transparent notes, labels by themselves, offered alarms, links and own groups.
+/// Locked and transparent notes, labels by themselves and offered alarms.
 @MainActor
-final class NoteExtrasTests: XCTestCase {
-    private var controller: AppController!
-    private var preferences: Preferences { controller.preferences }
-
-    override func setUp() async throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-extras-\(UUID().uuidString)")
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent))
-        addTeardownBlock {
-            try? FileManager.default.removeItem(at: folder)
-            defaults.removePersistentDomain(forName: folder.lastPathComponent)
-        }
-        controller = AppController(folder: folder, defaults: defaults)
-        controller.alarmSound = nil
-        try controller.store.load()
-    }
-
-    override func tearDown() async throws {
-        controller.store.notes.map(\.id).forEach(controller.store.trash)
-        controller.changed()
-    }
-
-    private func note(_ text: String, _ change: (inout Note) -> Void = { _ in }) throws -> NoteWindowController {
-        let frame = CGRect(x: 100, y: 300, width: 260, height: 240)
-        let id = controller.store.create(text: text, color: .yellow, position: .desktop, frame: frame).id
-        controller.store.update(id, change)
-        controller.changed()
-        return try XCTUnwrap(controller.windows[id])
-    }
-
-    private func saved(_ note: NoteWindowController) -> Note { controller.store.notes.first { $0.id == note.id }! }
-    private func editor(_ note: NoteWindowController) throws -> NoteTextView {
-        try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
-    }
-
+final class NoteExtrasTests: ExtrasTestCase {
     // MARK: Lock
 
     func testALockedNoteCanOnlyBeTicked() throws {
@@ -68,6 +35,21 @@ final class NoteExtrasTests: XCTestCase {
         editor.toggleBold(nil)
         note.toggleLock()
         XCTAssertFalse(editor.undoManager?.canUndo ?? false)
+    }
+
+    func testHalfComposedCharactersAreKeptWhenTheNoteIsLocked() throws {
+        let note = try note("a"), editor = try editor(note)
+        editor.setMarkedText("é", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: 1, length: 0))
+        XCTAssertTrue(editor.hasMarkedText())
+        note.toggleLock()
+        XCTAssertEqual([editor.string, saved(note).text], ["aé", "aé"])
+    }
+
+    func testHalfComposedCharactersAreKeptWhenTextIsAdded() async throws {
+        let note = try note("a"), editor = try editor(note)
+        editor.setMarkedText("é", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: 1, length: 0))
+        try await NoteActions.add("b", to: note.id, in: controller)
+        XCTAssertEqual([editor.string, saved(note).text], ["aé\nb", "aé\nb"])
     }
 
     // MARK: Transparent
@@ -110,6 +92,43 @@ final class NoteExtrasTests: XCTestCase {
         XCTAssertEqual(note.note.label, "done", "the window shows it at once")
         try editor(note).toggleCheckbox(at: 0)
         XCTAssertNil(saved(note).label)
+    }
+
+    func testALabelByItselfGivesTheKeyboardBackLikeOneFromTheMenu() throws {
+        preferences.labels[4].traits = NoteTraits(position: .desktop)
+        preferences.setTrigger(.allTicked, of: "done")
+        let note = try note("- [ ] a") { $0.position = .onTop }
+        note.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        // A window gives the keyboard back when it is taken off the screen for a moment.
+        let leavesTheScreen = expectation(description: "leaves the screen")
+        let observation = note.panel.observe(\.isVisible, options: .new) { _, change in
+            if change.newValue == false { leavesTheScreen.fulfill() }
+        }
+        try editor(note).toggleCheckbox(at: 0)
+        XCTAssertEqual(saved(note).position, .desktop)
+        wait(for: [leavesTheScreen], timeout: 1)
+        observation.invalidate()
+        XCTAssertTrue(note.panel.isVisible)
+    }
+
+    func testALabelWithADeletedGroupLeavesTheGroupAlone() throws {
+        preferences.labels[3].traits = NoteTraits(group: "home")
+        preferences.labels[3].trigger = .alarmRings
+        preferences.groups.removeAll { $0.id == "home" }
+        let note = try note("a") { $0.group = "work" }
+        let item = note.makeMenu().item(withTitle: "Label")?.submenu?.item(withTitle: "Waiting")
+        note.setLabel(try XCTUnwrap(item))
+        XCTAssertEqual(saved(note).label, "waiting")
+        XCTAssertEqual(saved(note).group, "work")
+        note.setLabel(NSMenuItem())
+        controller.store.setAlarm(.now - 1, for: note.id)
+        controller.changed()
+        XCTAssertEqual(saved(note).label, "waiting")
+        XCTAssertEqual(saved(note).group, "work")
+        preferences.restoreGroups()
+        note.setLabel(NSMenuItem())
+        note.setLabel(try XCTUnwrap(note.makeMenu().item(withTitle: "Label")?.submenu?.item(withTitle: "Waiting")))
+        XCTAssertEqual(saved(note).group, "home", "it works again")
     }
 
     func testARingingNoteGetsTheChosenLabelOnce() throws {
@@ -165,107 +184,21 @@ final class NoteExtrasTests: XCTestCase {
         XCTAssertTrue(button.accessibilityLabel()?.hasPrefix("Set Alarm: ") ?? false)
     }
 
+    func testAFoldedNoteShowsNoOffer() throws {
+        let note = try note("Call Anna tomorrow 14:00")
+        note.offer = DateOffer.find(in: "tomorrow 14:00", now: .now)
+        note.toggleFold()
+        XCTAssertTrue(note.content.offerButton.isHidden)
+        XCTAssertEqual(note.panel.frame.height, 28)
+        note.toggleFold()
+        XCTAssertFalse(note.content.offerButton.isHidden)
+    }
+
     func testOffersCanBeTurnedOff() throws {
         preferences.offersAlarms = false
         let note = try note("Call Anna tomorrow 14:00")
         note.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
         note.updateOffer()
         XCTAssertTrue(note.content.offerButton.isHidden)
-    }
-
-    // MARK: Links
-
-    func testALinkOpensItsNoteOrMakesIt() throws {
-        let shopping = try note("Shopping"), other = try note("[[shopping]] [[Food]]")
-        controller.hide(shopping.id)
-        XCTAssertTrue(try editor(other).openLink(at: 3))
-        XCTAssertNotNil(controller.windows[shopping.id], "a hidden note is shown")
-        XCTAssertTrue(try editor(other).openLink(at: 16))
-        XCTAssertEqual(controller.store.notes.map(\.text), ["Shopping", "[[shopping]] [[Food]]", "Food"])
-        XCTAssertTrue(try editor(other).openLink(at: 16))
-        XCTAssertEqual(controller.store.notes.count, 3)
-    }
-
-    func testLinksFollowTheTitleWhenTheNoteIsLeft() throws {
-        let shopping = try note("Shopping"), other = try note("[[Shopping]]")
-        shopping.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-        controller.setText("Foo", for: shopping.id)
-        XCTAssertEqual(saved(other).text, "[[Shopping]]", "not at every letter")
-        controller.setText("Food", for: shopping.id)
-        shopping.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
-        XCTAssertEqual(saved(other).text, "[[Food]]")
-        XCTAssertEqual(try editor(other).string, "[[Food]]")
-    }
-
-    func testTheMenuListsTheNotesThatLinkHere() throws {
-        let shopping = try note("Shopping"), other = try note("Week [[Shopping]]")
-        let menu = shopping.makeMenu()
-        let links = try XCTUnwrap(menu.item(withTitle: "Linked From")?.submenu)
-        XCTAssertEqual(links.items.map(\.title), ["Week Shopping"])
-        XCTAssertEqual(links.items[0].representedObject as? String, other.id)
-        XCTAssertNil(other.makeMenu().item(withTitle: "Linked From"))
-    }
-
-    func testMakingALink() throws {
-        let editor = try editor(note("see Food"))
-        editor.setSelectedRange(NSRange(location: 4, length: 4))
-        editor.makeNoteLink(nil)
-        XCTAssertEqual(editor.string, "see [[Food]]")
-        editor.setSelectedRange(NSRange(location: 0, length: 0))
-        editor.makeNoteLink(nil)
-        XCTAssertEqual(editor.string, "[[]]see [[Food]]")
-        XCTAssertEqual(editor.selectedRange(), NSRange(location: 2, length: 0))
-    }
-
-    // MARK: Groups
-
-    func testOwnGroups() throws {
-        preferences.addGroup()
-        let group = try XCTUnwrap(preferences.groups.last)
-        XCTAssertEqual(preferences.groups.map(\.title), ["Work", "Home", "New Group"])
-        preferences.shownGroup = group.id
-        controller.visibility.group = preferences.shownGroup
-        controller.visibility.groups = preferences.groups.map(\.id)
-        let work = try note("a") { $0.group = "work" }, own = try note("b") { $0.group = group.id }
-        XCTAssertEqual([work, own].map { $0.window?.isVisible }, [false, true])
-        let menu = own.makeMenu().item(withTitle: "Group: New Group")?.submenu
-        XCTAssertEqual(menu?.items.map(\.title), ["None", "Work", "Home", "New Group", "", "Edit Groups…"])
-        preferences.groups.removeLast()
-        XCTAssertNil(preferences.shownGroup, "a deleted group cannot be the one that is shown")
-        XCTAssertNotNil(own.makeMenu().item(withTitle: "Group"))
-    }
-
-    func testAnEarlierChoiceOfGroupIsKept() throws {
-        let name = "macnotes-\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(Data("\"home\"".utf8), forKey: "shownGroup")
-        XCTAssertEqual(Preferences(defaults: defaults).shownGroup, "home")
-        defaults.set(Data("\"gone\"".utf8), forKey: "shownGroup")
-        XCTAssertNil(Preferences(defaults: defaults).shownGroup)
-    }
-
-    // MARK: Shortcuts app
-
-    func testActionsForTheShortcutsApp() async throws {
-        let id = try await NoteActions.newNote("Shopping", in: controller)
-        XCTAssertEqual(controller.store.notes.map(\.text), ["Shopping"])
-        try await NoteActions.add("milk", to: id, in: controller)
-        XCTAssertEqual(controller.store.notes[0].text, "Shopping\nmilk")
-        XCTAssertEqual(try NoteActions.find([id], in: controller).map(\.title), ["Shopping"])
-        XCTAssertEqual(try NoteActions.find(matching: "SHOP", in: controller).map(\.id), [id])
-        controller.hide(id)
-        try await NoteActions.show(id, in: controller)
-        XCTAssertNotNil(controller.windows[id])
-        controller.change(id) { $0.isLocked = true }
-        do {
-            try await NoteActions.add("x", to: id, in: controller)
-            XCTFail("it is locked")
-        } catch { XCTAssertEqual(error as? NoteActions.Problem, .locked) }
-        controller.trash(id)
-        XCTAssertEqual(try NoteActions.find([id], in: controller).count, 0)
-        do {
-            try await NoteActions.show(id, in: controller)
-            XCTFail("it is in the trash")
-        } catch { XCTAssertEqual(error as? NoteActions.Problem, .notFound) }
     }
 }

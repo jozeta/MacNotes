@@ -29,11 +29,7 @@ extension NoteTextView {
     @objc func toggleCode(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "`")) }
     @objc func makeLink(_ sender: Any?) { apply(MarkdownEditing.link(in: string, selection: selectedRange())) }
 
-    @objc func makeNoteLink(_ sender: Any?) {
-        let range = selectedRange(), title = (string as NSString).substring(with: range)
-        let cursor = NSRange(location: range.location + 2, length: range.length)
-        apply(TextEdit(range: range, replacement: "[[\(title)]]", selection: cursor))
-    }
+    @objc func makeNoteLink(_ sender: Any?) { apply(MarkdownEditing.noteLink(in: string, selection: selectedRange())) }
 
     /// The menu item says which style.
     @objc func toggleLineStyle(_ sender: NSMenuItem) {
@@ -84,10 +80,15 @@ extension NoteTextView {
         return text.substring(with: text.lineRange(for: NSRange(location: min(selectedRange().location, text.length), length: 0)))
     }
 
+    /// Puts half-composed characters in the note.
+    func finishComposing() {
+        guard hasMarkedText() else { return }
+        unmarkText()
+        onTextChange?(string)
+    }
+
     func setLocked(_ isLocked: Bool) {
         guard isEditable == isLocked else { return }
-        // Finished first: half-composed characters are not in the note yet.
-        if hasMarkedText() { unmarkText() }
         isEditable = !isLocked
         // Undo would change the text too.
         if isLocked { undoManager?.removeAllActions() }

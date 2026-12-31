@@ -135,7 +135,7 @@ extension NoteWindowController {
     @objc func editLabels() { controller.showLabelSettings() }
 
     func showLabelMenu() {
-        let menu = NoteMenu.labels(for: note, target: self, now: .now, labels: controller.preferences.labels, offer: offer)
+        let menu = NoteMenu.labels(for: note, target: self, now: .now, labels: controller.preferences.labelsToGive, offer: offer)
         menu.popUp(positioning: nil, at: NSPoint(x: 24, y: 36), in: content.ribbonView)
     }
 

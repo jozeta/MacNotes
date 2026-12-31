@@ -173,6 +173,15 @@ extension Preferences {
         labels = standard + own
     }
 
+    /// As notes get them: a group that was deleted changes nothing, but does again when it is restored.
+    var labelsToGive: [NoteLabel] {
+        labels.map { label in
+            var label = label
+            if !groups.contains(where: { $0.id == label.traits.group }) { label.traits.group = nil }
+            return label
+        }
+    }
+
     /// Taken from the label that had it: a note has only one label.
     func setTrigger(_ trigger: LabelTrigger?, of id: String) {
         labels = labels.map { label in

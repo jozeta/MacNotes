@@ -43,6 +43,55 @@ final class LabelRuleTests: XCTestCase {
         XCTAssertNil(note.label)
     }
 
+    func testClearingABoxPutsBackWhatWasChosenByHand() {
+        done.traits = NoteTraits(position: .onTop, color: RGB(hex: 0x00FF00), group: "archive")
+        var note = note("- [ ] a")
+        note.color = RGB(hex: 0x0000FF)
+        note.group = "work"
+        note.position = .normal
+        write("- [x] a", in: &note)
+        XCTAssertEqual(note.group, "archive")
+        note.isPinned = true
+        var changed = note
+        write("- [ ] a", in: &note)
+        XCTAssertEqual(note.color, RGB(hex: 0x0000FF))
+        XCTAssertEqual([note.group, note.position.rawValue], ["work", "normal"])
+        XCTAssertTrue(note.isPinned, "changed since")
+        changed.color = RGB(hex: 0xFF0000)
+        write("- [ ] a", in: &changed)
+        XCTAssertEqual(changed.color, RGB(hex: 0xFF0000), "changed since")
+    }
+
+    func testClearingABoxStartsNoNewAlarm() {
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
+        waiting.alarm = .in15Minutes
+        let all = labels + [waiting]
+        for isDismissed in [true, false] {
+            var note = note("- [ ] a")
+            note.setLabel(waiting, defaults: defaults, now: now)
+            let alarm = note.alarm
+            if isDismissed { note.setAlarm(nil) }
+            for text in ["- [x] a", "- [ ] a"] {
+                let old = note.text
+                note.text = text
+                note.textChanged(from: old, labels: all, defaults: defaults, now: now + 60)
+            }
+            XCTAssertEqual(note.label, "waiting")
+            XCTAssertEqual(note.alarm, isDismissed ? nil : alarm)
+        }
+    }
+
+    func testALabelThatWasDeletedSinceDoesNotComeBack() {
+        urgent.traits = NoteTraits(isPinned: true)
+        var note = note("- [ ] a")
+        note.setLabel(urgent, defaults: defaults, now: now)
+        write("- [x] a", in: &note)
+        note.text = "- [ ] a"
+        note.textChanged(from: "- [x] a", labels: [done], defaults: defaults, now: now)
+        XCTAssertNil(note.label)
+        XCTAssertFalse(note.isPinned)
+    }
+
     func testALabelChosenByHandStays() {
         var note = note("- [ ] a")
         write("- [x] a", in: &note)

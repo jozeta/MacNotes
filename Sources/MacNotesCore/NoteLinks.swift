@@ -16,6 +16,13 @@ extension NoteStore {
         return line.map { links(in: String($0)).contains { isSame($0.title, title) } } ?? false
     }
 
+    /// What links to the note are called. nil if it has no title of its own, or only a link to another note.
+    public func linkTitle(of id: String) -> String? {
+        guard let note = notes.first(where: { $0.id == id }), let title = note.writtenTitle, !Self.isOnlyALink(note, to: title)
+        else { return nil }
+        return title
+    }
+
     public func notesLinking(to id: String) -> [Note] {
         guard let title = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: title)?.id == id else { return [] }
         return notes.filter { note in

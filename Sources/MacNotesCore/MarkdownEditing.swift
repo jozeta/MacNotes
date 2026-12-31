@@ -126,6 +126,14 @@ public enum MarkdownEditing {
         return TextEdit(range: part, replacement: "[\(title)](\(address))", selection: rest)
     }
 
+    /// Makes the selection a link to the note with that title.
+    public static func noteLink(in text: String, selection: NSRange) -> TextEdit {
+        let part = wrappableParts(of: text as NSString, in: selection).first ?? NSRange(location: selection.location, length: 0)
+        let title = (text as NSString).substring(with: part)
+        return TextEdit(
+            range: part, replacement: "[[\(title)]]", selection: NSRange(location: part.location + 2, length: part.length))
+    }
+
     /// An address may hold pairs of parentheses. A single one would end the link too early.
     static func withMatchingParentheses(_ address: String) -> String {
         var depth = 0

@@ -1,0 +1,41 @@
+import AppKit
+import MacNotesCore
+import XCTest
+@testable import MacNotes
+
+/// An app with notes and settings of its own.
+@MainActor
+class ExtrasTestCase: XCTestCase {
+    var controller: AppController!
+    var preferences: Preferences { controller.preferences }
+
+    override func setUp() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-extras-\(UUID().uuidString)")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent))
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: folder)
+            defaults.removePersistentDomain(forName: folder.lastPathComponent)
+        }
+        controller = AppController(folder: folder, defaults: defaults)
+        controller.alarmSound = nil
+        try controller.store.load()
+    }
+
+    override func tearDown() async throws {
+        controller.store.notes.map(\.id).forEach(controller.store.trash)
+        controller.changed()
+    }
+
+    func note(_ text: String, _ change: (inout Note) -> Void = { _ in }) throws -> NoteWindowController {
+        let frame = CGRect(x: 100, y: 300, width: 260, height: 240)
+        let id = controller.store.create(text: text, color: .yellow, position: .desktop, frame: frame).id
+        controller.store.update(id, change)
+        controller.changed()
+        return try XCTUnwrap(controller.windows[id])
+    }
+
+    func saved(_ note: NoteWindowController) -> Note { controller.store.notes.first { $0.id == note.id }! }
+    func editor(_ note: NoteWindowController) throws -> NoteTextView {
+        try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+    }
+}

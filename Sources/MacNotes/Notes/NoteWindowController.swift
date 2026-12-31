@@ -246,7 +246,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         isEdited = true
         content.isFocused = true
         textView.showsSymbolsAtCursor = true
-        titleBeforeEditing = storedTitle
+        rememberTitle()
         updateLevel()
         panel.orderFrontRegardless()
     }

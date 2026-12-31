@@ -40,13 +40,14 @@ extension AppController {
 
 extension AppController {
     func setText(_ text: String, for id: String) {
-        func label() -> String? { store.notes.first { $0.id == id }?.label }
-        let old = label()
+        let old = store.notes.first { $0.id == id }
         store.setText(text, for: id)
-        guard label() != old else { return scheduleSave() }
+        let new = store.notes.first { $0.id == id }
+        guard new?.label != old?.label else { return scheduleSave() }
         // Its new label may put it in a group that is not shown, but the user is writing in it.
         visibility.open(id)
         changed()
+        if new?.position == .desktop, old?.position != .desktop { windows[id]?.giveKeyboardBack() }
     }
 
     /// Makes the note if there is none.
@@ -110,7 +111,7 @@ extension AppController {
     }
 
     func giveRingingLabel(_ id: String) {
-        store.update(id) { $0.alarmRang(labels: preferences.labels, defaults: preferences.noteDefaults, now: .now) }
+        store.update(id) { $0.alarmRang(labels: preferences.labelsToGive, defaults: preferences.noteDefaults, now: .now) }
     }
 
     func showLabelSettings() { showSettings(tab: SettingsWindow.labels) }

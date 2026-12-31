@@ -15,7 +15,12 @@ extension NoteWindowController {
         textView.openNote = { [weak self] in self?.controller.openNote(titled: $0) }
     }
 
-    @objc func toggleLock() { controller.change(id) { $0.isLocked.toggle() } }
+    @objc func toggleLock() {
+        // Before the window is updated with the text of the note.
+        textView.finishComposing()
+        controller.change(id) { $0.isLocked.toggle() }
+    }
+
     @objc func toggleTransparent() { controller.change(id) { $0.isTransparent.toggle() } }
 
     /// Solid whenever it is read or needs attention.
@@ -54,11 +59,12 @@ extension NoteWindowController {
 // MARK: Links
 
 extension NoteWindowController {
-    var storedTitle: String? { controller.store.notes.first { $0.id == id }?.writtenTitle }
+    /// An empty title is on its way to another one, so the old one is remembered.
+    func rememberTitle() { titleBeforeEditing = controller.store.linkTitle(of: id) ?? titleBeforeEditing }
 
     /// When the note is left, because half a title is not one.
     func linksFollowTitle() {
-        guard let old = titleBeforeEditing, let new = storedTitle, old != new else { return }
+        guard let old = titleBeforeEditing, let new = controller.store.linkTitle(of: id), old != new else { return }
         titleBeforeEditing = new
         controller.store.titleChanged(of: id, from: old)
     }
@@ -77,7 +83,7 @@ extension NoteWindowController {
             groups: preferences.groups, linkedFrom: controller.store.notesLinking(to: id), offer: offer,
             allAreTransparent: preferences.allNotesAreTransparent)
         return NoteMenu.make(
-            for: note, target: self, now: .now, apps: NoteVisibility.runningApps, labels: preferences.labels, context: context)
+            for: note, target: self, now: .now, apps: NoteVisibility.runningApps, labels: preferences.labelsToGive, context: context)
     }
 
     @objc func editGroups() { controller.showGroupSettings() }

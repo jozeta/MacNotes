@@ -39,7 +39,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         store = NoteStore(folder: folder)
         preferences = Preferences(defaults: defaults)
         super.init()
-        store.labelRules = { [preferences] in (preferences.labels, preferences.noteDefaults) }
+        store.labelRules = { [preferences] in (preferences.labelsToGive, preferences.noteDefaults) }
         places.onMove = { [weak self] id, frame in self?.remember(frame, for: id) }
         places.start()
     }

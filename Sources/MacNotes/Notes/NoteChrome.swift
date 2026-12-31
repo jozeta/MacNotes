@@ -177,6 +177,7 @@ final class NoteContentView: NSView {
             resizeHandle.isHidden = isFolded
             bottomMargin?.constant = isFolded ? 0 : margin
             updateRibbon()
+            updateOffer()
         }
     }
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
@@ -336,8 +337,8 @@ final class NoteContentView: NSView {
     var offer: DateOffer? { didSet { if offer != oldValue { updateOffer() } } }
 
     private func updateOffer() {
-        offerButton.isHidden = offer == nil
-        guard let offer else { return }
+        offerButton.isHidden = offer == nil || isFolded
+        guard let offer, !isFolded else { return }
         let time = AlarmText.time(offer.date)
         offerButton.title = "Set Alarm: \(time)"
         offerButton.setAccessibilityLabel(offerButton.title)
