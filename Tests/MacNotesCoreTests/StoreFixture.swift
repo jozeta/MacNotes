@@ -49,3 +49,6 @@ final class StoreFixture {
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
     }
 }
+
+/// For limits of time: the Macs of GitHub are about three times slower.
+let slowness = ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 4

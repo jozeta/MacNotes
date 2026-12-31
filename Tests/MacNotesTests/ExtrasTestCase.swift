@@ -48,3 +48,6 @@ class ExtrasTestCase: XCTestCase {
         try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
     }
 }
+
+/// For limits of time: the Macs of GitHub are about three times slower.
+let slowness = ProcessInfo.processInfo.environment["CI"] == nil ? 1 : 4

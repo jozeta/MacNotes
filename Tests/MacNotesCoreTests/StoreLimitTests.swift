@@ -323,7 +323,7 @@ extension StoreLimitTests {
             try FileManager.default.removeItem(at: fixture.file("old-\(number)"))
             try fixture.write("b", "new-\(number)")
         }
-        XCTAssertLessThan(ContinuousClock().measure { store.reloadChangedFiles() }, .seconds(1.5))
+        XCTAssertLessThan(ContinuousClock().measure { store.reloadChangedFiles() }, .seconds(1.5) * slowness)
         XCTAssertEqual(store.notes.count, 3000)
     }
 

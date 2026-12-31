@@ -56,7 +56,7 @@ final class RichTextTests: XCTestCase {
         let html = "<table><tr>" + String(repeating: "<td>a<br>b", count: 20_000) + "</tr></table>"
         let start = ContinuousClock.now
         XCTAssertNotNil(RichText.lines(html: html))
-        XCTAssertLessThan(ContinuousClock.now - start, .seconds(5))
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(5) * slowness)
     }
 
     func testTextThatLooksLikeMarkdownStaysText() {

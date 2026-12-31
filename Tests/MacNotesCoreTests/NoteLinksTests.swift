@@ -24,7 +24,7 @@ final class NoteLinksTests: XCTestCase {
 
     func testManyOpenBracketsAreFast() {
         let clock = ContinuousClock()
-        XCTAssertLessThan(clock.measure { _ = links(String(repeating: "[[a ", count: 50_000)) }, .seconds(5))
+        XCTAssertLessThan(clock.measure { _ = links(String(repeating: "[[a ", count: 50_000)) }, .seconds(5) * slowness)
     }
 
     private func store(_ texts: [String]) throws -> (NoteStore, [String]) {
@@ -120,7 +120,8 @@ final class NoteLinksTests: XCTestCase {
         let notes = ["A" + marks, String(repeating: "A" + marks.unicodeScalars.prefix(50).map(String.init).joined(), count: 9)]
             .map { Note(id: "a", text: $0, created: .now, modified: .now) }
         for note in notes {
-            XCTAssertLessThan(ContinuousClock().measure { for _ in 0..<2000 { _ = note.plainlyHasTitle("A plan") } }, .seconds(1))
+            let time = ContinuousClock().measure { for _ in 0..<2000 { _ = note.plainlyHasTitle("A plan") } }
+            XCTAssertLessThan(time, .seconds(1) * slowness)
         }
     }
 

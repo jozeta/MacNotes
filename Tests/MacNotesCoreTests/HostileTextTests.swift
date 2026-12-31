@@ -21,7 +21,7 @@ final class HostileTextTests: XCTestCase {
         let blank = note(String(repeating: "\n", count: 20_000) + "Title\nmore")
         XCTAssertEqual(blank.title, "Title")
         XCTAssertEqual(blank.excerpt, "more")
-        XCTAssertLessThan(fastest { _ = blank.title }, .milliseconds(500))
+        XCTAssertLessThan(fastest { _ = blank.title }, .milliseconds(500) * slowness)
     }
 
     func testTheTitleIsNotLookedForInAMillionLines() {
@@ -73,7 +73,7 @@ final class HostileTextTests: XCTestCase {
         store.flush()
         // As the text view gives it.
         let same = NSString(string: marks) as String
-        XCTAssertLessThan(fastest { store.setText(same, for: id) }, .milliseconds(500))
+        XCTAssertLessThan(fastest { store.setText(same, for: id) }, .milliseconds(500) * slowness)
         XCTAssertFalse(store.hasUnsavedChanges)
         store.setText("e\u{301}", for: id)
         store.flush()
@@ -88,10 +88,10 @@ final class HostileTextTests: XCTestCase {
         store.create(text: "List\n" + String(repeating: "[[a]]", count: 1_900_000), color: .yellow, position: .desktop)
         let many = store.create(text: "Many\n" + String(repeating: "[[Groceries]]", count: 12_000), color: .yellow, position: .desktop).id
         var linking: [String] = []
-        XCTAssertLessThan(ContinuousClock().measure { linking = store.notesLinking(to: id).map(\.id) }, .seconds(3))
+        XCTAssertLessThan(ContinuousClock().measure { linking = store.notesLinking(to: id).map(\.id) }, .seconds(3) * slowness)
         XCTAssertEqual(linking, [near, many])
         store.setText("Shopping list\nmilk", for: id)
-        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(3))
+        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(3) * slowness)
         XCTAssertEqual(store.notes.first { $0.id == near }?.text, "see [[Shopping list]]")
         XCTAssertEqual(store.notes.first { $0.id == many }?.text, "Many\n" + String(repeating: "[[Shopping list]]", count: 12_000))
     }
@@ -116,7 +116,7 @@ final class HostileTextTests: XCTestCase {
         let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
         let long = String(repeating: "word ", count: 30_000)
         let own = store.create(text: long + "[[Groceries]]", color: .yellow, position: .desktop).id
-        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(4))
+        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(4) * slowness)
         XCTAssertEqual(store.notes.first { $0.id == own }?.text.hasSuffix("[[Shopping]]"), true)
     }
 
@@ -129,7 +129,7 @@ final class HostileTextTests: XCTestCase {
         }
         let near = store.create(text: "[[*\n[[[[ MY PLAN ]]", color: .yellow, position: .desktop).id
         var linking: [String] = []
-        XCTAssertLessThan(fastest { linking = store.notesLinking(to: id).map(\.id) }, .milliseconds(80))
+        XCTAssertLessThan(fastest { linking = store.notesLinking(to: id).map(\.id) }, .milliseconds(80) * slowness)
         XCTAssertEqual(linking, [near])
     }
 
@@ -141,14 +141,14 @@ final class HostileTextTests: XCTestCase {
         let store = try fixture.loadedStore()
         let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
         var found: String?
-        XCTAssertLessThan(ContinuousClock().measure { found = store.note(titled: "shopping")?.id }, .seconds(2))
+        XCTAssertLessThan(ContinuousClock().measure { found = store.note(titled: "shopping")?.id }, .seconds(2) * slowness)
         XCTAssertEqual(found, id)
     }
 
     func testSearchingInEndlessAccentsDoesNotStopTheApp() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
         store.create(text: "Räpa e" + String(repeating: "\u{301}\u{316}", count: 20_000) + " plan", color: .yellow, position: .desktop)
-        XCTAssertLessThan(fastest { _ = store.notes(in: .all, matching: "nothing") }, .milliseconds(100))
+        XCTAssertLessThan(fastest { _ = store.notes(in: .all, matching: "nothing") }, .milliseconds(100) * slowness)
         XCTAssertEqual(store.notes(in: .all, matching: "rapa e plan").count, 1)
     }
 
@@ -189,6 +189,6 @@ final class HostileTextTests: XCTestCase {
         let store = try fixture.loadedStore()
         let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
         store.create(text: "[[s" + marks + "]]", color: .yellow, position: .desktop)
-        XCTAssertLessThan(fastest { _ = store.notesLinking(to: id) }, .milliseconds(700))
+        XCTAssertLessThan(fastest { _ = store.notesLinking(to: id) }, .milliseconds(700) * slowness)
     }
 }

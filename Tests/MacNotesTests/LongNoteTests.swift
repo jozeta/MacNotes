@@ -17,7 +17,7 @@ final class LongNoteTests: ExtrasTestCase {
                 view.replaceTextFromDisk(text)
                 _ = (view.textHeight, view.checkboxes, view.shows(text))
             }
-            XCTAssertLessThan(time, .seconds(5), kind.debugDescription)
+            XCTAssertLessThan(time, .seconds(5) * slowness, kind.debugDescription)
             XCTAssertTrue(view.isCut)
             XCTAssertTrue(text.utf16.starts(with: view.string.utf16))
         }

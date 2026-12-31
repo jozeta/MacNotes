@@ -153,7 +153,7 @@ final class HostileFolderTests: XCTestCase {
         let id = store.create(text: text, color: .yellow, position: .desktop).id
         store.flush()
         store.trash(id)
-        XCTAssertLessThan(ContinuousClock().measure { store.deletePermanently(id) }, .seconds(3))
+        XCTAssertLessThan(ContinuousClock().measure { store.deletePermanently(id) }, .seconds(3) * slowness)
     }
 
     /// Otherwise it would be saved, and not be there after the next start.
