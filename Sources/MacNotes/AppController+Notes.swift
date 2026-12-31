@@ -46,8 +46,8 @@ extension AppController {
         guard new?.label != old?.label else { return scheduleSave() }
         // Its new label may put it in a group that is not shown, but the user is writing in it.
         visibility.open(id)
+        windows[id]?.stayInFront()
         changed()
-        if new?.position == .desktop, old?.position != .desktop { windows[id]?.giveKeyboardBack() }
     }
 
     /// Makes the note if there is none.

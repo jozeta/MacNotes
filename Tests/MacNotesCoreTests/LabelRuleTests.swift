@@ -81,6 +81,34 @@ final class LabelRuleTests: XCTestCase {
         }
     }
 
+    func testAnAlarmWhoseTimeHasComeIsNotLost() {
+        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
+        waiting.alarm = .in15Minutes
+        var note = note("- [ ] a")
+        note.setLabel(waiting, defaults: defaults, now: now)
+        let alarm = note.alarm
+        for text in ["- [x] a", "- [ ] a"] {
+            let old = note.text
+            note.text = text
+            note.textChanged(from: old, labels: labels + [waiting], defaults: defaults, now: now + 1000)
+        }
+        XCTAssertEqual(note.alarm, alarm, "nobody has dismissed it")
+    }
+
+    func testTheOldLabelComesBackWholeAlsoWhenTheOtherWasDeleted() {
+        urgent.traits = NoteTraits(color: RGB(hex: 0xFF0000), isPinned: true)
+        var note = note("- [ ] a")
+        note.setLabel(urgent, defaults: defaults, now: now)
+        write("- [x] a", in: &note)
+        note.labelWasDeleted(done, defaults: defaults)
+        XCTAssertEqual(note.color, .yellow)
+        note.text = "- [ ] a"
+        note.textChanged(from: "- [x] a", labels: [urgent], defaults: defaults, now: now)
+        XCTAssertEqual(note.label, "urgent")
+        XCTAssertEqual(note.color, RGB(hex: 0xFF0000))
+        XCTAssertTrue(note.isPinned)
+    }
+
     func testALabelThatWasDeletedSinceDoesNotComeBack() {
         urgent.traits = NoteTraits(isPinned: true)
         var note = note("- [ ] a")

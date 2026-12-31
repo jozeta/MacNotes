@@ -12,7 +12,8 @@ struct RuleLabel: Codable, Hashable, Sendable {
     /// Of the label before.
     let change: LabelChange?
     /// The properties of the note before and after it got the label. What differs now was changed since, and stays.
-    let old, new: NoteTraits
+    let old: NoteTraits
+    var new: NoteTraits
 }
 
 extension Note {
@@ -33,17 +34,17 @@ extension Note {
             setLabel(label, replacing: current, defaults: defaults, now: now)
             ruleLabel = RuleLabel(given: label.id, before: old.id, change: old.change, old: old.traits, new: traits)
         } else if let rule = ruleLabel, rule.given == self.label {
-            takeBack(rule, now: now)
+            takeBack(rule)
             // The label from before may have been deleted since.
             if let id = rule.before, !labels.contains(where: { $0.id == id }) { setLabel(nil, defaults: defaults, now: now) }
         }
     }
 
-    private var traits: NoteTraits {
+    var traits: NoteTraits {
         NoteTraits(position: chosenPosition, color: color, group: group, isPinned: isPinned, isFolded: isFolded)
     }
 
-    private mutating func takeBack(_ rule: RuleLabel, now: Date) {
+    private mutating func takeBack(_ rule: RuleLabel) {
         let (old, new, current) = (rule.old, rule.new, traits)
         if old.position != new.position, current.position == new.position, let position = old.position { place(position) }
         if current.color == new.color, let color = old.color { self.color = color }
@@ -51,9 +52,9 @@ extension Note {
         if current.isPinned == new.isPinned, let isPinned = old.isPinned { self.isPinned = isPinned }
         if current.isFolded == new.isFolded, let isFolded = old.isFolded { self.isFolded = isFolded }
         if let set = labelChange?.alarm, set == alarm, snoozedUntil == nil, alarmRepeat == nil { setAlarm(nil) }
-        // The alarm of the label before went with it. It comes back at its own time, not counted from now.
+        // The alarm of the label before went with it. It comes back at its own time, and rings if that has passed.
         var change = rule.change
-        if let set = change?.alarm, alarm == nil, set > now { setAlarm(set) } else if change?.alarm != alarm { change?.alarm = nil }
+        if let set = change?.alarm, alarm == nil { setAlarm(set) } else if change?.alarm != alarm { change?.alarm = nil }
         (label, labelChange, ruleLabel) = (rule.before, change, nil)
     }
 

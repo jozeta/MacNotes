@@ -94,21 +94,24 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertNil(saved(note).label)
     }
 
-    func testALabelByItselfGivesTheKeyboardBackLikeOneFromTheMenu() throws {
+    func testANoteStaysInFrontWhileItIsUsedWhenItsLabelPutsItOnTheDesktop() async throws {
         preferences.labels[4].traits = NoteTraits(position: .desktop)
         preferences.setTrigger(.allTicked, of: "done")
         let note = try note("- [ ] a") { $0.position = .onTop }
         note.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-        // A window gives the keyboard back when it is taken off the screen for a moment.
-        let leavesTheScreen = expectation(description: "leaves the screen")
+        var leftTheScreen = false
         let observation = note.panel.observe(\.isVisible, options: .new) { _, change in
-            if change.newValue == false { leavesTheScreen.fulfill() }
+            if change.newValue == false { leftTheScreen = true }
         }
         try editor(note).toggleCheckbox(at: 0)
         XCTAssertEqual(saved(note).position, .desktop)
-        wait(for: [leavesTheScreen], timeout: 1)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(note.panel.level, .floating, "typing must not go on out of sight")
+        XCTAssertFalse(leftTheScreen, "nor go to another app")
         observation.invalidate()
-        XCTAssertTrue(note.panel.isVisible)
+        note.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertLessThan(note.panel.level.rawValue, NSWindow.Level.normal.rawValue)
     }
 
     func testALabelWithADeletedGroupLeavesTheGroupAlone() throws {

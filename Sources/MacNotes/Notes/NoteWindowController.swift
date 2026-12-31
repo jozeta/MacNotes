@@ -90,6 +90,9 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         panel.makeFirstResponder(textView)
     }
 
+    /// Until it is left, also if a label that it gets by itself puts it on the desktop.
+    func stayInFront() { if isEdited { isInFront = true } }
+
     /// Also while its alarm is chosen or the colour panel is open for it.
     var isInUse: Bool {
         isEdited || alarmPopover?.isShown == true || (controller.colorNoteID == id && NSColorPanel.shared.isVisible)

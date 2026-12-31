@@ -91,8 +91,18 @@ extension Note {
     /// Its label was deleted. Done only once: the note still knows which label it was, in case that is restored.
     public mutating func labelWasDeleted(_ label: NoteLabel, defaults: NoteTraits) {
         guard labelChange?.isTakenBack != true else { return }
+        let old = traits
         takeBack(labelChange, of: label, defaults: defaults)
         labelChange = LabelChange(isTakenBack: true)
+        // These values are not the user's either: they give way when the label from before comes back.
+        guard var rule = ruleLabel else { return }
+        let now = traits
+        if old.position == rule.new.position { rule.new.position = now.position }
+        if old.color == rule.new.color { rule.new.color = now.color }
+        if old.group == rule.new.group { rule.new.group = now.group }
+        if old.isPinned == rule.new.isPinned { rule.new.isPinned = now.isPinned }
+        if old.isFolded == rule.new.isFolded { rule.new.isFolded = now.isFolded }
+        ruleLabel = rule
     }
 
     /// Its label exists. It may have been deleted before.
