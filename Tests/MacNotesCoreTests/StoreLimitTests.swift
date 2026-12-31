@@ -182,7 +182,11 @@ final class StoreLimitTests: XCTestCase {
         XCTAssertEqual(store.notes.first { $0.id == "Shopping" }?.color, pink)
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.file(id).path))
     }
+}
 
+// MARK: Whose the notes are
+
+extension StoreLimitTests {
     func testWithoutALibraryAllNotesAreTheUsers() throws {
         let fixture = StoreFixture(self)
         for number in 0..<10 { try fixture.write("text", "note-\(number)") }
