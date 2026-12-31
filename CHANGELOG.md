@@ -7,7 +7,7 @@ All notable changes to MacNotes are listed here, newest first.
 ## 0.5.0 (2026-12-31)
 
 - A label can be given by itself: when every box in a note is ticked, or when its alarm rings. Choose it with the sliders next to a
-  label in Settings → Labels. When a box is cleared again, the label from before comes back.
+  label in Settings → Labels. When a box is cleared again, the label from before comes back. An alarm that the note has stays.
 - A date in the line you are writing shows a button that sets an alarm for it. Can be turned off in Settings → General.
 - Lock Note in the ⋯ menu: the text cannot be changed, but its boxes can be ticked.
 - Groups are your own: add, rename and delete them in Settings → Groups. Notes in Work and Home stay there.

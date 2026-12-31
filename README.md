@@ -177,6 +177,7 @@ Open them from the menu bar icon → **Settings…**
   what the label sets.
 - **Let a note get a label by itself:** in **Settings → Labels**, click the sliders next to a label and choose when under **Given by
   itself**. If you clear a box again, the note gets the label back that it had before. A label you choose yourself stays.
+  An alarm that the note already has stays too, so ticking the last box never costs you a reminder.
 - **Set an alarm from the text:** write a date, such as "tomorrow 14:00" or "på fredag kl. 9.30", and click **Set Alarm** at the bottom
   of the note. It is also first in **⋯ → Label → Set Alarm**. Without a time it is 09:00. Nothing is set until you click.
 - **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note

@@ -62,80 +62,53 @@ final class LabelRuleTests: XCTestCase {
         XCTAssertEqual(changed.color, RGB(hex: 0xFF0000), "changed since")
     }
 
-    func testClearingABoxStartsNoNewAlarm() {
-        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
-        waiting.alarm = .in15Minutes
-        let all = labels + [waiting]
-        for isDismissed in [true, false] {
-            var note = note("- [ ] a")
-            note.setLabel(waiting, defaults: defaults, now: now)
-            let alarm = note.alarm
-            if isDismissed { note.setAlarm(nil) }
-            for text in ["- [x] a", "- [ ] a"] {
-                let old = note.text
-                note.text = text
-                note.textChanged(from: old, labels: all, defaults: defaults, now: now + 60)
-            }
-            XCTAssertEqual(note.label, "waiting")
-            XCTAssertEqual(note.alarm, isDismissed ? nil : alarm)
-        }
-    }
-
-    func testAnAlarmWhoseTimeHasComeIsNotLost() {
+    /// The alarm of a note that Waiting gave one in 15 minutes: after its box is ticked, and after that is cleared again.
+    private func alarms(
+        at time: Double = 60, before: (inout Note) -> Void = { _ in }, between: (inout Note) -> Void = { _ in }
+    ) -> [Date?] {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes
         var note = note("- [ ] a")
         note.setLabel(waiting, defaults: defaults, now: now)
-        let alarm = note.alarm
+        before(&note)
+        var alarms: [Date?] = []
         for text in ["- [x] a", "- [ ] a"] {
             let old = note.text
             note.text = text
-            note.textChanged(from: old, labels: labels + [waiting], defaults: defaults, now: now + 1000)
-        }
-        XCTAssertEqual(note.alarm, alarm, "nobody has dismissed it")
-    }
-
-    /// A note that Waiting gave an alarm, ticked after `first` seconds and cleared after `second`.
-    private func alarm(first: Double, second: Double, meanwhile: (inout Note) -> Void = { _ in }) -> Date? {
-        var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
-        waiting.alarm = .in15Minutes
-        var note = note("- [ ] a")
-        note.setLabel(waiting, defaults: defaults, now: now)
-        if first > 900 { note.snoozedUntil = now + first + 600 }
-        for (text, time) in [("- [x] a", first), ("- [ ] a", second)] {
-            let old = note.text
-            note.text = text
             note.textChanged(from: old, labels: labels + [waiting], defaults: defaults, now: now + time)
-            if time == first { meanwhile(&note) }
+            alarms.append(note.alarm)
+            if alarms.count == 1 { between(&note) }
         }
-        return note.alarm
+        XCTAssertEqual(note.label, "waiting")
+        return alarms
     }
 
-    func testAnAlarmComesBackOnlyWhenItIsStillWanted() {
-        XCTAssertEqual(alarm(first: 300, second: 600), now + 900)
-        XCTAssertNil(alarm(first: 300, second: 86400), "it would ring at once, long after its time")
-        XCTAssertNil(alarm(first: 1000, second: 1010) { $0.setNextRepeat(after: now + 1005) }, "it was dismissed")
-        XCTAssertEqual(alarm(first: 600, second: 1020), now + 900, "two minutes late, and it has never rung")
-        XCTAssertEqual(alarm(first: 300, second: 400) {
-            $0.setAlarm(now + 350)
-            $0.setNextRepeat(after: now + 360)
-        }, now + 900, "another alarm was dismissed")
+    func testTickingAndClearingLeaveTheAlarmAlone() {
+        let alarm = now + 900
+        XCTAssertEqual(alarms(), [alarm, alarm])
+        XCTAssertEqual(alarms(at: 90000), [alarm, alarm], "it rings on until it is dismissed")
+        done.alarm = .in1Hour
+        XCTAssertEqual(alarms(), [alarm, alarm], "the alarm it has goes first")
     }
 
-    func testAnAlarmComesBackAlsoWhenTheOtherLabelHadOneAndWasDeleted() {
+    func testAnAlarmThatWasEndedDoesNotComeBack() {
+        XCTAssertEqual(alarms(before: { $0.setAlarm(nil) }), [nil, nil])
+        XCTAssertEqual(alarms(between: { $0.setAlarm(nil) }), [now + 900, nil])
+        XCTAssertEqual(alarms(before: { $0.alarmRepeat = .daily }, between: { $0.setAlarm(nil) }), [now + 900, nil])
+        done.alarm = .in1Hour
+        XCTAssertEqual(alarms(before: { $0.setAlarm(nil) }), [now + 3660, nil], "the one of Done goes with it")
+    }
+
+    func testTheAlarmStillBelongsToTheOldLabel() {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes
-        done.alarm = .in1Hour
         var note = note("- [ ] a")
         note.setLabel(waiting, defaults: defaults, now: now)
-        note.text = "- [x] a"
-        note.textChanged(from: "- [ ] a", labels: [done, waiting], defaults: defaults, now: now + 60)
-        XCTAssertEqual(note.alarm, now + 3660)
-        note.labelWasDeleted(done, defaults: defaults)
+        write("- [x] a", in: &note)
         note.text = "- [ ] a"
-        note.textChanged(from: "- [x] a", labels: [waiting], defaults: defaults, now: now + 120)
-        XCTAssertEqual(note.label, "waiting")
-        XCTAssertEqual(note.alarm, now + 900)
+        note.textChanged(from: "- [x] a", labels: labels + [waiting], defaults: defaults, now: now)
+        note.setLabel(nil, replacing: waiting, defaults: defaults, now: now)
+        XCTAssertNil(note.alarm)
     }
 
     func testTheOldLabelComesBackWholeAlsoWhenTheOtherWasDeleted() {
