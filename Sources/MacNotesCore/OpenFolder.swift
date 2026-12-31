@@ -109,12 +109,13 @@ final class OpenFolder {
     }
 
     /// Fails if there is something with the new name.
-    func move(_ name: String, to new: String) throws {
-        if renameatx_np(descriptor, name, descriptor, new, UInt32(RENAME_EXCL)) == 0 { return }
+    func move(_ name: String, to new: String, in other: OpenFolder? = nil) throws {
+        let other = other ?? self
+        if renameatx_np(descriptor, name, other.descriptor, new, UInt32(RENAME_EXCL)) == 0 { return }
         // Not every disk can do it in one step.
         guard errno == ENOTSUP else { throw error(name) }
-        guard try stamp(new) == nil else { throw CocoaError(.fileWriteFileExists) }
-        guard renameat(descriptor, name, descriptor, new) == 0 else { throw error(name) }
+        guard try other.stamp(new) == nil else { throw CocoaError(.fileWriteFileExists) }
+        guard renameat(descriptor, name, other.descriptor, new) == 0 else { throw error(name) }
     }
 
     func remove(_ name: String) throws {
@@ -128,6 +129,7 @@ final class OpenFolder {
 struct FileStamp: Hashable {
     let isFile, isHidden: Bool
     let permissions: mode_t
+    let size: Int
     let created, modified: Date
     private let numbers: [Int]
 
@@ -136,6 +138,7 @@ struct FileStamp: Hashable {
         isFile = info.st_mode & S_IFMT == S_IFREG
         isHidden = info.st_flags & UInt32(UF_HIDDEN) != 0
         permissions = info.st_mode & 0o777
+        size = Int(info.st_size)
         created = date(info.st_birthtimespec)
         modified = date(info.st_mtimespec)
         // The last change of the file itself cannot be set by an app.

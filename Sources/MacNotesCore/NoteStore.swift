@@ -16,7 +16,9 @@ public final class NoteStore {
     @ObservationIgnored private var unsavedTexts: Set<String> = []
     @ObservationIgnored private var libraryIsUnsaved = false
     /// What each file held when it was last read or written. Anything else in it was put there by another app.
-    @ObservationIgnored var knownContents: [String: Data] = [:]
+    /// Only a hash of it, or every note would be in memory twice.
+    @ObservationIgnored var knownHashes: [String: String] = [:]
+    @ObservationIgnored var limits = StoreLimits()
     /// What each file looked like when it was last read, so that one that did not change is not read again.
     @ObservationIgnored private var readStamps: [String: FileStamp] = [:]
     /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
@@ -29,7 +31,7 @@ public final class NoteStore {
     @ObservationIgnored public var labelRules: () -> (labels: [NoteLabel], defaults: NoteTraits) = { ([], NoteTraits()) }
 
     var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
-    private var libraryURL: URL { folder.appending(path: "library.json", directoryHint: .notDirectory) }
+    var libraryURL: URL { folder.appending(path: "library.json", directoryHint: .notDirectory) }
 
     public init(folder: URL, now: @escaping () -> Date = Date.init) {
         self.folder = folder
@@ -47,10 +49,12 @@ public final class NoteStore {
     public func load() throws {
         precondition(!isLoaded, "Use reloadChangedFiles() after the first load")
         let notesFolder = try openNotesIfPresent()
-        let files = try textFiles(in: notesFolder)
+        let allFiles = try textFiles(in: notesFolder)
         var entries: [String: LibraryFile.Entry] = [:]
         var loadedNotices: [StoreNotice] = []
-        if let data = try contentsIfPresent(of: libraryURL) {
+        let (data, isTooLarge) = try readLibrary()
+        if isTooLarge { loadedNotices.append(.libraryReset) }
+        if let data {
             let library = try? LibraryFile(data: data)
             for entry in library?.entries ?? [] { entries[entry.id] = entry }
             if library?.isDamaged != false {
@@ -61,7 +65,13 @@ public final class NoteStore {
         let folderIsMissing = !entries.isEmpty && notesFolder == nil
         unreadableEntries = folderIsMissing ? Array(entries.values) : []
         if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
-        (notes, knownContents) = ([], [:])
+        let (files, leftOut) = readable(allFiles, known: Set(entries.keys))
+        if leftOut > 0 {
+            loadedNotices.append(.tooManyFiles(leftOut))
+            let read = Set(files.map(\.id))
+            unreadableEntries += allFiles.compactMap { read.contains($0.id) ? nil : entries[$0.id] }
+        }
+        (notes, knownHashes) = ([], [:])
         for file in files {
             let id = file.id
             let data = try? notesFolder?.read(file.name, limit: NoteFile.maximumSize)
@@ -72,32 +82,19 @@ public final class NoteStore {
                 if let entry = entries[id] { unreadableEntries.append(entry) }
                 continue
             }
-            notes.append(self.note(entries[id], id: id, text: text, data: data, file: file))
-            knownContents[id] = data
+            let hash = LibraryFile.hash(data)
+            notes.append(self.note(entries[id], id: id, text: text, hash: hash, file: file))
+            knownHashes[id] = hash
         }
-        filesWereMissing = !Set(entries.keys).isSubset(of: files.map(\.id))
+        filesWereMissing = !Set(entries.keys).isSubset(of: allFiles.map(\.id))
         notices = loadedNotices
         (unsavedTexts, libraryIsUnsaved) = ([], loadedNotices.contains(.libraryReset) || loadedNotices.contains(.libraryDamaged))
         isLoaded = true
     }
 
-    private func contentsIfPresent(of url: URL) throws -> Data? {
-        do {
-            return try NoteFile.read(url, limit: 100_000_000)
-        } catch CocoaError.fileReadNoSuchFile {
-            return nil
-        }
-    }
-
-    /// The original stays until the next save replaces it: what could be read is only in memory until then.
-    private func copyLibraryAside(_ data: Data) throws {
-        let copy = folder.appending(path: "library-unreadable-\(Self.day(now()))-\(Self.randomPart()).json")
-        try data.write(to: copy, options: .withoutOverwriting)
-    }
-
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
-    private func note(_ entry: LibraryFile.Entry?, id: String, text: String, data: Data, file: TextFile) -> Note {
-        if let entry { return entry.note(text: text, data: data, fileDate: file.stamp.modified) }
+    private func note(_ entry: LibraryFile.Entry?, id: String, text: String, hash: String, file: TextFile) -> Note {
+        if let entry { return entry.note(text: text, hash: hash, fileDate: file.stamp.modified) }
         return Note(id: id, text: text, created: file.stamp.created, modified: file.stamp.modified, state: .hidden)
     }
 
@@ -106,30 +103,34 @@ public final class NoteStore {
     public func reloadChangedFiles() {
         // Without a folder all files are gone. With a link in its place nothing is known.
         guard isLoaded, case .success(let folder) = Result(catching: openNotesIfPresent),
-              let files = try? textFiles(in: folder) else { return }
-        for id in followRenames(files, in: folder) {
-            (knownContents[id], readStamps[id]) = (nil, nil)
+              let allFiles = try? textFiles(in: folder) else { return }
+        let (files, leftOut) = readable(allFiles, known: Set(notes.map(\.id) + unreadableEntries.map(\.id)))
+        notices.removeAll { if case .tooManyFiles = $0 { true } else { false } }
+        if leftOut > 0 { notices.append(.tooManyFiles(leftOut)) }
+        for id in followRenames(files, present: Set(allFiles.map(\.id)), in: folder) {
+            (knownHashes[id], readStamps[id]) = (nil, nil)
             unsavedTexts.insert(id)
         }
         for file in files {
             let id = file.id
             guard !unsavedTexts.contains(id), readStamps[id] != file.stamp, let data = read(file, in: folder) else { continue }
             readStamps[id] = file.stamp
-            guard data != knownContents[id] else { continue }
+            let hash = LibraryFile.hash(data)
+            guard hash != knownHashes[id] else { continue }
             guard let text = String(data: data, encoding: .utf8) else {
                 report(.unreadableFile(file.name))
                 continue
             }
             notices.removeAll { $0 == .unreadableFile(file.name) }
-            knownContents[id] = data
+            knownHashes[id] = hash
             if let index = index(of: id) {
-                guard notes[index].text != text else { continue }
+                guard !notes[index].text.isWritten(like: text) else { continue }
                 changeText(at: index, to: text)
                 notes[index].modified = now()
             } else {
                 let entry = unreadableEntries.first { $0.id == id }
                 unreadableEntries.removeAll { $0.id == id }
-                notes.append(self.note(entry, id: id, text: text, data: data, file: file))
+                notes.append(self.note(entry, id: id, text: text, hash: hash, file: file))
             }
             libraryIsUnsaved = true
         }
@@ -147,16 +148,15 @@ public final class NoteStore {
     }
 
     /// Finds notes whose file was renamed, and returns the ids of those whose file is really gone.
-    private func followRenames(_ files: [TextFile], in folder: OpenFolder?) -> [String] {
-        let present = Set(files.map(\.id))
-        var missing = notes.map(\.id).filter { knownContents[$0] != nil && !present.contains($0) }
+    private func followRenames(_ files: [TextFile], present: Set<String>, in folder: OpenFolder?) -> [String] {
+        var missing = notes.map(\.id).filter { knownHashes[$0] != nil && !present.contains($0) }
         for file in files where !missing.isEmpty {
             let id = file.id
             guard index(of: id) == nil, let data = try? folder?.read(file.name, limit: NoteFile.maximumSize),
-                  let old = missing.first(where: { knownContents[$0] == data || $0.lowercased() == id.lowercased() }),
+                  let old = missing.first(where: { [hash = LibraryFile.hash(data)] in knownHashes[$0] == hash || $0.lowercased() == id.lowercased() }),
                   let index = index(of: old) else { continue }
             notes[index].id = id
-            knownContents[id] = knownContents.removeValue(forKey: old)
+            knownHashes[id] = knownHashes.removeValue(forKey: old)
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.removeAll { $0 == old }
             libraryIsUnsaved = true
@@ -182,7 +182,7 @@ public final class NoteStore {
     }
 
     public func setText(_ text: String, for id: String, keepingDate: Bool = false) {
-        guard let index = index(of: id), notes[index].text != text else { return }
+        guard let index = index(of: id), !notes[index].text.isWritten(like: text) else { return }
         changeText(at: index, to: text)
         if !keepingDate { notes[index].modified = now() }
         unsavedTexts.insert(id)
@@ -241,10 +241,7 @@ public final class NoteStore {
         }
         guard libraryIsUnsaved else { return }
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let library = LibraryFile(
-                entries: notes.map { LibraryFile.Entry($0, savedText: knownContents[$0.id]) } + unreadableEntries)
-            try library.data().write(to: libraryURL, options: .atomic)
+            try writeLibrary(notes.map { LibraryFile.Entry($0, textHash: knownHashes[$0.id]) } + unreadableEntries)
             libraryIsUnsaved = false
         } catch {
             notices.append(.librarySaveFailed(message: error.localizedDescription))
@@ -260,7 +257,7 @@ public final class NoteStore {
             try setAside(outside, of: notes[index], in: folder)
         }
         try folder.write(data, to: id + ".md")
-        knownContents[id] = data
+        knownHashes[id] = LibraryFile.hash(data)
     }
 
     /// What another app wrote since we last read or wrote the file. Throws if there is something that cannot be read,
@@ -270,7 +267,7 @@ public final class NoteStore {
         guard stamp.isFile else { return OutsideVersion(data: nil) }
         do {
             let data = try folder.read(id + ".md", limit: NoteFile.maximumSize)
-            return data == knownContents[id] ? nil : OutsideVersion(data: data)
+            return LibraryFile.hash(data) == knownHashes[id] ? nil : OutsideVersion(data: data)
         } catch CocoaError.fileReadNoSuchFile {
             return nil
         } catch CocoaError.fileReadTooLarge {
@@ -283,7 +280,7 @@ public final class NoteStore {
     private func setAside(_ outside: OutsideVersion, of note: Note, in folder: OpenFolder) throws {
         let id = newID(now())
         try folder.move(note.id + ".md", to: id + ".md")
-        knownContents[note.id] = nil
+        knownHashes[note.id] = nil
         notices.removeAll { $0 == .unreadableFile(note.id + ".md") }
         guard let text = outside.text else {
             report(.unreadableFile(id + ".md"))
@@ -292,7 +289,7 @@ public final class NoteStore {
         // It does not follow the app of the note.
         notes.append(Note(
             id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.chosenPosition, color: note.color))
-        knownContents[id] = outside.data
+        knownHashes[id] = outside.data.map(LibraryFile.hash)
         libraryIsUnsaved = true
     }
 }
@@ -327,7 +324,7 @@ extension NoteStore {
             guard let text = outside.text else { return }
             notes[index].text = text
             notes[index].modified = now()
-            knownContents[id] = outside.data
+            knownHashes[id] = outside.data.map(LibraryFile.hash)
             unsavedTexts.remove(id)
         } catch {
             // The file cannot be read, so it may hold something: keep the note.
@@ -389,7 +386,7 @@ extension NoteStore {
         let text = notes.first { $0.id == id }?.text ?? ""
         notes.removeAll { $0.id == id }
         unsavedTexts.remove(id)
-        (knownContents[id], readStamps[id]) = (nil, nil)
+        (knownHashes[id], readStamps[id]) = (nil, nil)
         libraryIsUnsaved = true
         if allNotesAreHere { removeImages(onlyIn: text) }
     }

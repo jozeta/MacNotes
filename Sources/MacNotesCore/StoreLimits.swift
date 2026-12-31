@@ -1,0 +1,74 @@
+import Foundation
+
+/// What is read at most. Another app can put any number of files in the notes folder, and all of them would be read again at every start.
+struct StoreLimits {
+    /// Of the notes together.
+    var files = 20_000
+    var bytes = 200_000_000
+    /// Of library.json. More than all the notes that are allowed need, with the longest names.
+    var library = 100_000_000
+}
+
+extension NoteStore {
+    /// The files to read, and how many are left out. Files that no note belongs to yet only get half of the room, so that there is
+    /// always some for the user's own notes. Of each kind the smallest come first.
+    func readable(_ files: [TextFile], known: Set<String>) -> (files: [TextFile], leftOut: Int) {
+        var chosen: Set<String> = [], bytes = 0
+        func choose(_ files: [TextFile], _ mostFiles: Int, _ mostBytes: Int) {
+            for file in files.sorted(by: { $0.stamp.size < $1.stamp.size }) {
+                // One that is too large by itself is not read, but reported.
+                let size = file.stamp.size > NoteFile.maximumSize ? 0 : file.stamp.size
+                guard chosen.count < mostFiles, bytes + size <= mostBytes else { continue }
+                chosen.insert(file.id)
+                bytes += size
+            }
+        }
+        choose(files.filter { known.contains($0.id) }, limits.files, limits.bytes)
+        choose(files.filter { !known.contains($0.id) }, limits.files / 2, limits.bytes / 2)
+        return (files.filter { chosen.contains($0.id) }, files.count - chosen.count)
+    }
+
+    // MARK: library.json
+
+    /// nil if there is none, or if it is too large to read. That one is set aside, or the app would never start again.
+    func readLibrary() throws -> (data: Data?, isTooLarge: Bool) {
+        do {
+            return (try NoteFile.read(libraryURL, limit: limits.library), false)
+        } catch CocoaError.fileReadNoSuchFile {
+            return (nil, false)
+        } catch CocoaError.fileReadTooLarge {
+            try FileManager.default.moveItem(at: libraryURL, to: unreadableLibrary)
+            return (nil, true)
+        }
+    }
+
+    /// The original stays until the next save replaces it: what could be read is only in memory until then.
+    func copyLibraryAside(_ data: Data) throws { try data.write(to: unreadableLibrary, options: .withoutOverwriting) }
+
+    private var unreadableLibrary: URL {
+        folder.appending(path: "library-unreadable-\(Self.day(currentDate))-\(Self.randomPart()).json")
+    }
+
+    func writeLibrary(_ entries: [LibraryFile.Entry]) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = try LibraryFile(entries: entries).data()
+        guard data.count <= limits.library else { throw LibraryTooLarge() }
+        try data.write(to: libraryURL, options: .atomic)
+    }
+}
+
+private struct LibraryTooLarge: LocalizedError {
+    var errorDescription: String? { "There are too many notes. Delete the ones you do not need." }
+}
+
+extension String {
+    /// Unlike ==, which takes "é" written in two ways for the same, and can take minutes when a letter has very many accents.
+    public func isWritten(like other: String) -> Bool {
+        var one = self, two = other
+        return one.withUTF8 { first in
+            two.withUTF8 { second in
+                first.count == second.count && (first.isEmpty || memcmp(first.baseAddress, second.baseAddress, first.count) == 0)
+            }
+        }
+    }
+}

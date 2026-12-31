@@ -24,9 +24,10 @@ extension NoteStore {
 
     public func notesLinking(to id: String) -> [Note] {
         guard let title = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: title)?.id == id else { return [] }
-        return notes.filter { note in
+        let linking = Set(notesToSearch().filter { note in
             note.id != id && !note.isTrashed && Self.links(in: note.text).contains { Self.isSame($0.title, title) }
-        }
+        }.map(\.id))
+        return notes.filter { linking.contains($0.id) }
     }
 
     /// Lets the links to a note follow its new title. They stay as they are if they would lead to another note, or if the
@@ -34,14 +35,33 @@ extension NoteStore {
     public func titleChanged(of id: String, from old: String) {
         guard let new = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: old) == nil, note(titled: new)?.id == id,
               new.utf16.count <= MarkdownStyler.longestNoteLink, Self.links(in: "[[\(new)]]").map(\.title) == [new] else { return }
-        for note in notes {
-            let text = NSMutableString(string: note.text)
-            for link in Self.links(in: note.text).reversed() where Self.isSame(link.title, old) {
-                text.replaceCharacters(in: link.range, with: new)
+        for note in notesToSearch() {
+            // In one go: each change in a long text moves all that comes after it.
+            let written = note.text as NSString, text = NSMutableString()
+            var position = 0
+            for link in Self.links(in: note.text) where Self.isSame(link.title, old) {
+                text.append(written.substring(with: NSRange(position..<link.range.location)))
+                text.append(new)
+                position = NSMaxRange(link.range)
             }
+            guard position > 0 else { continue }
+            text.append(written.substring(from: position))
+            let result = text as String
+            // One that becomes too large could not be saved.
+            guard result.utf8.count <= NoteFile.maximumSize else { continue }
             // It is not a change by the user, so the order in the library stays.
-            setText(text as String, for: note.id, keepingDate: true)
+            setText(result, for: note.id, keepingDate: true)
         }
+    }
+
+    /// The notes with links, the short ones first, up to 2 million characters in all. Reading more would stop the app for a while.
+    private func notesToSearch() -> [Note] {
+        var left = 2_000_000
+        return notes.filter { $0.text.contains("[[") }.map { ($0, $0.text.utf16.count) }.sorted { $0.1 < $1.1 }.prefix { _, length in
+            left -= length
+            return left >= 0
+        }
+        .map(\.0)
     }
 
     private struct Link { let title: String, range: NSRange }
@@ -49,7 +69,10 @@ extension NoteStore {
     private static func links(in text: String) -> [Link] {
         guard text.contains("[[") else { return [] }
         return MarkdownStyler.spans(in: text).compactMap { span in
-            if case .noteLink(let title) = span.kind { Link(title: Note.plain(title), range: span.range) } else { nil }
+            guard case .noteLink(let title) = span.kind else { return nil }
+            // Most have no symbols, and need not be read once more.
+            let hasSymbols = title.utf8.contains { !(48...57).contains($0) && !(65...90).contains($0 & 0xDF) && $0 != 32 && $0 < 128 }
+            return Link(title: hasSymbols || title.first?.isNumber == true ? Note.plain(title) : title, range: span.range)
         }
         .sorted { $0.range.location < $1.range.location }
     }

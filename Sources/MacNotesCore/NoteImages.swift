@@ -107,7 +107,7 @@ extension NoteStore {
     /// not downloaded yet have names like ".a.md.icloud".
     var allNotesAreHere: Bool {
         guard notices.isEmpty, unreadableEntries.isEmpty, !filesWereMissing, let names = try? openNotes().names() else { return false }
-        return names.filter { $0.contains(".md") }.allSatisfy { name in knownContents[String(name.dropLast(3))] != nil }
+        return names.filter { $0.contains(".md") }.allSatisfy { name in knownHashes[String(name.dropLast(3))] != nil }
     }
 
     /// The images of the app that notes mention, in small letters: most disks do not tell capital letters apart.
@@ -127,18 +127,31 @@ extension NoteStore {
     public func removeUnusedImages() {
         guard allNotesAreHere, let folder = try? openNotes().folder(NoteImages.folderName), let names = try? folder.names() else { return }
         let used = usedImages()
+        var unused: [String] = []
         for name in names {
             let path = "\(NoteImages.folderName)/\(name)", file = imagesFolder.appending(path: name)
             // A copied or synced file keeps its old dates, but not the one of when it came into the folder.
             let values = try? file.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey])
             let dates = [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap(\.self)
             guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400,
-                  !used.contains(path.lowercased()),
-                  // The Trash only takes a path. Nothing is lost if it leads elsewhere all the same: the file can be put back.
-                  (try? openNotes().folder(NoteImages.folderName).isStill(at: imagesFolder)) == true, folder.isStill(at: imagesFolder)
-            else { continue }
-            try? discardFile(file)
+                  !used.contains(path.lowercased()), folder.isStill(at: imagesFolder) else { continue }
+            unused.append(name)
         }
+        trash(unused, from: folder)
+    }
+
+    /// The Trash only takes a path. In the notes folder another app could change where it leads, so the images are moved out first.
+    private func trash(_ images: [String], from folder: OpenFolder) {
+        let away = self.folder.appending(path: "Unused Images", directoryHint: .isDirectory)
+        if !images.isEmpty { mkdir(away.path, 0o700) }
+        // Also what is still there from the last time.
+        guard let unused = try? OpenFolder(away) else { return }
+        for name in images { try? folder.move(name, to: name, in: unused) }
+        for name in (try? unused.names()) ?? [] where NoteImages.isOwn("\(NoteImages.folderName)/\(name)") {
+            try? discardFile(away.appending(path: name))
+        }
+        // Only if it is empty.
+        rmdir(away.path)
     }
 
     /// Deletes the images of a deleted note that no other note uses. The user's own images stay.

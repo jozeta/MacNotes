@@ -157,6 +157,10 @@ final class LibraryModel {
             "Some colours, positions, labels or alarms could not be read and were reset. The rest of your notes and all texts are intact."
         case .unreadableFile(let name):
             "“\(name)” could not be read as text or is larger than 10 MB, so it is not shown here. It has not been changed."
+        case .tooManyFiles(1):
+            "1 file in your notes folder is not shown here, because the folder holds too much. It has not been changed."
+        case .tooManyFiles(let count):
+            "\(count) files in your notes folder are not shown here, because the folder holds too much. They have not been changed."
         case .librarySaveFailed(let message): "Colours, positions and alarms could not be saved: \(message)"
         case .deleteFailed(_, let message): "A note could not be deleted: \(message)"
         case .notesFolderMissing:

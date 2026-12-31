@@ -37,6 +37,8 @@ struct LibraryFile: Codable {
         self = try JSONDecoder().decode(LibraryFile.self, from: data)
     }
 
+    static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
+
     func data() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -124,7 +126,7 @@ struct LibraryEntry: Codable {
         self.isDamaged = isDamaged
     }
 
-    init(_ note: Note, savedText: Data?) {
+    init(_ note: Note, textHash: String?) {
         id = note.id
         created = note.created
         modified = note.modified
@@ -148,12 +150,12 @@ struct LibraryEntry: Codable {
         isLocked = note.isLocked ? true : nil
         isTransparent = note.isTransparent ? true : nil
         desktop = note.desktop
-        textHash = savedText.map(Self.hash)
+        self.textHash = textHash
     }
 
     /// `fileDate` is when the file was changed; it counts if the text is not the one we saved.
-    func note(text: String, data: Data, fileDate: Date?) -> Note {
-        let changedOutside = textHash.map { $0 != Self.hash(data) } ?? false
+    func note(text: String, hash: String, fileDate: Date?) -> Note {
+        let changedOutside = textHash.map { $0 != hash } ?? false
         let saved = modified ?? fileDate ?? created ?? .now
         let modified = changedOutside ? fileDate ?? saved : saved
         var note = Note(
@@ -181,9 +183,5 @@ struct LibraryEntry: Codable {
         if note.alarm == nil { (note.snoozedUntil, note.alarmRepeat, note.alarmMinutes) = (nil, nil, nil) }
         if app == nil, note.isOnTopForApp { (note.position, note.isOnTopForApp) = (.desktop, false) }
         return note
-    }
-
-    private static func hash(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

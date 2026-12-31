@@ -64,4 +64,46 @@ final class HostileTextTests: XCTestCase {
         XCTAssertEqual(html.components(separatedBy: address).count - 1, 1)
         XCTAssertTrue(html.contains("\"><b>x</b>y<i>z</i></a> and <a href=\"https://b.example\">b</a>"), html)
     }
+
+    /// Comparing such text by its meaning sorts all marks on a letter.
+    func testTextIsComparedAsItIsWritten() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let marks = "a" + String(repeating: "\u{301}\u{316}", count: 200_000)
+        let id = store.create(text: marks, color: .yellow, position: .desktop).id
+        store.flush()
+        // As the text view gives it.
+        let same = NSString(string: marks) as String
+        XCTAssertLessThan(fastest { store.setText(same, for: id) }, .milliseconds(500))
+        XCTAssertFalse(store.hasUnsavedChanges)
+        store.setText("e\u{301}", for: id)
+        store.flush()
+        store.setText("\u{e9}", for: id)
+        XCTAssertTrue(store.hasUnsavedChanges, "the letters look the same, but the file is another one")
+    }
+
+    func testLinksInAHugeNoteDoNotStopTheApp() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "Groceries\nmilk", color: .yellow, position: .desktop).id
+        let near = store.create(text: "see [[groceries]]", color: .yellow, position: .desktop).id
+        store.create(text: "List\n" + String(repeating: "[[a]]", count: 1_900_000), color: .yellow, position: .desktop)
+        let many = store.create(text: "Many\n" + String(repeating: "[[Groceries]]", count: 70_000), color: .yellow, position: .desktop).id
+        var linking: [String] = []
+        XCTAssertLessThan(ContinuousClock().measure { linking = store.notesLinking(to: id).map(\.id) }, .seconds(3))
+        XCTAssertEqual(linking, [near, many])
+        store.setText("Shopping list\nmilk", for: id)
+        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(3))
+        XCTAssertEqual(store.notes.first { $0.id == near }?.text, "see [[Shopping list]]")
+        XCTAssertEqual(store.notes.first { $0.id == many }?.text, "Many\n" + String(repeating: "[[Shopping list]]", count: 70_000))
+    }
+
+    func testANewTitleDoesNotMakeANoteTooLargeToSave() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "A", color: .yellow, position: .desktop).id
+        let text = "Many\n" + String(repeating: "[[A]]", count: 100_000)
+        let many = store.create(text: text, color: .yellow, position: .desktop).id
+        let title = String(repeating: "long ", count: 60).trimmingCharacters(in: .whitespaces)
+        store.setText(title, for: id)
+        store.titleChanged(of: id, from: "A")
+        XCTAssertEqual(store.notes.first { $0.id == many }?.text.utf8.count, text.utf8.count)
+    }
 }

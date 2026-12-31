@@ -202,4 +202,44 @@ final class HostileFolderTests: XCTestCase {
         XCTAssertEqual(try files.attributesOfItem(atPath: fixture.file(id).path)[.posixPermissions] as? Int, 0o640)
         XCTAssertEqual(try files.contentsOfDirectory(atPath: fixture.files.path), [id + ".md"], "nothing is left behind")
     }
+
+    /// The Trash only takes a path. What it leads to must not be something that another app chose.
+    func testImagesAreOnlyTrashedFromAFolderThatIsNotShared() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), images = fixture.files.appending(path: "Images")
+        try files.createDirectory(at: images, withIntermediateDirectories: true)
+        let name = "2026-01-01-0123abcd.png", backup = fixture.folder.appending(path: "backup")
+        try files.createDirectory(at: backup, withIntermediateDirectories: true)
+        for folder in [images, backup] { try Data("a".utf8).write(to: folder.appending(path: name)) }
+        fixture.now = .now + 2 * 86400
+        var trashed: [URL] = []
+        store.discardFile = { file in
+            // The last moment there is.
+            try self.files.moveItem(at: images, to: fixture.files.appending(path: "away"))
+            try self.files.createSymbolicLink(at: images, withDestinationURL: backup)
+            trashed.append(file)
+            try self.files.removeItem(at: file)
+        }
+        store.removeUnusedImages()
+        XCTAssertEqual(trashed.map(\.lastPathComponent), [name])
+        XCTAssertFalse(try XCTUnwrap(trashed.first).path.hasPrefix(fixture.files.path + "/"))
+        XCTAssertTrue(files.fileExists(atPath: backup.appending(path: name).path))
+        XCTAssertFalse(files.fileExists(atPath: fixture.files.appending(path: "away/" + name).path))
+        XCTAssertFalse(files.fileExists(atPath: fixture.folder.appending(path: "Unused Images").path), "nothing is left behind")
+    }
+
+    func testAnImageThatCouldNotBeTrashedIsTriedAgain() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), images = fixture.files.appending(path: "Images")
+        try files.createDirectory(at: images, withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: images.appending(path: "2026-01-01-0123abcd.png"))
+        fixture.now = .now + 2 * 86400
+        store.discardFile = { _ in throw CocoaError(.fileWriteUnknown) }
+        store.removeUnusedImages()
+        var trashed: [String] = []
+        store.discardFile = {
+            trashed.append($0.lastPathComponent)
+            try self.files.removeItem(at: $0)
+        }
+        store.removeUnusedImages()
+        XCTAssertEqual(trashed, ["2026-01-01-0123abcd.png"])
+    }
 }
