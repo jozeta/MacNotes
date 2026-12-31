@@ -50,6 +50,7 @@ swiftlint           # if installed (brew install swiftlint)
   Development runs use a separate folder, never the real notes.
 - `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
 - The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`. `NoteTextContainer` leads the text around it.
+- Files in the notes folder are only reached through `OpenFolder`, never by path: it follows no links, so other apps cannot lead it elsewhere.
 - Labels are given by themselves in `LabelRules.swift` only, for ticked boxes and ringing alarms, never for another label.
   `NoteStore` applies it to every change of text.
 - Notes and labels hold only the ids of groups and labels. An id that no longer exists counts as none.
@@ -75,7 +76,7 @@ system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one styl
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.5.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.5.1 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".

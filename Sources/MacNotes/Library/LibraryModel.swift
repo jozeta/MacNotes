@@ -155,10 +155,12 @@ final class LibraryModel {
         case .libraryReset: "The colours, positions and alarms of your notes could not be read and were reset. All texts are intact."
         case .libraryDamaged:
             "Some colours, positions, labels or alarms could not be read and were reset. The rest of your notes and all texts are intact."
-        case .unreadableFile(let name): "“\(name)” could not be read as text, so it is not shown here. The file has not been changed."
+        case .unreadableFile(let name):
+            "“\(name)” could not be read as text or is larger than 10 MB, so it is not shown here. It has not been changed."
         case .librarySaveFailed(let message): "Colours, positions and alarms could not be saved: \(message)"
         case .deleteFailed(_, let message): "A note could not be deleted: \(message)"
-        case .notesFolderMissing: "Your notes folder is missing. If it is on another disk, connect the disk and start MacNotes again."
+        case .notesFolderMissing:
+            "Your notes folder is missing. If you moved it, quit MacNotes, put the folder back and start MacNotes again."
         }
     }
 }

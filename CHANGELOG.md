@@ -4,6 +4,18 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.5.1 (2026-12-31)
+
+- Text made to freeze the app, such as thousands of empty lines or one endless line, no longer does.
+- MacNotes only uses a real `Notes` folder and a real `Images` folder in it. If another app puts a link in their place, nothing is read,
+  written or deleted there, also when it does so at the last moment.
+- Deleting a note deletes only images that MacNotes saved itself. Pictures that you put in the folder stay.
+- A file larger than 10 MB is not opened as a note, and a note does not grow larger than that. MacNotes says so, and changes nothing.
+- A note shows at most 100 images. The rest stay as text.
+- Files that did not change are not read again, so many or long notes take less time.
+- Copied links are written correctly for other apps when their address has unusual characters.
+- The update window links to what is new on GitHub instead of showing it, because that text is not signed.
+
 ## 0.5.0 (2026-12-31)
 
 - A label can be given by itself: when every box in a note is ticked, or when its alarm rings. Choose it with the sliders next to a

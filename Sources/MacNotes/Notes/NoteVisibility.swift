@@ -74,11 +74,14 @@ final class NoteVisibility {
     }
 }
 
-/// The images in notes, read once.
+/// The images in notes, read once for as long as their files do not change.
 @MainActor
 final class NoteImageCache {
     private let store: NoteStore
     private let cache = NSCache<NSString, NSImage>()
+    /// Files that hold no image that can be shown.
+    private var refused: Set<String> = []
+    var decode: (Data) -> CGImage? = NoteImages.decode
 
     init(store: NoteStore) {
         self.store = store
@@ -86,10 +89,15 @@ final class NoteImageCache {
     }
 
     func image(_ path: String) -> NSImage? {
-        if let image = cache.object(forKey: path as NSString) { return image }
-        guard let image = store.imageData(path).flatMap(NoteImages.decode) else { return nil }
+        // By the file and not by its name, which can be written in many ways.
+        guard let stamp = store.imageStamp(path), !refused.contains(stamp) else { return nil }
+        if let image = cache.object(forKey: stamp as NSString) { return image }
+        guard let image = store.imageData(path).flatMap(decode) else {
+            refused.insert(stamp)
+            return nil
+        }
         let result = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
-        cache.setObject(result, forKey: path as NSString, cost: image.width * image.height * 4)
+        cache.setObject(result, forKey: stamp as NSString, cost: image.width * image.height * 4)
         return result
     }
 }

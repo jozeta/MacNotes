@@ -26,6 +26,8 @@ final class NoteTextView: NSTextView {
     private var color = RGB.yellow
     /// The lines whose symbols are shown.
     private var shownLines = NSRange(location: 0, length: 0)
+    /// While text is styled. nil until there is an image.
+    private var imageBudget: ImageBudget?
     /// Kept here, because the accessibility system does not hold on to them.
     private var drawnElements: [NSAccessibilityElement] = []
     var clipboard = NSPasteboard.general
@@ -152,6 +154,7 @@ final class NoteTextView: NSTextView {
         guard let storage = textStorage else { return }
         let range = lines(range)
         guard range.length > 0 else { return }
+        imageBudget = nil
         storage.beginEditing()
         storage.setAttributes(baseAttributes, range: range)
         for span in MarkdownStyler.spans(in: string, range: range) { add(span, to: storage) }
@@ -186,7 +189,9 @@ final class NoteTextView: NSTextView {
         case .strikethrough: storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
         case .highlight: storage.addAttribute(.backgroundColor, value: paper.highlightColor, range: range)
         case .image(let path):
-            if let image = loadImage(path) {
+            var budget = imageBudget ?? ImageBudget(in: storage)
+            defer { imageBudget = budget }
+            if let image = budget.next({ loadImage(path) }) {
                 storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
             } else {
                 storage.addAttribute(.foregroundColor, value: paper.fadedTextColor(0.5), range: range)

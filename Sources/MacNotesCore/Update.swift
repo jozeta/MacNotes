@@ -28,7 +28,6 @@ public struct Release: Equatable, Sendable {
     private static let largestArchive = 100_000_000
 
     public let version: AppVersion
-    public let notes: String
     public let archive: URL
     public let signature: URL
 
@@ -48,14 +47,13 @@ public struct Release: Equatable, Sendable {
             return url
         }
         self.version = version
-        notes = String((answer.body ?? "").prefix(5000))
         archive = try file(Self.archiveName(version))
         signature = try file(Self.archiveName(version) + ".sig")
     }
 }
 
 private struct GitHubAnswer: Decodable {
-    let tagName: String, body: String?, draft: Bool, prerelease: Bool, assets: [GitHubAsset]
+    let tagName: String, draft: Bool, prerelease: Bool, assets: [GitHubAsset]
 }
 
 private struct GitHubAsset: Decodable {

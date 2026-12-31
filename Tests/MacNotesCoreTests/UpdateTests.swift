@@ -23,7 +23,6 @@ final class UpdateTests: XCTestCase {
     func testReadingARelease() throws {
         let release = try Release(gitHub: json())
         XCTAssertEqual(release.version, AppVersion("0.2.0"))
-        XCTAssertEqual(release.notes, "New things")
         XCTAssertEqual(release.archive.absoluteString, "https://github.com/jozeta/MacNotes/releases/download/v0.2.0/MacNotes-0.2.0.zip")
         XCTAssertEqual(release.signature.lastPathComponent, "MacNotes-0.2.0.zip.sig")
     }

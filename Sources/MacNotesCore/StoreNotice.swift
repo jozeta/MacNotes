@@ -4,11 +4,11 @@ public enum StoreNotice: Equatable, Sendable {
     case libraryReset
     /// Some values in library.json could not be read and were reset. The others, and all texts, are intact.
     case libraryDamaged
-    /// A file in the notes folder that is not readable UTF-8 text. It is left as it is.
+    /// A file in the notes folder that is not readable UTF-8 text, or too large. It is left as it is.
     case unreadableFile(String)
     case saveFailed(noteID: String, message: String)
     case librarySaveFailed(message: String)
     case deleteFailed(noteID: String, message: String)
-    /// The library lists notes, but the folder with their texts is gone, for example on a disk that is not connected.
+    /// The library lists notes, but the folder with their texts is gone, for example because it was moved.
     case notesFolderMissing
 }

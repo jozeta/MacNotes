@@ -20,13 +20,8 @@ struct UpdateView: View {
             case .available(let release):
                 Text("MacNotes \(release.version.description) is available").font(.headline)
                 Text("You have \(updater.current?.description ?? "an unknown version"). Your notes are saved first, and stay as they are.")
-                if !release.notes.isEmpty {
-                    ScrollView {
-                        Text(verbatim: release.notes).textSelection(.enabled).padding(8).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(height: 130)
-                    .background(.quaternary, in: .rect(cornerRadius: 6))
-                }
+                // Its description is not signed, so it is not shown here as if it came from MacNotes.
+                Button("See What’s New on GitHub") { NSWorkspace.shared.open(Release.page) }.buttonStyle(.link)
                 buttons {
                     Button("Skip This Version") { updater.skip() }
                     Spacer()

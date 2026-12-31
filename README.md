@@ -4,7 +4,7 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.5.0 · macOS 14 or later
+**Version:** 0.5.1 · macOS 14 or later
 
 <table>
   <tr>
@@ -34,6 +34,14 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.5.1
+
+- **Safer with files and text from elsewhere:** text made to freeze MacNotes no longer does, and another app cannot use a link to lead
+  MacNotes out of its notes folder
+- **Your own pictures stay:** deleting a note deletes only images that MacNotes saved itself
+- **Limits:** a note can be 10 MB and show 100 images
+- **Updates:** the window links to what is new on GitHub
 
 ### 0.5.0
 
@@ -106,7 +114,8 @@ folder. It is signed by the developer and checked by Apple (notarised). Updates 
 ./run-app.sh        # for development: starts it from source, with its own separate notes
 ```
 
-Your notes are in `~/Library/Application Support/MacNotes` and are kept when you update.
+Your notes are in `~/Library/Application Support/MacNotes` and are kept when you update. The `Notes` folder in it must be a real folder:
+MacNotes does not follow a link there.
 
 ## Settings
 
@@ -152,7 +161,7 @@ Open them from the menu bar icon → **Settings…**
   removes it. **Markdown Help** in the menu lists everything.
 - **Copy and paste:** text from web pages and other apps keeps its formatting. ⇧⌥⌘V pastes only the text. What you copy
   from a note is formatted in other apps too.
-- **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB). Backspace removes it. The
+- **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB, and 100 in one note). Backspace removes it. The
   file of a picture that no note uses goes to the Trash of your Mac at a later start.
 - **Make a note of selected text** in another app: right-click it and choose **Services → New MacNotes Note**. If it is
   missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.

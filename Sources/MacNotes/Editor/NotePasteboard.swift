@@ -98,11 +98,14 @@ enum NotePasteboard {
         pasteboard.setString(markdown, forType: .string)
         pasteboard.setString(markdown, forType: markdownType)
         guard RichText.hasFormatting(lines) else { return }
+        pasteboard.setString(RichText.html(lines), forType: .html)
+        // It repeats the address of a link for each of its parts, which can become gigabytes.
+        let addresses = lines.flatMap(\.runs).reduce(0) { $0 + ($1.link?.utf8.count ?? 0) }
+        guard addresses <= 5_000_000 else { return }
         let text = attributed(lines)
         if let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) {
             pasteboard.setData(rtf, forType: .rtf)
         }
-        pasteboard.setString(RichText.html(lines), forType: .html)
     }
 
     static func attributed(_ lines: [RichLine]) -> NSAttributedString {

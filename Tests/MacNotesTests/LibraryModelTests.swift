@@ -116,7 +116,7 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertNil(LibraryModel.message(for: .saveFailed(noteID: "a", message: "x"))) // shown on the note itself
         XCTAssertEqual(
             LibraryModel.message(for: .unreadableFile("a.md")),
-            "“a.md” could not be read as text, so it is not shown here. The file has not been changed.")
+            "“a.md” could not be read as text or is larger than 10 MB, so it is not shown here. It has not been changed.")
         XCTAssertNotNil(LibraryModel.message(for: .libraryReset))
         XCTAssertNotNil(LibraryModel.message(for: .notesFolderMissing))
     }
