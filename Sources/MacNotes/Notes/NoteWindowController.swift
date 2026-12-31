@@ -30,6 +30,10 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// Where a note was that is too small to show its first line while it rings, and where it is until then.
     var enlargedForNow: (from: CGRect, to: CGRect)?
     private var alarmPopover: NSPopover?
+    private var problem: String?
+    /// While it is said that something was too long.
+    private var refusal: Task<Void, Never>?
+    var refusalTime = Duration.seconds(8)
     /// The date in the line that is being written.
     var offer: DateOffer? { didSet { content.offer = offer } }
     var offerTimer: Timer?
@@ -73,7 +77,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         }
         textView.onTooLong = { [weak self] in
             NSSound.beep()
-            self?.content.show(problem: "That is too long for one note. Put it in another note.")
+            self?.explainRefusal()
         }
         textView.saveImage = { [weak self] in self?.saveImage($0) }
         update(note, problem: nil)
@@ -145,8 +149,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         panel.shadowPanel.ribbon = content.ribbonView.ribbon
         if !textView.shows(note.text), !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
         textView.setLocked(note.isLocked || textView.isCut)
-        let isCut = "This note is too long. Only its beginning is shown, and it cannot be changed here."
-        content.show(problem: problem ?? (textView.isCut && !content.isFolded ? isCut : nil))
+        self.problem = problem
+        showProblem()
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
@@ -154,6 +158,23 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.strip.look = StripLook(theme: controller.preferences.noteStyle.theme, note: note)
         // Last, when everything that needs room is there.
         if startsToRing { enlargeForFirstLine() }
+    }
+
+    private func showProblem() {
+        let isCut = "This note is too long. Only its beginning is shown, and it cannot be changed here."
+        let refused = "That is too long for one note. Put it in another note."
+        content.show(problem: problem ?? (content.isFolded ? nil : textView.isCut ? isCut : refusal != nil ? refused : nil))
+    }
+
+    /// Long enough to read it, also when the note is saved in the meantime.
+    private func explainRefusal() {
+        refusal?.cancel()
+        refusal = Task { [weak self, refusalTime] in
+            guard (try? await Task.sleep(for: refusalTime)) != nil, let self else { return }
+            refusal = nil
+            showProblem()
+        }
+        showProblem()
     }
 
     /// Also when the Mac becomes dark or light.

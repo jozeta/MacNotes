@@ -153,8 +153,9 @@ public final class NoteStore {
         notes[index] = note
     }
 
-    /// For colour, position, frame and alarm. Text and state have their own methods, and are not changed here.
-    public func update(_ id: String, _ change: (inout Note) -> Void) {
+    /// For colour, position, frame and alarm. Text and state have their own methods, and are not changed here. What the app changes
+    /// by itself does not make a file from elsewhere a note of the user.
+    public func update(_ id: String, byUser: Bool = true, _ change: (inout Note) -> Void) {
         guard let index = index(of: id) else { return }
         var note = notes[index]
         change(&note)
@@ -162,7 +163,7 @@ public final class NoteStore {
         note.text = notes[index].text
         note.state = notes[index].state
         guard note != notes[index] else { return }
-        note.isFromElsewhere = false
+        if byUser { note.isFromElsewhere = false }
         notes[index] = note
         libraryIsUnsaved = true
     }
@@ -303,6 +304,7 @@ extension NoteStore {
     public func restore(_ id: String) {
         guard isTrashed(id) else { return }
         setState(.hidden, of: id) { _ in true }
+        if let index = index(of: id) { notes[index].isFromElsewhere = false }
     }
 
     public func deletePermanently(_ id: String) {

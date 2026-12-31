@@ -171,4 +171,17 @@ final class LongNoteTests: ExtrasTestCase {
         let lines = String(repeating: "a", count: 249_000) + "\n" + String(repeating: "b", count: 9000)
         XCTAssertEqual(LongText.shown(lines)?.utf16.count, 249_001)
     }
+
+    func testARefusedPasteIsExplainedForAWhile() async throws {
+        let note = try note("a"), view = try editor(note)
+        note.refusalTime = .milliseconds(300)
+        view.insertText(String(repeating: "a", count: 250_001), replacementRange: NSRange(location: 0, length: 0))
+        XCTAssertTrue(note.content.hasProblem)
+        controller.saveNow()
+        controller.changed()
+        XCTAssertTrue(note.content.hasProblem, "saving does not take it away")
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertFalse(note.content.hasProblem)
+        XCTAssertEqual(view.string, "a")
+    }
 }

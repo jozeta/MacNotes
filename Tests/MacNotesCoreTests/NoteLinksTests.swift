@@ -93,4 +93,15 @@ final class NoteLinksTests: XCTestCase {
         store.titleChanged(of: ids[0], from: "My big plan")
         XCTAssertEqual(store.notes[1].text, "see [[My plan]]")
     }
+
+    func testOnlyTheWholeFirstLineIsPlainlyATitle() {
+        func isTitle(_ text: String) -> Bool {
+            Note(id: "a", text: text, created: .now, modified: .now).plainlyHasTitle("Café")
+        }
+        XCTAssertTrue(isTitle("\n  # CAFE\u{301}\nmore"))
+        XCTAssertTrue(isTitle("**café**"))
+        XCTAssertFalse(isTitle("Café au lait"))
+        XCTAssertFalse(isTitle("more\nCafé"))
+        XCTAssertFalse(isTitle(""))
+    }
 }

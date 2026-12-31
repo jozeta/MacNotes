@@ -93,6 +93,8 @@ extension NoteStore {
                     else { continue }
                     // Only the parser knows what symbols mean.
                     if hasSymbols { return true }
+                    // With room for spaces around it, and for accents that are written in another way.
+                    guard index - first <= 4 * title.utf8.count + 20 else { continue }
                     let written = (String(bytes: bytes[first..<index], encoding: .utf8) ?? "").trimmingCharacters(in: .whitespaces)
                     if isSame(written, title) { return true }
                 case 10, 13: start = nil

@@ -114,4 +114,38 @@ final class NoteStoreStateTests: XCTestCase {
         XCTAssertEqual(store.notes(in: .all, matching: "garage"), [])
         XCTAssertEqual(store.notes(in: .hidden, matching: "rapa"), [])
     }
+
+    /// Files from elsewhere may be left out when there are too many, but not what the user chose to keep.
+    func testOnlyWhatTheUserDoesMakesANoteTheirs() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        first.create(text: "own", color: .yellow, position: .desktop)
+        first.flush()
+        try fixture.write("text", "restored")
+        try fixture.write("text", "labelled")
+        let store = try fixture.loadedStore()
+        store.trash("restored")
+        store.restore("restored")
+        store.update("labelled", byUser: false) { $0.label = "label" }
+        func isFromElsewhere(_ id: String) -> Bool? { store.notes.first { $0.id == id }?.isFromElsewhere }
+        XCTAssertEqual(isFromElsewhere("restored"), false)
+        XCTAssertEqual(isFromElsewhere("labelled"), true)
+        store.update("labelled") { $0.isPinned = true }
+        XCTAssertEqual(isFromElsewhere("labelled"), false)
+    }
+
+    func testARenamedNoteDoesNotGetTheLookOfAnother() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        let one = first.create(text: "same", color: .yellow, position: .desktop).id
+        let other = first.create(text: "same", color: RGB(red: 1, green: 0, blue: 0), position: .desktop).id
+        first.flush()
+        try fixture.setPermissions(0, fixture.file(other))
+        let store = try fixture.loadedStore()
+        try fixture.setPermissions(0o600, fixture.file(other))
+        try FileManager.default.removeItem(at: fixture.file(one))
+        store.reloadChangedFiles()
+        store.flush()
+        let again = try fixture.loadedStore()
+        XCTAssertEqual(again.notes.map(\.id), [other])
+        XCTAssertEqual(again.notes.first?.color, .yellow)
+    }
 }

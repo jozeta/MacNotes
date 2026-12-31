@@ -40,6 +40,8 @@ final class Updater {
     private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
     /// Of the app on the disk, after an update.
     private(set) var current: AppVersion?
+    /// Is on the disk, but this version still runs.
+    @ObservationIgnored private var waiting: Release?
     @ObservationIgnored var onChange: (() -> Void)?
 
     @ObservationIgnored private let preferences: Preferences
@@ -74,7 +76,9 @@ final class Updater {
             let data = try await server.data(from: Release.latest)
             guard step == thisStep else { return }
             let release = try Release(gitHub: data)
-            guard let current, release.version > current else { return state = byUser ? .upToDate : .idle }
+            guard let current, release.version > current else {
+                return state = byUser ? waiting.map(State.installed) ?? .upToDate : .idle
+            }
             let isSkipped = preferences.skippedVersion == release.version.description
             state = isSkipped && !byUser ? .idle : .available(release)
         } catch {
@@ -94,7 +98,7 @@ final class Updater {
             try await Task.detached {
                 try UpdateInstaller.install(data, signature: signatureData, version: release.version, publicKey: publicKey, over: app)
             }.value
-            current = release.version
+            (current, waiting) = (release.version, release)
             state = .installed(release)
             restart()
         } catch {

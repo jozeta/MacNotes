@@ -82,6 +82,7 @@ extension NoteStore {
             // It has grown, and may have been read up to there.
             (leftOut, room) = (leftOut + 1, room - most)
         } catch CocoaError.fileReadTooLarge {
+            room -= min(most, file.sizeToRead)
             // Not tried again until it changes.
             readStamps[file.id] = file.stamp
             report(.unreadableFile(file.name))
@@ -120,6 +121,8 @@ extension NoteStore {
             knownHashes[id] = knownHashes.removeValue(forKey: old)
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.remove(old)
+            // Of another note that had this name.
+            unreadableEntries.removeAll { $0.id == id }
             libraryIsUnsaved = true
         }
         return gone.map(\.id).filter(missing.contains)

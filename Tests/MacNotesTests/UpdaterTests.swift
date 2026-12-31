@@ -178,6 +178,10 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(restarts, 2)
         updater.close()
         XCTAssertEqual(updater.state, .idle)
+        await updater.check(byUser: false)
+        XCTAssertEqual(updater.state, .idle)
+        await updater.check(byUser: true)
+        guard case .installed = updater.state else { return XCTFail("the old version is still running: \(updater.state)") }
     }
 
     func testALateAnswerDoesNotUndoWhatTheUserDid() async throws {
@@ -264,7 +268,8 @@ final class UpdaterTests: XCTestCase {
         await updater.install()
         try publish("0.2.0")
         await updater.check(byUser: true)
-        XCTAssertEqual(updater.state, .upToDate)
+        guard case .installed(let release) = updater.state else { return XCTFail("\(updater.state)") }
+        XCTAssertEqual(release.version.description, "0.3.0", "it still waits for a restart")
 
         let other = self.updater()
         await other.check(byUser: true)

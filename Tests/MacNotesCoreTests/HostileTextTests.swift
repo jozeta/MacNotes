@@ -178,4 +178,17 @@ final class HostileTextTests: XCTestCase {
         let word = "ไม่เป็นไร שָׁלוֹם é"
         XCTAssertEqual(Array(word.withoutEndlessMarks.unicodeScalars), Array(word.unicodeScalars))
     }
+
+    /// A title has at most 400 letters, but one letter can have any number of accents.
+    func testTitlesWithEndlessAccentsAreComparedInTime() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        first.create(text: "own", color: .yellow, position: .desktop)
+        first.flush()
+        let marks = String(repeating: "\u{301}\u{316}", count: 24_000)
+        for number in 0..<20 { try fixture.write("s" + marks, "0-\(number)") }
+        let store = try fixture.loadedStore()
+        let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
+        store.create(text: "[[s" + marks + "]]", color: .yellow, position: .desktop)
+        XCTAssertLessThan(fastest { _ = store.notesLinking(to: id) }, .milliseconds(700))
+    }
 }

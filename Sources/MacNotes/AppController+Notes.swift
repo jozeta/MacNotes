@@ -123,14 +123,14 @@ extension AppController {
     func takeBackDeletedLabels() {
         for label in preferences.deletedLabels {
             for note in store.notes where note.label == label.id {
-                store.update(note.id) { $0.labelWasDeleted(label, defaults: preferences.noteDefaults) }
+                store.update(note.id, byUser: false) { $0.labelWasDeleted(label, defaults: preferences.noteDefaults) }
             }
         }
-        for note in store.notes where preferences.label(note.label) != nil { store.update(note.id) { $0.labelExists() } }
+        for note in store.notes where preferences.label(note.label) != nil { store.update(note.id, byUser: false) { $0.labelExists() } }
     }
 
     func giveRingingLabel(_ id: String) {
-        store.update(id) { $0.alarmRang(labels: preferences.labelsToGive, defaults: preferences.noteDefaults, now: .now) }
+        store.update(id, byUser: false) { $0.alarmRang(labels: preferences.labelsToGive, defaults: preferences.noteDefaults, now: .now) }
     }
 
     func showLabelSettings() { showSettings(tab: SettingsWindow.labels) }
