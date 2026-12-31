@@ -31,7 +31,11 @@ class ExtrasTestCase: XCTestCase {
         let id = controller.store.create(text: text, color: .yellow, position: .desktop, frame: frame).id
         controller.store.update(id, change)
         controller.changed()
-        return try XCTUnwrap(controller.windows[id])
+        let window = try XCTUnwrap(controller.windows[id])
+        // Not as this Mac is set.
+        window.reducesTransparency = { false }
+        controller.changed()
+        return window
     }
 
     func saved(_ note: NoteWindowController) -> Note { controller.store.notes.first { $0.id == note.id }! }

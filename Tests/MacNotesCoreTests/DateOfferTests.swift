@@ -15,8 +15,13 @@ final class DateOfferTests: XCTestCase {
 
     func testDatesWithATime() {
         XCTAssertEqual(time("Call Anna tomorrow 14:00"), "1 14:00")
-        XCTAssertEqual(time("- [ ] Ring Anna i morgon kl 14"), "1 14:00")
         XCTAssertEqual(time("**tomorrow** at 12:00"), "1 12:00")
+    }
+
+    /// macOS knows English everywhere, and other languages by the region of the Mac.
+    func testSwedishDates() throws {
+        try XCTSkipUnless(Locale.current.region == .sweden, "The region of this Mac is not Sweden")
+        XCTAssertEqual(time("- [ ] Ring Anna i morgon kl 14"), "1 14:00")
     }
 
     func testADateWithoutATimeIsInTheMorning() {

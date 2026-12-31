@@ -38,7 +38,8 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 ### 0.5.0
 
 - **Labels by themselves:** let a note become Done when every box is ticked, or Urgent when its alarm rings
-- **Dates offer an alarm:** write "call Anna tomorrow 14:00", and one click sets the alarm. English and Swedish dates work
+- **Dates offer an alarm:** write "call Anna tomorrow 14:00", and one click sets the alarm. Dates work in English and in the
+  language of your Mac’s region, such as Swedish
 - **Lock a note** so that it cannot be changed by mistake. You can still tick its boxes
 - **Your own groups,** not only Work and Home. If you use the Focus filter, choose the group there again after this update
 - **Actions for the Shortcuts app:** New Note, Add to Note and Show Note
