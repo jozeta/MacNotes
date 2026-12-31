@@ -10,7 +10,10 @@ enum NoteFile {
         var errorDescription: String? { "The text is longer than 10 MB. Move a part of it to another note." }
     }
 
-    static func read(_ file: URL, limit: Int) throws -> Data { try read(open(file.path, flags), file.path, limit: limit) }
+    /// Only for a file outside the notes folder, which the user may keep elsewhere.
+    static func read(followingLinksTo file: URL, limit: Int) throws -> Data {
+        try read(open(file.path, flags & ~O_NOFOLLOW), file.path, limit: limit)
+    }
 
     /// Reads a file that was opened with `flags`, but never follows a link. The check is made on the opened file, so the file cannot
     /// be swapped for a link to something private in between: other apps may be allowed into the notes folder and nowhere else.
@@ -87,4 +90,11 @@ extension NoteStore {
             return TextFile(id: String(name.dropLast(3)), stamp: stamp)
         }
     }
+}
+
+/// What another app put in the place of a note's file.
+struct OutsideVersion {
+    /// nil for a link, a folder or a file that is too large, which are never read.
+    let data: Data?
+    var text: String? { data.flatMap { String(data: $0, encoding: .utf8) } }
 }

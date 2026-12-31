@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A sticky notes app that lives in the Mac's menu bar: notes on the desktop with four themes, a colour per note, labels and alarms, Markdown styled
+A sticky notes app that lives in the Mac's menu bar: notes on the desktop with eleven themes, a colour per note, labels and alarms, Markdown styled
 as you type, and a library for hidden notes. Personal app, macOS 14+, no third-party packages. The only network use is the update check
 (`Updates/`), which asks GitHub Releases and installs only archives signed with the key in the owner's keychain.
 
@@ -49,6 +49,10 @@ swiftlint           # if installed (brew install swiftlint)
   `library.json` for the rest (new properties must be optional).
   Development runs use a separate folder, never the real notes.
 - `Note.frame` is always the whole note; a folded window derives its own. `NoteVisibility` alone decides which notes are visible.
+- Colours of a theme come from `Theme` (paper, card, accent, all with tested contrast), its drawing from `NotePaper` and `PaperDetails`, what
+  it does to the text from `NoteTextLook`, and what it adds to the strip from `StripLook`.
+- The desktop of a note (`Note.desktop`) is only read from macOS, in `Desktops`: the functions are private, so they may be missing, and then
+  all notes are on all desktops.
 - The ribbon (`NoteRibbon`) sticks out of the paper: the part outside is drawn by `ShadowPanel`, the rest by `RibbonView`. `NoteTextContainer` leads the text around it.
 - Files in the notes folder are only reached through `OpenFolder`, never by path: it follows no links, so other apps cannot lead it elsewhere.
 - Labels are given by themselves in `LabelRules.swift` only, for ticked boxes and ringing alarms, never for another label.
@@ -63,7 +67,7 @@ swiftlint           # if installed (brew install swiftlint)
 ## Design
 
 Own look (`design=own`), not Låda Glass: standard Mac controls, system font and accent colour, light and dark with the
-system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one style for all notes, a colour per note. Everything must work by keyboard and with VoiceOver.
+system. Only the notes have themes (`ThemeID`; five of them follow the light or dark appearance of the Mac): one style for all notes, a colour per note. Everything must work by keyboard and with VoiceOver.
 
 ## Working agreements
 
@@ -76,7 +80,7 @@ system. Only the notes have themes (Mac, Realistic, Cartoon, Notebook): one styl
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.5.1 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.6.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".

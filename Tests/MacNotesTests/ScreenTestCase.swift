@@ -20,8 +20,10 @@ class ScreenTestCase: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-screens-\(UUID().uuidString)")
         self.folder = folder
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        controller = AppController(folder: folder)
+        controller = AppController(folder: folder, defaults: ownDefaults())
         waiting = []
+        // The mouse of whoever uses this Mac meanwhile must not count.
+        controller.places.isMouseDown = { false }
         controller.places.later = { [unowned self] in waiting.append($0) }
         try controller.store.load()
     }

@@ -53,6 +53,8 @@ final class Preferences {
     /// Shows a button for a date in the line that is being written.
     var offersAlarms: Bool { didSet { save(offersAlarms, "offersAlarms") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
+    /// New notes are only on the desktop they are made on, and not on all.
+    var newNotesStayOnDesktop: Bool { didSet { save(newNotesStayOnDesktop, "newNotesStayOnDesktop") } }
     /// Global shortcuts. One that is missing is turned off.
     var shortcuts: [ShortcutAction: Shortcut] {
         didSet { save(Dictionary(uniqueKeysWithValues: shortcuts.map { ($0.key.rawValue, $0.value) }), "shortcuts") }
@@ -83,6 +85,7 @@ final class Preferences {
         allNotesAreTransparent = load("allNotesAreTransparent") ?? false
         offersAlarms = load("offersAlarms") ?? true
         newNotePosition = load("newNotePosition") ?? .desktop
+        newNotesStayOnDesktop = load("newNotesStayOnDesktop") ?? false
         let stored: [String: Shortcut]? = load("shortcuts")
         shortcuts = stored.flatMap(Self.valid) ?? ShortcutAction.defaults
     }

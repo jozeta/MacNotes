@@ -11,6 +11,8 @@ final class NoteStyleTests: XCTestCase {
             XCTAssertEqual(font.pointSize, 17)
             if let name = Theme.defaultFontName(theme) {
                 XCTAssertEqual(font.familyName, name)
+            } else if theme == .widget {
+                XCTAssertTrue(font.fontName.contains("Rounded"), font.fontName)
             } else {
                 XCTAssertEqual(font, .systemFont(ofSize: 17))
             }

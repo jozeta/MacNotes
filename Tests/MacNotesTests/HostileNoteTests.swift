@@ -42,8 +42,10 @@ final class HostileNoteTests: XCTestCase {
         let view = NoteTextView(size: CGSize(width: 300, height: 300))
         view.loadImage = { _ in NSImage(size: NSSize(width: 2000, height: 2000)) }
         view.replaceTextFromDisk(String(repeating: "![](Images/a.png)\n", count: 60))
-        let shown = (0..<60).filter { view.layout.image(at: 18 * $0) != nil }.count
-        XCTAssertEqual(shown, 25)
+        let shown = (0..<60).compactMap { view.layout.image(at: 18 * $0)?.image }
+        XCTAssertEqual(shown.count, 60, "the last ones are less sharp, but there")
+        XCTAssertEqual(shown.last?.size, NSSize(width: 2000, height: 2000), "and as large on the note")
+        XCTAssertLessThanOrEqual(shown.map(ImageBudget.pixels).reduce(0, +), ImageBudget.mostPixels)
     }
 
     func testAnImageThatCannotBeReadIsTriedOnceUntilItChanges() throws {

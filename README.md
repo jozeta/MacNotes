@@ -4,11 +4,11 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.5.1 · macOS 14 or later
+**Version:** 0.6.0 · macOS 14 or later
 
 <table>
   <tr>
-    <td><img src="docs/themes.png" alt="Four notes, one in each theme" width="400"><br>The four themes: Mac, Realistic, Cartoon and Notebook</td>
+    <td><img src="docs/themes.png" alt="Twelve notes, showing the eleven themes" width="400"><br>The eleven themes, and Widget once more on a dark Mac</td>
     <td><img src="docs/library.png" alt="The notes library with six notes" width="400"><br>The notes library, with search, pinned and hidden notes, and the trash</td>
   </tr>
   <tr>
@@ -34,6 +34,15 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.6.0
+
+- **Seven new themes:** Glass, Window, Widget, List and Page look like parts of the Mac and follow its light or dark appearance. Slate is
+  always dark, and Kraft is light packing paper with tape
+- **Notes on one desktop:** choose **Show On** in the ⋯ menu to see a note on only one desktop of Mission Control. A setting decides
+  where new notes are shown
+- **Normal windows** are now on all desktops too, unless you choose one for them
+- **Safer saving:** what you write is saved also when another app has made the file of the note too large
 
 ### 0.5.1
 
@@ -127,10 +136,11 @@ Open them from the menu bar icon → **Settings…**
 | General | Show icon in the Dock | Also shows MacNotes in the Dock and the app switcher | Off |
 | General | Check for updates at startup | Asks GitHub for the newest version | On |
 | General | Position | Where new notes go: Stuck to Desktop, Always on Top or Normal Window | Stuck to Desktop |
+| General | Show on | Whether new notes are on All Desktops or only on The Desktop They Are Made On | All Desktops |
 | General | Offer an alarm for dates you write | Shows a button at the bottom of the note for a date in the line you are writing | On |
 | General | Empty trash after | When notes in the trash are deleted for good | 30 days |
 | General | Notes folder | Shows the folder with your notes in Finder | |
-| Note Style | Theme | The look of all notes: Mac, Realistic, Cartoon or Notebook | Mac |
+| Note Style | Theme | The look of all notes. Mac, Glass, Window, Widget, List and Page look like parts of the Mac; Realistic, Cartoon, Notebook, Slate and Kraft do not. Glass, Window, Widget, List and Page are dark when the Mac is | Mac |
 | Note Style | Font | The theme's own font, or any font on your Mac | Theme's Font |
 | Note Style | Text size | 10 to 36 pt | 14 pt |
 | Note Style | Shadow | None, Light, Medium or Strong | Medium |
@@ -172,6 +182,10 @@ Open them from the menu bar icon → **Settings…**
   From** lists the notes that link to this one. When you change the title in a note and leave it, the links follow, unless another note has
   the old or the new title.
 - **Move and resize:** drag the top of the note, or its bottom right corner.
+- **Show a note on one desktop only:** choose **⋯ → Show On** and one of the desktops of Mission Control. If you open it from the menu bar
+  or the library while you are on another desktop, or its alarm rings, it comes to you and goes back afterwards. Drag it to another
+  desktop to move it there. If its desktop is removed, it is on all desktops. In a full-screen app there is no desktop to choose, so new
+  notes made there are on all desktops.
 - **Fold a note** to its title: double-click its top, or press ⌥⌘F. The same unfolds it.
 - **Fit a note to its text:** double-click its bottom right corner, or press ⌥⌘T.
 - **Tidy up:** choose **Tidy Up Notes** from the menu bar icon to put the visible notes in columns. **Undo Tidy Up** is

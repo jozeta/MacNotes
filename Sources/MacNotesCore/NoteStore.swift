@@ -64,9 +64,10 @@ public final class NoteStore {
         (notes, knownContents) = ([], [:])
         for file in files {
             let id = file.id
-            readStamps[id] = file.stamp
-            guard let data = try? notesFolder?.read(file.name, limit: NoteFile.maximumSize),
-                  let text = String(data: data, encoding: .utf8) else {
+            let data = try? notesFolder?.read(file.name, limit: NoteFile.maximumSize)
+            // One that could not be read is tried again.
+            if data != nil { readStamps[id] = file.stamp }
+            guard let data, let text = String(data: data, encoding: .utf8) else {
                 loadedNotices.append(.unreadableFile(file.name))
                 if let entry = entries[id] { unreadableEntries.append(entry) }
                 continue
@@ -82,7 +83,7 @@ public final class NoteStore {
 
     private func contentsIfPresent(of url: URL) throws -> Data? {
         do {
-            return try NoteFile.read(url, limit: 100_000_000)
+            return try NoteFile.read(followingLinksTo: url, limit: 100_000_000)
         } catch CocoaError.fileReadNoSuchFile {
             return nil
         }
@@ -262,13 +263,6 @@ public final class NoteStore {
         knownContents[id] = data
     }
 
-    /// What another app put in the place of a note's file.
-    private struct OutsideVersion {
-        /// nil for a link or a folder, which is never read.
-        let data: Data?
-        var text: String? { data.flatMap { String(data: $0, encoding: .utf8) } }
-    }
-
     /// What another app wrote since we last read or wrote the file. Throws if there is something that cannot be read,
     /// so that it is not mistaken for nothing and overwritten.
     private func outsideVersion(of id: String, in folder: OpenFolder) throws -> OutsideVersion? {
@@ -279,6 +273,9 @@ public final class NoteStore {
             return data == knownContents[id] ? nil : OutsideVersion(data: data)
         } catch CocoaError.fileReadNoSuchFile {
             return nil
+        } catch CocoaError.fileReadTooLarge {
+            // Moved aside unread, like a link: what is written in the app must be saved all the same.
+            return OutsideVersion(data: nil)
         }
     }
 
@@ -312,7 +309,7 @@ extension NoteStore {
             ($0.app, $0.isOnTopForApp) = (original.app, original.isOnTopForApp)
             $0.group = original.group
             ($0.label, $0.labelChange, $0.ruleLabel) = (original.label, original.labelChange, original.ruleLabel)
-            $0.isTransparent = original.isTransparent
+            ($0.isTransparent, $0.desktop) = (original.isTransparent, original.desktop)
         }
         return self.index(of: copy.id).map { notes[$0] }
     }

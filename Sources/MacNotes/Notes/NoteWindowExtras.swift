@@ -10,6 +10,11 @@ extension NoteWindowController {
         content.strip.lockButton.action = #selector(toggleLock)
         content.offerButton.target = self
         content.offerButton.action = #selector(acceptOffer)
+        content.strip.foldButton.target = self
+        content.strip.foldButton.action = #selector(toggleFold)
+        content.strip.fitButton.target = self
+        content.strip.fitButton.action = #selector(fitToText)
+        content.onAppearanceChange = { [weak self] in self?.applyStyle() }
         content.onHover = { [weak self] in self?.updateOpacity() }
         textView.onLineChange = { [weak self] in self?.scheduleOffer() }
         textView.openNote = { [weak self] in self?.controller.openNote(titled: $0) }
@@ -78,10 +83,17 @@ extension NoteWindowController {
 
 extension NoteWindowController {
     func makeMenu() -> NSMenu {
-        let preferences = controller.preferences
+        let preferences = controller.preferences, desktops = controller.desktops
+        desktops.refresh()
+        let display = desktops.display(at: panel.frame)
         let context = NoteMenu.Context(
             groups: preferences.groups, linkedFrom: controller.store.notesLinking(to: id), offer: offer,
-            allAreTransparent: preferences.allNotesAreTransparent)
+            allAreTransparent: preferences.allNotesAreTransparent,
+            desktops: display.map { display in
+                display.desktops.enumerated().map { index, id in
+                    NoteMenu.Desktop(id: id, number: display.firstNumber + index, isShown: id == display.current)
+                }
+            } ?? [])
         return NoteMenu.make(
             for: note, target: self, now: .now, apps: NoteVisibility.runningApps, labels: preferences.labelsToGive, context: context)
     }

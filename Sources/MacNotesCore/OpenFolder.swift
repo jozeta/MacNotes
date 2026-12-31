@@ -47,15 +47,23 @@ final class OpenFolder {
     func names() throws -> [String] {
         // Opened again, because reading moves a position that copies of a descriptor share.
         let copy = openat(descriptor, ".", Self.flags)
-        guard copy >= 0, let list = fdopendir(copy) else { throw error(nil) }
+        guard copy >= 0 else { throw error(nil) }
+        guard let list = fdopendir(copy) else {
+            defer { close(copy) }
+            throw error(nil)
+        }
         defer { closedir(list) }
         var names: [String] = []
+        errno = 0
         while let entry = readdir(list) {
             let name = withUnsafePointer(to: &entry.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { String(cString: $0) }
             }
             if name != ".", name != ".." { names.append(name) }
+            errno = 0
         }
+        // The end of the list looks like an error. A part of it must not be taken for all.
+        guard errno == 0 else { throw error(nil) }
         return names
     }
 

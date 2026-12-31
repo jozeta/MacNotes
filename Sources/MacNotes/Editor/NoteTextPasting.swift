@@ -153,12 +153,13 @@ extension NoteTextView {
         guard let container = textContainer as? NoteTextContainer else { return }
         container.coveredHeight = max(0, reach)
         // Every line has some space before its letters already.
-        let indent: CGFloat = style.theme == .notebook ? 28 : 0
+        // The title of a list starts further out than its rows.
+        let indent = style.theme == .list ? Self.titleIndent : textIndent
         let space = container.lineFragmentPadding + indent
         let reach = max(0, (reach - textContainerInset.width - textContainerInset.height - space).rounded(.up))
         guard reach != layout.cornerReach else { return }
         layout.cornerReach = reach
-        container.leaveCorner(reach, indent: indent)
+        container.leaveCorner(reach, indent: rowMargins)
         needsDisplay = true
         if minSize.width > 0 { fill(minSize) }
     }

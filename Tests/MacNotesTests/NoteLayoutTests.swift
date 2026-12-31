@@ -71,9 +71,8 @@ final class NoteLayoutTests: XCTestCase {
     func testANoteOpensWithItsTextAsWideAsTheNote() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-layout-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let controller = AppController(folder: folder)
+        let controller = AppController(folder: folder, defaults: ownDefaults())
         controller.preferences.noteStyle = NoteStyle(theme: .realistic, fontSize: 21)
-        defer { UserDefaults.standard.removeObject(forKey: "noteStyle") }
         try controller.store.load()
         for width in [258.0, 160, 420] {
             let frame = CGRect(x: 60, y: 60, width: width, height: 243)

@@ -147,7 +147,8 @@ extension AppController {
     }
 
     private func tidy() {
-        let shown = store.notes(in: .onScreen).map(\.id).filter { windows[$0]?.window?.isVisible == true }
+        let shown = store.notes(in: .onScreen).filter { showing($0, isRinging: false) == .here }.map(\.id)
+            .filter { windows[$0]?.window?.isVisible == true }
         var before: [String: CGRect] = [:], after: [String: CGRect] = [:]
         for screen in places.screens() {
             let ids = shown.filter { id in

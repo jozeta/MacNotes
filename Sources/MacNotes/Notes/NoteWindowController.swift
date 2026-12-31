@@ -12,6 +12,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private(set) var note: Note
     private var shownStyle: NoteStyle?
     private var shownColor: RGB?
+    private var isShownDark = false
     private(set) var isRinging = false
     /// Has the keyboard.
     private(set) var isEdited = false
@@ -22,6 +23,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     var wholeHeight: CGFloat
     /// The window changes its size by itself: not a move of the note.
     var isChangingSize = false
+    /// It was opened, or rings, on another desktop than its own.
+    var isVisiting = false
     /// Where a folded note was, and where it is while it is unfolded only because it rings.
     var unfoldedForNow: (from: CGRect, to: CGRect)?
     /// Where a note was that is too small to show its first line while it rings, and where it is until then.
@@ -104,18 +107,19 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         updateOpacity()
         guard note.position == .desktop else {
             let old = panel.level
-            panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack)
+            panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack,
+                        staysOnDesktop: staysOnDesktop)
             if panel.level != old { controller.keepUsedWindowInFront() }
             return
         }
         if isRinging { isInFront = true }
-        panel.apply(position: .desktop, raised: isInFront)
+        panel.apply(position: .desktop, raised: isInFront, staysOnDesktop: staysOnDesktop)
         guard isInFront, !isInUse, !isRinging else { return }
         // Not at once: the keyboard may be on its way to this note, or back from its alarm window.
         DispatchQueue.main.async { [weak self] in
             guard let self, !isInUse, !isRinging else { return }
             isInFront = false
-            panel.apply(position: note.position, raised: false)
+            panel.apply(position: note.position, raised: false, staysOnDesktop: staysOnDesktop)
         }
     }
 
@@ -137,19 +141,22 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
-        let style = controller.preferences.noteStyle
-        if shownStyle != style || shownColor != note.color {
-            shownStyle = style
-            shownColor = note.color
-            // First, because the room for the ribbon depends on where the text starts.
-            textView.apply(style: style, color: note.color)
-            let paper = NotePaper(theme: style.theme, color: note.color)
-            content.apply(paper, padding: style.padding)
-            panel.shadowPanel.update(paper: paper, strength: style.shadow)
-        }
+        applyStyle()
+        content.strip.look = StripLook(theme: controller.preferences.noteStyle.theme, note: note)
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
         // Last, when everything that needs room is there.
         if startsToRing { enlargeForFirstLine() }
+    }
+
+    /// Also when the Mac becomes dark or light.
+    func applyStyle() {
+        let style = controller.preferences.noteStyle, isDark = panel.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        guard shownStyle != style || shownColor != note.color || isShownDark != isDark else { return }
+        (shownStyle, shownColor, isShownDark) = (style, note.color, isDark)
+        // First, because the room for the ribbon depends on where the text starts.
+        textView.apply(style: style, color: note.color, isDark: isDark)
+        content.apply(textView.paper, padding: style.padding)
+        panel.shadowPanel.update(paper: textView.paper, strength: style.shadow)
     }
 
     /// At a frame, or where it is now, but always where it can be reached.
@@ -236,7 +243,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     private func moved() {
         guard !isChangingSize else { return }
         if !content.isFolded { wholeHeight = wholeFrame.height }
-        controller.windowMoved(to: wholeFrame, for: id, byUser: NSEvent.pressedMouseButtons != 0)
+        controller.windowMoved(to: wholeFrame, for: id, byUser: controller.places.isMouseDown())
     }
 
     func windowDidMove(_ notification: Notification) { moved() }

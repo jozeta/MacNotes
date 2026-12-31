@@ -29,6 +29,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private(set) lazy var images = NoteImageCache(store: store)
     let colors = ColorChooser()
     let places = NotePlaces()
+    let desktops = Desktops()
     /// Whether notes on top are behind the other windows of this app for now.
     var areNotesBack = false
     /// The note the colour panel is open for.
@@ -68,6 +69,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(checkAlarms), name: .NSSystemClockDidChange, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(windowWillClose(_:)), name: NSWindow.willCloseNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(desktopChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         followOwnWindows()
         places.start() // again: the displays may have changed while the notes were read
         changed()
@@ -177,7 +180,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
         let note = store.create(text: text, color: preferences.newNoteColor, position: preferences.newNotePosition, frame: frame)
-        store.update(note.id) { $0.displays = places.current }
+        store.update(note.id) { ($0.displays, $0.desktop) = (places.current, desktop(for: frame)) }
         open(note.id)
         return note.id
     }
@@ -227,6 +230,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         let shown = store.notes.filter { $0.state == .onScreen }
         let ids = Set(shown.map(\.id))
         visibility.keepOnly(ids)
+        // Not when no note needs it: it is done at every change.
+        if shown.contains(where: { $0.desktop != nil }) { desktops.refresh() }
         for (id, window) in windows where !ids.contains(id) {
             windows[id] = nil
             window.close()
@@ -241,7 +246,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 windows[note.id] = NoteWindowController(note: note, frame: frame, controller: self)
                 if frame == note.frame { places.opened(note.id) }
             }
-            windows[note.id]?.setVisible(visibility.shows(note, isRinging: ringing.contains(note.id)))
+            windows[note.id]?.show(showing(note, isRinging: ringing.contains(note.id)))
         }
     }
 
@@ -303,8 +308,8 @@ final class AppController: NSObject, NSApplicationDelegate {
 extension AppController {
     private func remember(_ frame: CGRect, for id: String) {
         store.update(id) {
-            $0.frame = frame
-            $0.displays = places.current
+            ($0.frame, $0.displays) = (frame, places.current)
+            $0.desktop = desktop(of: $0, at: frame)
         }
         scheduleSave()
     }

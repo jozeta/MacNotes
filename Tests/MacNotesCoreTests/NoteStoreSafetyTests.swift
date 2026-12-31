@@ -113,9 +113,11 @@ final class NoteStoreSafetyTests: XCTestCase {
         try Data("å".utf8).write(to: note)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
         XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
-        XCTAssertEqual(try NoteFile.read(note, limit: 10), Data("å".utf8))
-        for other in [link, pipe, folder] { XCTAssertThrowsError(try NoteFile.read(other, limit: 10), other.lastPathComponent) }
-        XCTAssertThrowsError(try NoteFile.read(folder.appending(path: "d.md"), limit: 10)) {
+        try FileManager.default.createDirectory(at: folder.appending(path: "e.md"), withIntermediateDirectories: true)
+        let opened = try OpenFolder(folder)
+        XCTAssertEqual(try opened.read("a.md", limit: 10), Data("å".utf8))
+        for other in ["b.md", "c.md", "e.md"] { XCTAssertThrowsError(try opened.read(other, limit: 10), other) }
+        XCTAssertThrowsError(try opened.read("d.md", limit: 10)) {
             XCTAssertEqual(($0 as? CocoaError)?.code, .fileReadNoSuchFile)
         }
     }

@@ -54,11 +54,18 @@ public enum AlarmRepeat: String, CaseIterable, Sendable {
 public enum AlarmText {
     /// "18:30" today, "Thu 31 Dec 18:30" on another day.
     public static func time(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        text(date, calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "EEE d MMM HH:mm", calendar)
+    }
+
+    /// "31 December 2026, 18:30"
+    public static func full(_ date: Date, calendar: Calendar = .current) -> String { text(date, "d MMMM yyyy, HH:mm", calendar) }
+
+    private static func text(_ date: Date, _ format: String, _ calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "EEE d MMM HH:mm"
+        formatter.dateFormat = format
         return formatter.string(from: date)
     }
 }

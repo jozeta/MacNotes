@@ -87,9 +87,10 @@ final class ScreenChangeTests: ScreenTestCase {
         // This place can be reached on the built-in display too.
         let id = note(at: chosen)
         controller.saveNow()
-        let restarted = AppController(folder: folder)
+        let restarted = AppController(folder: folder, defaults: ownDefaults())
         restarted.places.screens = { [self.builtIn] }
         restarted.places.displays = { [self.builtIn] }
+        restarted.places.isMouseDown = { false }
         restarted.places.start()
         try restarted.store.load()
         restarted.changed()

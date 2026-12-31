@@ -23,7 +23,7 @@ final class NoteTextView: NSTextView {
 
     let layout = MarkdownLayout()
     private(set) var style = NoteStyle.standard
-    private var color = RGB.yellow
+    private(set) var paper = NotePaper(theme: .mac, color: .yellow)
     /// The lines whose symbols are shown.
     private var shownLines = NSRange(location: 0, length: 0)
     /// While text is styled. nil until there is an image.
@@ -58,7 +58,7 @@ final class NoteTextView: NSTextView {
         isAutomaticDataDetectionEnabled = false
         setAccessibilityLabel("Note text")
         updateDragTypeRegistration()
-        apply(style: style, color: color)
+        apply(style: style, color: .yellow)
     }
 
     @available(*, unavailable)
@@ -68,11 +68,12 @@ final class NoteTextView: NSTextView {
 
     // MARK: Text and style from outside
 
-    func apply(style: NoteStyle, color: RGB) {
+    func apply(style: NoteStyle, color: RGB, isDark: Bool = false) {
         self.style = style
-        self.color = color
+        paper = NotePaper(theme: style.theme, color: color, isDark: isDark)
         textContainerInset = Self.inset(for: style.padding)
-        layout.roundCheckboxes = style.theme == .mac
+        layout.roundCheckboxes = style.theme == .mac || style.theme.followsSystem || style.theme == .slate
+        layout.accent = style.theme.hasAccents ? (paper.accentColor, paper.tickColor) : nil
         layout.fixedLineHeight = style.theme == .notebook ? lineHeight : nil
         insertionPointColor = textColorForStyle
         typingAttributes = baseAttributes
@@ -98,7 +99,10 @@ final class NoteTextView: NSTextView {
 
     /// The chosen font, or the theme's. One that is not installed gives the system font.
     static func font(for style: NoteStyle) -> NSFont {
-        let system = NSFont.systemFont(ofSize: style.fontSize)
+        var system = NSFont.systemFont(ofSize: style.fontSize)
+        if style.theme == .widget, let rounded = system.fontDescriptor.withDesign(.rounded) {
+            system = NSFont(descriptor: rounded, size: style.fontSize) ?? system
+        }
         guard let name = style.fontName ?? Theme.defaultFontName(style.theme) else { return system }
         return NSFontManager.shared.font(withFamily: name, traits: [], weight: 5, size: style.fontSize)
             ?? NSFont(name: name, size: style.fontSize) ?? system
@@ -107,30 +111,12 @@ final class NoteTextView: NSTextView {
     /// The distance between the ruled lines of a notebook.
     var lineHeight: CGFloat { (style.fontSize * 1.7).rounded() }
 
-    private var paper: NotePaper { NotePaper(theme: style.theme, color: color) }
     private var textColorForStyle: NSColor { paper.textColor }
     private var baseFont: NSFont { Self.font(for: style) }
     var baseAttributes: [NSAttributedString.Key: Any] {
         var attributes: [NSAttributedString.Key: Any] = [.font: baseFont, .foregroundColor: textColorForStyle]
-        if style.theme == .notebook {
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.minimumLineHeight = lineHeight
-            paragraph.maximumLineHeight = lineHeight
-            // Right of the margin line.
-            paragraph.firstLineHeadIndent = 28
-            paragraph.headIndent = 28
-            attributes[.paragraphStyle] = paragraph
-        }
+        attributes[.paragraphStyle] = paragraphStyle
         return attributes
-    }
-
-    override func drawBackground(in rect: NSRect) {
-        super.drawBackground(in: rect)
-        guard style.theme == .notebook else { return }
-        NSColor(srgbRed: 0.24, green: 0.39, blue: 0.63, alpha: 0.28).setFill()
-        for line in stride(from: textContainerOrigin.y + lineHeight - 1, to: bounds.maxY, by: lineHeight) {
-            NSRect(x: rect.minX, y: line, width: rect.width, height: 1).intersection(rect).fill()
-        }
     }
 
     private var cursorLines: NSRange { showsSymbolsAtCursor ? lines(selectedRange()) : NSRange(location: 0, length: 0) }
@@ -158,6 +144,7 @@ final class NoteTextView: NSTextView {
         storage.beginEditing()
         storage.setAttributes(baseAttributes, range: range)
         for span in MarkdownStyler.spans(in: string, range: range) { add(span, to: storage) }
+        if range.location == 0 { styleTitle(in: storage) }
         storage.endEditing()
         needsDisplay = true
     }
@@ -169,8 +156,7 @@ final class NoteTextView: NSTextView {
         let color = textColorForStyle
         switch span.kind {
         case .heading(let level):
-            let scales = style.theme == .notebook ? [1.25, 1.15, 1.05, 1, 1, 1] : [1.5, 1.3, 1.15, 1.05, 1, 1]
-            let scale = scales[level - 1]
+            let scale = headingScale(level)
             changeFont(in: range, of: storage) { .bold($0.withSize(self.baseFont.pointSize * scale)) }
         case .bold:
             changeFont(in: range, of: storage) { font in
@@ -202,8 +188,10 @@ final class NoteTextView: NSTextView {
                  .backgroundColor: color.withAlphaComponent(0.08)], range: range)
         case .link(let address):
             storage.addAttributes([.noteLink: address, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+            if style.theme.hasAccents { storage.addAttribute(.foregroundColor, value: paper.accentColor, range: range) }
         case .noteLink(let title):
             storage.addAttributes([.linkedTitle: title, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+            if style.theme.hasAccents { storage.addAttribute(.foregroundColor, value: paper.accentColor, range: range) }
         case .symbol:
             let isShown = NSLocationInRange(range.location, shownLines)
             storage.addAttributes(isShown ? [.foregroundColor: paper.fadedTextColor(0.5)] : [.hiddenSymbol: true], range: range)
@@ -347,7 +335,7 @@ extension NoteTextView {
     /// become narrower by itself.
     func fill(_ size: NSSize) {
         minSize = size
-        layout.imageWidth = size.width - 2 * textContainerInset.width - 10 - (style.theme == .notebook ? 28 : 0)
+        layout.imageWidth = size.width - 2 * textContainerInset.width - 10 - rowMargins
         if style.wrapsText, frame.width != size.width { setFrameSize(NSSize(width: size.width, height: frame.height)) }
         sizeToFit()
         guard !style.wrapsText, let textContainer else { return }

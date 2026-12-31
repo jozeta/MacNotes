@@ -3,6 +3,15 @@ import MacNotesCore
 import XCTest
 @testable import MacNotes
 
+extension XCTestCase {
+    /// Settings for one test only. Those of the test program are shared by the tests that run beside each other.
+    func ownDefaults() -> UserDefaults {
+        let name = "macnotes-\(UUID().uuidString)"
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
+    }
+}
+
 /// An app with notes and settings of its own.
 @MainActor
 class ExtrasTestCase: XCTestCase {
@@ -11,12 +20,8 @@ class ExtrasTestCase: XCTestCase {
 
     override func setUp() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-extras-\(UUID().uuidString)")
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent))
-        addTeardownBlock {
-            try? FileManager.default.removeItem(at: folder)
-            defaults.removePersistentDomain(forName: folder.lastPathComponent)
-        }
-        controller = AppController(folder: folder, defaults: defaults)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        controller = AppController(folder: folder, defaults: ownDefaults())
         controller.alarmSound = nil
         try controller.store.load()
     }

@@ -13,7 +13,7 @@ final class NoteFeaturesTests: XCTestCase {
     override func setUp() async throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-features-\(UUID().uuidString)")
         addTeardownBlock { [folder] in try? FileManager.default.removeItem(at: folder!) }
-        controller = AppController(folder: folder)
+        controller = AppController(folder: folder, defaults: ownDefaults())
         controller.alarmSound = nil
         controller.places.screens = { [screen] in [screen] }
         try controller.store.load()
@@ -86,7 +86,7 @@ final class NoteFeaturesTests: XCTestCase {
         let note = try note()
         note.toggleFold()
         controller.store.flush()
-        let again = AppController(folder: folder)
+        let again = AppController(folder: folder, defaults: ownDefaults())
         again.places.screens = { [screen] in [screen] }
         try again.store.load()
         again.changed()

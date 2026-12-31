@@ -11,15 +11,13 @@ final class NoteRibbonTests: XCTestCase {
     override func setUp() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-ribbon-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        controller = AppController(folder: folder)
+        controller = AppController(folder: folder, defaults: ownDefaults())
         controller.alarmSound = nil
         controller.places.screens = { [CGRect(x: 0, y: 0, width: 1200, height: 800)] }
-        style = controller.preferences.noteStyle
         try controller.store.load()
     }
 
     override func tearDown() async throws {
-        controller.preferences.noteStyle = style
         controller.store.notes.map(\.id).forEach(controller.store.trash)
         controller.changed()
     }

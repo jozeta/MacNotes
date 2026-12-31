@@ -86,6 +86,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var isLocked = false
     /// Lets through what is behind it while it is not used.
     public var isTransparent = false
+    /// The desktop of Mission Control that it is only shown on, by the name that macOS gives it. It may have been removed since.
+    public var desktop: String?
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,

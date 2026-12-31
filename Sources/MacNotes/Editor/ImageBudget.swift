@@ -4,6 +4,8 @@ import AppKit
 struct ImageBudget {
     static let mostImages = 100
     static let mostPixels: CGFloat = 100_000_000
+    /// Of an image that comes when half of the pixels are used. All the images that are allowed fit in the other half.
+    private static let fewPixels = mostPixels / 2 / CGFloat(mostImages)
 
     private var images = mostImages
     private var pixels = mostPixels
@@ -19,12 +21,39 @@ struct ImageBudget {
 
     /// nil if it cannot be shown, or if there are too many. Also an image that is not there takes time to look for.
     mutating func next(_ load: () -> NSImage?) -> NSImage? {
-        guard images > 0, pixels > 0 else { return nil }
+        guard images > 0 else { return nil }
         images -= 1
-        guard let image = load(), Self.pixels(of: image) <= pixels else { return nil }
+        guard var image = load() else { return nil }
+        if pixels - Self.pixels(of: image) < Self.mostPixels / 2, Self.pixels(of: image) > Self.fewPixels {
+            guard let smaller = Self.lessSharp(image) else { return nil }
+            image = smaller
+        }
+        guard Self.pixels(of: image) <= pixels else { return nil }
         pixels -= Self.pixels(of: image)
         return image
     }
 
-    private static func pixels(of image: NSImage) -> CGFloat { image.size.width * image.size.height }
+    /// As large on the note, but with fewer pixels.
+    private static func lessSharp(_ image: NSImage) -> NSImage? {
+        let scale = (fewPixels / pixels(of: image)).squareRoot(), size = image.size
+        let width = max(1, Int(size.width * scale)), height = max(1, Int(size.height * scale))
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+            isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
+        NSGraphicsContext.restoreGraphicsState()
+        bitmap.size = size
+        let smaller = NSImage(size: size)
+        smaller.addRepresentation(bitmap)
+        return smaller
+    }
+
+    static func pixels(of image: NSImage) -> CGFloat {
+        guard let bitmap = image.representations.first, bitmap.pixelsWide > 0 else { return image.size.width * image.size.height }
+        return CGFloat(bitmap.pixelsWide) * CGFloat(bitmap.pixelsHigh)
+    }
 }

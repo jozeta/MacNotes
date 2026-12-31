@@ -33,7 +33,7 @@ The app ↔ its notes folder, which other apps can change, and GitHub, where upd
 - A false update: archives are signed (Ed25519) together with their version, and checked before they are unpacked.
   The description of a release is not signed, so the app does not show it.
 - A crafted note: only `http`, `https` and `mailto` links open, and a link to a note can only show or make a note.
-  Extreme nesting or length neither crashes nor blocks the parser (tested). A note is at most 10 MB and shows at most 100 images.
+  Extreme nesting or length neither crashes nor blocks the parser (tested). A note is at most 10 MB and shows at most 100 images, together at most 100 million pixels.
 - Another app that may write in the notes folder and nowhere else: MacNotes opens that folder without following links and reaches every
   file through the opened folder, so a link cannot make it read, write or delete elsewhere. One step is left: macOS moves an unused image
   to the Trash by its path, so the folder is checked just before it.

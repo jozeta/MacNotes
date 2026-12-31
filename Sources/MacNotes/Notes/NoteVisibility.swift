@@ -50,6 +50,9 @@ final class NoteVisibility {
         opened.insert(id)
     }
 
+    func isOpened(_ id: String) -> Bool { opened.contains(id) }
+    func close(_ ids: [String]) { opened.subtract(ids) }
+
     func keepOnly(_ ids: Set<String>) {
         hiddenForNow.formIntersection(ids)
         opened.formIntersection(ids)
@@ -92,7 +95,9 @@ final class NoteImageCache {
         // By the file and not by its name, which can be written in many ways.
         guard let stamp = store.imageStamp(path), !refused.contains(stamp) else { return nil }
         if let image = cache.object(forKey: stamp as NSString) { return image }
-        guard let image = store.imageData(path).flatMap(decode) else {
+        // One that could not be read is tried again.
+        guard let data = store.imageData(path) else { return nil }
+        guard let image = decode(data) else {
             refused.insert(stamp)
             return nil
         }

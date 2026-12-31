@@ -4,6 +4,22 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.6.0 (2026-12-31)
+
+- Seven new themes. Glass, Window, Widget, List and Page look like parts of the Mac, and are dark when the Mac is. Slate is a dark note
+  with light text, and Kraft is light packing paper held by a strip of tape.
+- Widget and List show how many boxes are ticked or left, Page shows when the note was last changed, and Window has the title and the
+  buttons of a window.
+- A note can be on one desktop of Mission Control only: Show On in its ⋯ menu. Settings → General decides for new notes. The note is there
+  again after a restart, and is shown on all desktops if its desktop is removed.
+- Notes in the position Normal Window are now also on all desktops, unless you choose one for them.
+- When another app makes the file of a note larger than 10 MB, what you write in MacNotes is still saved. The large file is kept under
+  another name.
+- A note with many large photos shows all of its 100 images. The last ones are less sharp.
+- A note or picture that could not be read for a moment is tried again, and a disk error while the folder is read no longer hides notes.
+- `library.json` may be a link to a file elsewhere again.
+- Deleting a note with many images is fast, also when there are many other notes.
+
 ## 0.5.1 (2026-12-31)
 
 - Text made to freeze the app, such as thousands of empty lines or one endless line, no longer does.

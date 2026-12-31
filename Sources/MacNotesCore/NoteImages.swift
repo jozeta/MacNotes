@@ -24,9 +24,8 @@ public enum NoteImages {
     }
 
     /// Whether `addImage` could have made it.
-    static func isOwn(_ path: String) -> Bool {
-        path.range(of: #"\AImages/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}\.(png|jpg|gif|heic)\z"#, options: .regularExpression) != nil
-    }
+    static func isOwn(_ path: String) -> Bool { path.range(of: #"\A"# + ownPath + #"\z"#, options: .regularExpression) != nil }
+    static let ownPath = #"Images/[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}\.(png|jpg|gif|heic)"#
 
     public static func paths(in text: String) -> [String] {
         // Most notes have none, and need not be parsed.
@@ -111,19 +110,30 @@ extension NoteStore {
         return names.filter { $0.contains(".md") }.allSatisfy { name in knownContents[String(name.dropLast(3))] != nil }
     }
 
-    /// Whether a note has this path. Most disks do not tell capital letters apart.
-    private func isUsed(_ path: String) -> Bool { notes.contains { $0.text.range(of: path, options: [.caseInsensitive, .literal]) != nil } }
+    /// The images of the app that notes mention, in small letters: most disks do not tell capital letters apart.
+    private func usedImages() -> Set<String> {
+        guard let paths = try? NSRegularExpression(pattern: NoteImages.ownPath, options: .caseInsensitive) else { return [] }
+        var used: Set<String> = []
+        for text in notes.map(\.text) {
+            for match in paths.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)) {
+                used.insert((text as NSString).substring(with: match.range).lowercased())
+            }
+        }
+        return used
+    }
 
     /// Moves the images that were removed from their notes to the Trash. For the start, when nothing can be undone any more. New ones
     /// are kept for a day, and all if a note may be missing. Only files that this app named are its own to delete.
     public func removeUnusedImages() {
         guard allNotesAreHere, let folder = try? openNotes().folder(NoteImages.folderName), let names = try? folder.names() else { return }
+        let used = usedImages()
         for name in names {
             let path = "\(NoteImages.folderName)/\(name)", file = imagesFolder.appending(path: name)
             // A copied or synced file keeps its old dates, but not the one of when it came into the folder.
             let values = try? file.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey])
             let dates = [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap(\.self)
-            guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400, !isUsed(path),
+            guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400,
+                  !used.contains(path.lowercased()),
                   // The Trash only takes a path. Nothing is lost if it leads elsewhere all the same: the file can be put back.
                   (try? openNotes().folder(NoteImages.folderName).isStill(at: imagesFolder)) == true, folder.isStill(at: imagesFolder)
             else { continue }
@@ -135,6 +145,7 @@ extension NoteStore {
     func removeImages(onlyIn text: String) {
         let paths = Set(NoteImages.paths(in: text)).filter(NoteImages.isOwn)
         guard !paths.isEmpty, let folder = try? openNotes().folder(NoteImages.folderName) else { return }
-        for path in paths where !isUsed(path) { try? folder.remove((path as NSString).lastPathComponent) }
+        let used = usedImages()
+        for path in paths where !used.contains(path.lowercased()) { try? folder.remove((path as NSString).lastPathComponent) }
     }
 }

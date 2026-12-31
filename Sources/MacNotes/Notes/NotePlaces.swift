@@ -11,6 +11,8 @@ final class NotePlaces {
     var screens: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     /// Whole displays: unlike the usable areas, they stay the same when the Dock changes.
     var displays: () -> [CGRect] = { NSScreen.screens.map(\.frame) }
+    /// A window that moves meanwhile is moved by the user.
+    var isMouseDown = { NSEvent.pressedMouseButtons != 0 }
     /// Runs something when macOS is done moving windows around a change of displays.
     var later: (@escaping @MainActor () -> Void) -> Void = { step in
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated(step) }

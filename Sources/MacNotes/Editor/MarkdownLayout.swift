@@ -29,6 +29,8 @@ final class InlineImage: NSObject {
 /// Leaves out hidden symbols and draws checkboxes and bullets, without changing the text itself.
 final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
     var roundCheckboxes = true
+    /// Ticked boxes are filled, in the colour of the note. nil for the colour of the text.
+    var accent: (box: NSColor, tick: NSColor)?
     /// Every line gets exactly this height, whatever its fonts, to stay on the ruled lines of a notebook.
     var fixedLineHeight: CGFloat?
     /// How far lines go around a slope across the top left corner. An image beside it gets less room.
@@ -182,9 +184,14 @@ final class MarkdownLayout: NSLayoutManager, NSLayoutManagerDelegate {
         let radius = roundCheckboxes ? box.width / 2 : box.width / 5
         let shape = NSBezierPath(roundedRect: box, xRadius: radius, yRadius: radius)
         shape.lineWidth = line
-        color.setStroke()
+        (accent?.box ?? color).setStroke()
         shape.stroke()
         guard isTicked else { return }
+        if let accent {
+            accent.box.setFill()
+            shape.fill()
+            accent.tick.setStroke()
+        }
         let tick = NSBezierPath()
         tick.move(to: NSPoint(x: box.minX + box.width * 0.25, y: box.minY + box.height * 0.53))
         tick.line(to: NSPoint(x: box.minX + box.width * 0.43, y: box.minY + box.height * 0.72))

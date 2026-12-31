@@ -255,3 +255,11 @@ Neither fallback is needed.
 
 Text system details (TextKit version, how checkboxes are drawn), exact spacing and colour values within the agreed
 mockups, animation, how shortcuts are recorded, and file names in the source.
+
+## Since 0.6
+
+- **Themes:** seven more, chosen by the owner from mockups: Glass, Window, Widget, List, Page, Slate and Kraft (with lighter paper than in the
+  mockup, and not tilted). The first five follow the appearance of the Mac. Strip, Blueprint and Receipt were not chosen.
+- **Desktops:** a note is on all desktops of Mission Control or on one, chosen per note, with a setting for new notes. A normal window is no
+  longer on a Space of its own by itself. macOS has no public way to name a Space, so the app asks the window server and does without if it
+  gets no answer. A note is only put on its desktop while that is shown; the app never switches desktops or moves windows between them.

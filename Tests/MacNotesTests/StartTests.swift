@@ -11,7 +11,7 @@ final class StartTests: XCTestCase {
     override func setUp() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-start-\(UUID().uuidString)")
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        controller = AppController(folder: folder)
+        controller = AppController(folder: folder, defaults: ownDefaults())
         controller.alarmSound = nil
     }
 

@@ -1,130 +1,6 @@
 import AppKit
 import MacNotesCore
 
-/// The strip at the top of a note: drags the window, and shows its buttons while they are useful.
-final class NoteStrip: NSView {
-    let hideButton = NoteStrip.button("xmark", "Hide note")
-    let menuButton = NoteStrip.button("ellipsis", "Note menu")
-    /// Only for a locked note, and says so.
-    let lockButton = NoteStrip.button("lock.fill", "Unlock note")
-    private let buttons = NSStackView()
-    private let label = NSTextField(labelWithString: "")
-    /// Shown while the note is folded, with what its ribbon says.
-    var title: String? { didSet { updateLabel() } }
-    var ribbon: NoteRibbon? { didSet { if ribbon != oldValue { updateLabel() } } }
-    /// Not under the ribbon.
-    var hidesOnTheRight = false {
-        didSet {
-            guard hidesOnTheRight != oldValue else { return }
-            // First out of both sides: a view that is moved while it is still in the other would be removed.
-            buttons.setViews([], in: .leading)
-            buttons.setViews([], in: .trailing)
-            buttons.setViews(hidesOnTheRight ? [] : [hideButton], in: .leading)
-            buttons.setViews(hidesOnTheRight ? [lockButton, menuButton, hideButton] : [lockButton, menuButton], in: .trailing)
-        }
-    }
-    var onDoubleClick: (() -> Void)?
-
-    init() {
-        super.init(frame: .zero)
-        buttons.orientation = .horizontal
-        buttons.spacing = 4
-        buttons.addView(hideButton, in: .leading)
-        buttons.addView(lockButton, in: .trailing)
-        buttons.addView(menuButton, in: .trailing)
-        lockButton.isHidden = true
-        buttons.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(buttons)
-        NSLayoutConstraint.activate([
-            buttons.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            buttons.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-            buttons.topAnchor.constraint(equalTo: topAnchor),
-            buttons.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        label.lineBreakMode = .byTruncatingTail
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: centerXAnchor), label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 32),
-        ])
-        setButtonsVisible(false)
-    }
-
-    private func updateLabel() {
-        let text = NSMutableAttributedString()
-        if let title {
-            if let ribbon, let name = ribbon.name {
-                let ink: NSColor = NoteColors.textIsDark(on: ribbon.color) ? .black : .white
-                // The title needs the room more, to tell notes apart.
-                let short = name.count > 12 ? name.prefix(11).trimmingCharacters(in: .whitespaces) + "…" : name
-                text.append(NSAttributedString(
-                    string: " \(short.uppercased()) ", attributes: [.backgroundColor: NSColor(ribbon.color), .foregroundColor: ink]))
-                text.append(NSAttributedString(string: "  "))
-            }
-            text.append(NSAttributedString(string: title))
-            if let alarm = ribbon?.alarm { text.append(NSAttributedString(string: "  ⏰ \(alarm)")) }
-        }
-        let whole = NSRange(location: 0, length: text.length), paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingTail
-        text.addAttribute(.font, value: label.font ?? .systemFont(ofSize: 11), range: whole)
-        text.addAttribute(.paragraphStyle, value: paragraph, range: whole)
-        text.enumerateAttribute(.foregroundColor, in: whole) { value, range, _ in
-            if value == nil { text.addAttribute(.foregroundColor, value: tint, range: range) }
-        }
-        label.attributedStringValue = text
-        label.isHidden = title == nil
-        label.setAccessibilityLabel([title, ribbon?.accessibilityLabel].compactMap(\.self).joined(separator: ", "))
-    }
-
-    var labelText: String { label.stringValue }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// Faded rather than removed, so that VoiceOver always finds the buttons.
-    func setButtonsVisible(_ visible: Bool) { buttons.alphaValue = visible ? 1 : 0 }
-
-    private var tint = NSColor.black
-
-    func setTint(_ color: NSColor) {
-        tint = color
-        for button in [hideButton, menuButton, lockButton] { button.contentTintColor = color }
-        updateLabel()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { onDoubleClick?() } else { window?.performDrag(with: event) }
-    }
-
-    /// Everything but the buttons is for dragging. The views in between would swallow the first click on a note in the
-    /// background.
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let hit = super.hitTest(point) else { return nil }
-        return hit is NSButton ? hit : self
-    }
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    private static func button(_ symbol: String, _ label: String) -> NSButton {
-        let button = FirstClickButton()
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
-        button.isBordered = false
-        button.toolTip = label
-        button.setAccessibilityLabel(label)
-        button.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        button.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        return button
-    }
-}
-
-/// Reacts to the first click also when another app is in front.
-private final class FirstClickButton: NSButton {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
 /// Shown while a note's alarm rings.
 final class RingingBar: NSStackView {
     let dismissButton: NSButton = FirstClickButton(title: "Dismiss", target: nil, action: nil)
@@ -271,7 +147,9 @@ final class NoteContentView: NSView {
         bottomMargin?.constant = isFolded ? 0 : margin
         paperView.paper = paper
         updateRibbon()
-        strip.setTint(paper.fadedTextColor(0.7, contrast: 3))
+        strip.setTint(
+            paper.fadedTextColor(0.7, contrast: paper.theme.followsSystem ? 4.5 : 3),
+            accent: paper.theme.hasAccents ? paper.accentColor : nil, isDark: paper.isDark)
         offerButton.contentTintColor = paper.fadedTextColor(0.8, contrast: 4.5)
         resizeHandle.tint = paper.fadedTextColor(0.5, contrast: 3)
     }
@@ -345,6 +223,13 @@ final class NoteContentView: NSView {
         // The time is what matters on a narrow note.
         if offerButton.fittingSize.width > bounds.width - 2 * ResizeHandle.size { offerButton.title = time }
         offerButton.toolTip = "Set an alarm for “\(offer.words)”"
+    }
+
+    var onAppearanceChange: (() -> Void)?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange?()
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

@@ -1,7 +1,17 @@
 import Foundation
 
 public enum ThemeID: String, Codable, CaseIterable, Sendable {
-    case mac, realistic, cartoon, notebook
+    case mac, glass, window, widget, list, page
+    case realistic, cartoon, notebook, slate, kraft
+
+    /// Dark when the Mac is.
+    public var followsSystem: Bool { [.glass, .window, .widget, .list, .page].contains(self) }
+    /// What is behind the note shines through.
+    public var isTranslucent: Bool { self == .mac || self == .glass }
+    /// The first line looks like a title, in the note's colour.
+    public var hasTitleLine: Bool { [.widget, .list, .slate].contains(self) }
+    /// The paper is not in the note's colour, so boxes and links are.
+    public var hasAccents: Bool { hasTitleLine || self == .page }
 }
 
 public enum ShadowStrength: String, Codable, CaseIterable, Sendable {
@@ -92,19 +102,53 @@ public struct NoteStyle: Codable, Equatable, Sendable {
 public enum Theme {
     /// The colour of the paper, which decides the colour of the text. A notebook has pale paper with a touch of the colour.
     /// Yellow is that pale already.
-    public static func paper(_ id: ThemeID, color: RGB) -> RGB {
-        guard id == .notebook, color != .yellow else { return color }
-        func mix(_ part: Double, _ paper: Double) -> Double { part * 0.35 + paper * 0.65 }
-        return RGB(red: mix(color.red, 1), green: mix(color.green, 0.99), blue: mix(color.blue, 0.96))
+    public static func paper(_ id: ThemeID, color: RGB, isDark: Bool = false) -> RGB {
+        switch id {
+        case .mac, .realistic, .cartoon: color
+        case .glass, .window: mix(color, isDark ? 0.16 : 1, RGB(hex: 0x1C1F24))
+        case .widget, .page: RGB(hex: isDark ? 0x1E1E20 : 0xFFFFFF)
+        case .list: mix(color, isDark ? 0.08 : 0.3, RGB(hex: isDark ? 0x111113 : 0xF6F6F9))
+        case .notebook: mix(color, color == .yellow ? 1 : 0.35, RGB(red: 1, green: 0.99, blue: 0.96))
+        case .slate: RGB(hex: 0x2D3135)
+        case .kraft: RGB(hex: 0xEFDFC6)
+        }
+    }
+
+    /// Behind the lines of a list.
+    public static func card(isDark: Bool) -> RGB { isDark ? RGB(hex: 0x323236) : RGB(hex: 0xFFFFFF) }
+
+    /// The note's colour, strong enough to read on the paper.
+    public static func accent(_ color: RGB, on paper: RGB) -> RGB {
+        let isGrey = max(color.red, color.green, color.blue) - min(color.red, color.green, color.blue) < 0.05
+        let end: Double = NoteColors.textIsDark(on: paper) ? 0 : 1
+        var accent = isGrey ? color : strong(color), part = 1.0
+        while part > 0, NoteColors.contrast(accent, paper) < 4.5 {
+            part -= 0.02
+            accent = mix(isGrey ? color : strong(color), part, RGB(red: end, green: end, blue: end))
+        }
+        return accent
+    }
+
+    /// The same hue without the white in it. Pale colours would become a muddy grey when they are made darker.
+    public static func strong(_ color: RGB) -> RGB {
+        let low = min(color.red, color.green, color.blue), high = max(color.red, color.green, color.blue)
+        guard high > low else { return color }
+        func stretch(_ part: Double) -> Double { ((part - low) / (high - low) * 0.8 + 0.2) * max(high, 0.8) }
+        return RGB(red: stretch(color.red), green: stretch(color.green), blue: stretch(color.blue))
+    }
+
+    public static func mix(_ color: RGB, _ part: Double, _ other: RGB) -> RGB {
+        func mix(_ one: Double, _ two: Double) -> Double { one * part + two * (1 - part) }
+        return RGB(red: mix(color.red, other.red), green: mix(color.green, other.green), blue: mix(color.blue, other.blue))
     }
 
     /// nil means the system font.
     public static func defaultFontName(_ id: ThemeID) -> String? {
         switch id {
-        case .mac: nil
+        case .mac, .glass, .window, .widget, .list, .page, .slate: nil
         case .realistic: "Bradley Hand"
         case .cartoon: "Chalkboard SE"
-        case .notebook: "Noteworthy"
+        case .notebook, .kraft: "Noteworthy"
         }
     }
 }
@@ -125,8 +169,12 @@ public enum NoteColors {
     public static func textContrast(on color: RGB, opacity: Double) -> Double {
         let text: Double = textIsDark(on: color) ? 0 : 1
         func mix(_ part: Double) -> Double { text * opacity + part * (1 - opacity) }
-        let paper = luminance(color), ink = luminance(RGB(red: mix(color.red), green: mix(color.green), blue: mix(color.blue)))
-        return (max(paper, ink) + 0.05) / (min(paper, ink) + 0.05)
+        return contrast(color, RGB(red: mix(color.red), green: mix(color.green), blue: mix(color.blue)))
+    }
+
+    static func contrast(_ one: RGB, _ other: RGB) -> Double {
+        let one = luminance(one), other = luminance(other)
+        return (max(one, other) + 0.05) / (min(one, other) + 0.05)
     }
 
     /// The wanted opacity, or as much more as the text needs to be readable.

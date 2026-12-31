@@ -76,6 +76,15 @@ private struct GeneralSettings: View {
                     Text("Always on Top").tag(PositionMode.onTop)
                     Text("Normal Window").tag(PositionMode.normal)
                 }
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("Show on", selection: $preferences.newNotesStayOnDesktop) {
+                        Text("All Desktops").tag(false)
+                        Text("The Desktop They Are Made On").tag(true)
+                    }
+                    .disabled(!Desktops.isAvailable)
+                    Text("These are the desktops in Mission Control. To change one note, use Show On in its ⋯ menu.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
             }
             Section("Alarms") {
                 VStack(alignment: .leading, spacing: 4) {
@@ -108,7 +117,7 @@ private struct StyleSettings: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 2) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 6), spacing: 4) {
                     ForEach(ThemeID.allCases, id: \.self) { theme in
                         ThemeTile(theme: theme, color: preferences.newNoteColor, isSelected: preferences.noteStyle.theme == theme) {
                             preferences.noteStyle.theme = theme
@@ -206,60 +215,5 @@ private struct ColorSwatches: View {
         .help(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-/// A small note in the look of a theme.
-private struct ThemeTile: View {
-    let theme: ThemeID
-    let color: RGB
-    let isSelected: Bool
-    let choose: () -> Void
-
-    var body: some View {
-        let paper = NotePaper(theme: theme, color: color)
-        Button(action: choose) {
-            VStack(spacing: 6) {
-                Image(size: CGSize(width: 92, height: 84)) { context in
-                    context.withCGContext { cgContext in
-                        cgContext.translateBy(x: 0, y: 84)
-                        cgContext.scaleBy(x: 1, y: -1)
-                        NSGraphicsContext.saveGraphicsState()
-                        NSGraphicsContext.current = NSGraphicsContext(cgContext: cgContext, flipped: false)
-                        let bounds = CGRect(x: 0, y: 0, width: 92, height: 84)
-                        let rect = CGRect(x: 8, y: 12, width: 72, height: 66)
-                        paper.drawShadow(.light, around: rect, in: bounds)
-                        paper.draw(in: rect)
-                        NSGraphicsContext.restoreGraphicsState()
-                    }
-                }
-                .overlay {
-                    Text("Aa")
-                        .font(Font(NoteTextView.font(for: NoteStyle(theme: theme, fontSize: 20)) as CTFont))
-                        .foregroundStyle(Color(nsColor: paper.textColor))
-                        .offset(x: theme == .notebook ? 10 : -2)
-                }
-                Text(theme.title).fontWeight(isSelected ? .semibold : .regular)
-            }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 3)
-            .background(isSelected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: isSelected ? 2 : 0) }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(theme.title) theme")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-extension ThemeID {
-    var title: String {
-        switch self {
-        case .mac: "Mac"
-        case .realistic: "Realistic"
-        case .cartoon: "Cartoon"
-        case .notebook: "Notebook"
-        }
     }
 }

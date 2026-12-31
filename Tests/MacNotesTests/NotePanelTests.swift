@@ -14,7 +14,7 @@ final class NotePanelTests: XCTestCase {
         XCTAssertTrue(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .fullScreenAuxiliary]))
         panel.apply(position: .normal, raised: false)
         XCTAssertEqual(panel.level, .normal)
-        XCTAssertFalse(panel.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertTrue(panel.collectionBehavior.contains(.canJoinAllSpaces))
         panel.apply(position: .desktop, raised: false)
         XCTAssertEqual(panel.level, desktop)
         XCTAssertTrue(panel.collectionBehavior.isSuperset(of: [.canJoinAllSpaces, .stationary]))
@@ -30,6 +30,6 @@ final class NotePanelTests: XCTestCase {
             XCTAssertFalse(panel.collectionBehavior.isDisjoint(with: [.canJoinAllSpaces, .moveToActiveSpace]))
         }
         panel.apply(position: .normal, raised: false)
-        XCTAssertEqual(panel.collectionBehavior, [])
+        XCTAssertEqual(panel.collectionBehavior, .canJoinAllSpaces)
     }
 }

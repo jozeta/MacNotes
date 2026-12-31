@@ -31,23 +31,26 @@ final class NotePanel: NSPanel {
     private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
 
     /// A raised note is in front of everything, whatever its position: while it is being edited, or rings.
-    /// `stepsBack` is for a window of this app that is used now.
-    func apply(position: PositionMode, raised: Bool, stepsBack: Bool = false) {
+    /// `stepsBack` is for a window of this app that is used now. A note that stays on its desktop is on no other.
+    func apply(position: PositionMode, raised: Bool, stepsBack: Bool = false, staysOnDesktop: Bool = false) {
         let level: NSWindow.Level = switch position {
         case .onTop: stepsBack && !raised ? .normal : .floating
         case .normal: raised ? .floating : .normal
         case .desktop: raised ? .floating : Self.desktopLevel
         }
-        let behavior: NSWindow.CollectionBehavior = switch position {
-        case .onTop: [.canJoinAllSpaces, .fullScreenAuxiliary]
-        // Raised, it comes to where the user is, also in a full-screen app.
-        case .normal: raised ? [.moveToActiveSpace, .fullScreenAuxiliary] : []
-        case .desktop: [.canJoinAllSpaces, .stationary, .ignoresCycle, raised ? .fullScreenAuxiliary : []]
-        }
+        let behavior = Self.behavior(position: position, raised: raised, staysOnDesktop: staysOnDesktop)
         for window in [self, shadowPanel] {
             if window.level != level { window.level = level }
             if window.collectionBehavior != behavior { window.collectionBehavior = behavior }
         }
+    }
+
+    private static func behavior(position: PositionMode, raised: Bool, staysOnDesktop: Bool) -> NSWindow.CollectionBehavior {
+        var behavior: NSWindow.CollectionBehavior = position == .desktop ? [.stationary, .ignoresCycle] : []
+        // Also in a full-screen app when it is raised. One that stays on its desktop can be opened there for a moment.
+        if raised || staysOnDesktop || position == .onTop { behavior.insert(.fullScreenAuxiliary) }
+        if !staysOnDesktop { behavior.insert(.canJoinAllSpaces) } else if position != .desktop { behavior.insert(.managed) }
+        return behavior
     }
 
     override func close() {

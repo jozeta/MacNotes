@@ -98,10 +98,45 @@ final class HostileFolderTests: XCTestCase {
         XCTAssertEqual(store.notices, [.unreadableFile("large.md"), .unreadableFile("small.md")])
         store.setText("mine", for: "small")
         store.flush()
-        XCTAssertTrue(store.hasUnsavedChanges)
-        var info = stat()
-        XCTAssertEqual(stat(fixture.file("small").path, &info), 0)
-        XCTAssertEqual(Int(info.st_size), NoteFile.maximumSize + 1, "it is not overwritten")
+        XCTAssertFalse(store.hasUnsavedChanges, "what was written in the app is saved")
+        XCTAssertEqual(try fixture.read("small"), "mine")
+        let sizes = try files.contentsOfDirectory(at: fixture.files, includingPropertiesForKeys: [.fileSizeKey])
+            .map { try $0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 }
+        XCTAssertEqual(sizes.sorted(), [4, NoteFile.maximumSize + 1, NoteFile.maximumSize + 1], "the large one has a name of its own")
+    }
+
+    func testANoteWhoseFileBecameTooLargeCanBeDeleted() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "a", color: .yellow, position: .desktop).id
+        store.flush()
+        XCTAssertEqual(truncate(fixture.file(id).path, off_t(NoteFile.maximumSize) + 1), 0)
+        store.trash(id)
+        store.deletePermanently(id)
+        XCTAssertEqual(store.notes.count, 0)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: fixture.files.path).count, 1, "the version of the other app is kept")
+    }
+
+    /// Some keep it in a synced folder. It is the user's own choice: other apps are only let into the notes folder.
+    func testTheLibraryMayBeALinkToAFile() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let id = store.create(text: "a", color: RGB(hex: 0x123456), position: .desktop).id
+        store.flush()
+        let elsewhere = fixture.folder.appending(path: "synced.json")
+        try files.moveItem(at: fixture.library, to: elsewhere)
+        try files.createSymbolicLink(at: fixture.library, withDestinationURL: elsewhere)
+        XCTAssertEqual(try fixture.loadedStore().notes.first { $0.id == id }?.color, RGB(hex: 0x123456))
+    }
+
+    /// Each path must not be looked for in all the text of all notes.
+    func testDeletingANoteWithManyImagesIsFast() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), images = fixture.files.appending(path: "Images")
+        try files.createDirectory(at: images, withIntermediateDirectories: true)
+        for _ in 0..<4 { store.create(text: String(repeating: "Some words. ", count: 40000), color: .yellow, position: .desktop) }
+        let text = (0..<2000).map { String(format: "![](Images/2026-01-01-%08x.png)", $0) }.joined(separator: "\n")
+        let id = store.create(text: text, color: .yellow, position: .desktop).id
+        store.flush()
+        store.trash(id)
+        XCTAssertLessThan(ContinuousClock().measure { store.deletePermanently(id) }, .seconds(3))
     }
 
     /// Otherwise it would be saved, and not be there after the next start.

@@ -4,12 +4,16 @@ import MacNotesCore
 /// The "⋯" menu of a note.
 @MainActor
 enum NoteMenu {
+    struct Desktop { let id: String, number: Int, isShown: Bool }
+
     struct Context {
         var groups = NoteGroup.standard
         var linkedFrom: [Note] = []
         var offer: DateOffer?
         /// By the setting, so that it cannot be changed for one note.
         var allAreTransparent = false
+        /// To choose from, with their numbers. Those of the display the note is on.
+        var desktops: [Desktop] = []
     }
 
     static func make(
@@ -57,6 +61,7 @@ private struct Builder {
             add(title, #selector(NoteWindowController.setPosition(_:)), value: position, ticked: note.position == position)
         }
         add(submenu: appMenu(apps), note.app.map { "Only with \($0.name)" } ?? "Show Only with App")
+        if !context.desktops.isEmpty { add(submenu: desktopMenu, "Show On: \(desktopName ?? "All Desktops")") }
         result.addItem(.separator())
         add(submenu: labelMenu, labels.first { $0.id == note.label }.map { "Label: \($0.title)" } ?? "Label")
         add(submenu: backgroundMenu, "Background")
@@ -86,6 +91,19 @@ private struct Builder {
         let isRunning = apps.contains { $0.bundleID == note.app?.bundleID }
         for app in (isRunning ? [] : [note.app].compactMap(\.self)) + apps {
             add(app.name, action, to: menu, value: app, ticked: note.app?.bundleID == app.bundleID)
+        }
+        return menu
+    }
+
+    private var desktopName: String? { context.desktops.first { $0.id == note.desktop }.map { "Desktop \($0.number)" } }
+
+    private var desktopMenu: NSMenu {
+        let menu = NSMenu(), action = #selector(NoteWindowController.setDesktop(_:))
+        add("All Desktops", action, to: menu, ticked: desktopName == nil)
+        menu.addItem(.separator())
+        for desktop in context.desktops {
+            let title = "Desktop \(desktop.number)" + (desktop.isShown ? " (This One)" : "")
+            add(title, action, to: menu, value: desktop.id, ticked: desktop.id == note.desktop)
         }
         return menu
     }

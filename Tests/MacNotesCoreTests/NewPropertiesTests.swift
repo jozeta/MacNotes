@@ -13,6 +13,7 @@ final class NewPropertiesTests: XCTestCase {
             $0.isLocked = true
             $0.isTransparent = true
             $0.group = "my group"
+            $0.desktop = "A-B"
             $0.textChanged(from: "- [ ] a", labels: [done], defaults: NoteTraits(), now: fixture.now)
         }
         first.flush()

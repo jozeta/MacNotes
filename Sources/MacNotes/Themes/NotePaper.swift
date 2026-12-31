@@ -7,13 +7,30 @@ struct NotePaper {
 
     let theme: ThemeID
     let color: RGB
+    /// The Mac is dark, and the theme follows it.
+    let isDark: Bool
+    /// What the text is on.
+    let paper: RGB
+
+    init(theme: ThemeID, color: RGB, isDark: Bool = false) {
+        self.theme = theme
+        self.color = color
+        self.isDark = isDark && theme.followsSystem
+        paper = Theme.paper(theme, color: color, isDark: self.isDark)
+    }
+
+    /// For titles, boxes and links. Readable on the card of a list too.
+    var accentColor: NSColor {
+        NSColor(Theme.accent(color, on: theme == .list && isDark ? Theme.card(isDark: true) : paper))
+    }
+    var tickColor: NSColor { isDark || theme == .slate ? .black : .white }
 
     /// The colour of text and symbols on this paper.
-    var textColor: NSColor { NoteColors.textIsDark(on: Theme.paper(theme, color: color)) ? .black : .white }
+    var textColor: NSColor { NoteColors.textIsDark(on: paper) ? .black : .white }
 
     /// The text colour, fainter but still readable.
     func fadedTextColor(_ opacity: Double, contrast: Double = 4.5) -> NSColor {
-        textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: Theme.paper(theme, color: color), contrast: contrast))
+        textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: paper, contrast: contrast))
     }
 
     /// Behind highlighted text: amber that keeps dark or light text readable.
@@ -24,36 +41,44 @@ struct NotePaper {
 
     /// The outline of the paper. y goes up.
     func outline(in rect: CGRect) -> NSBezierPath {
-        switch theme {
-        case .mac: return NSBezierPath(roundedRect: rect, xRadius: 13, yRadius: 13)
-        case .cartoon: return NSBezierPath(roundedRect: rect, xRadius: 18, yRadius: 18)
-        case .notebook: return NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
-        case .realistic:
-            // The lower right corner curls up a little.
-            let path = NSBezierPath()
-            path.move(to: NSPoint(x: rect.minX, y: rect.maxY))
-            path.line(to: NSPoint(x: rect.maxX, y: rect.maxY))
-            path.line(to: NSPoint(x: rect.maxX, y: rect.minY + 9))
-            path.curve(
-                to: NSPoint(x: rect.maxX - 50, y: rect.minY), controlPoint1: NSPoint(x: rect.maxX - 8, y: rect.minY + 3),
-                controlPoint2: NSPoint(x: rect.maxX - 26, y: rect.minY))
-            path.line(to: NSPoint(x: rect.minX, y: rect.minY))
-            path.close()
-            return path
+        if theme != .realistic {
+            let radius = radius(in: rect)
+            return NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
         }
+        // The lower right corner curls up a little.
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: rect.minX, y: rect.maxY))
+        path.line(to: NSPoint(x: rect.maxX, y: rect.maxY))
+        path.line(to: NSPoint(x: rect.maxX, y: rect.minY + 9))
+        path.curve(
+            to: NSPoint(x: rect.maxX - 50, y: rect.minY), controlPoint1: NSPoint(x: rect.maxX - 8, y: rect.minY + 3),
+            controlPoint2: NSPoint(x: rect.maxX - 26, y: rect.minY))
+        path.line(to: NSPoint(x: rect.minX, y: rect.minY))
+        path.close()
+        return path
     }
 
-    /// `opacity` is for the Mac theme, which lets what is behind it shine through.
+    /// Smaller for a folded note.
+    func radius(in rect: CGRect) -> CGFloat {
+        let radii: [ThemeID: CGFloat] = [
+            .mac: 13, .glass: 20, .window: 11, .widget: 22, .list: 16, .page: 12, .cartoon: 18, .notebook: 4, .slate: 6, .kraft: 1,
+        ]
+        return min(radii[theme] ?? 0, rect.height / 2, rect.width / 2)
+    }
+
+    /// `opacity` is for the themes that let what is behind them shine through.
     func draw(in rect: CGRect, opacity: CGFloat = 1) {
-        let paper = NSColor(Theme.paper(theme, color: color))
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         let outline = outline(in: rect)
         outline.addClip()
-        paper.withAlphaComponent(theme == .mac ? opacity : 1).setFill()
+        NSColor(paper).withAlphaComponent(theme.isTranslucent ? opacity : 1).setFill()
         outline.fill()
         switch theme {
-        case .mac: break
+        case .mac, .glass, .widget, .list, .page: break
+        case .window: drawWindowBar(in: rect)
+        case .slate: drawSlate(in: rect)
+        case .kraft: drawKraft(in: rect)
         case .realistic:
             // The glued edge at the top, and light falling on the curled corner.
             let top = NSRect(x: rect.minX, y: rect.maxY - rect.height * 0.16, width: rect.width, height: rect.height * 0.16)
@@ -72,6 +97,7 @@ struct NotePaper {
                 NSBezierPath(ovalIn: NSRect(x: rect.minX + 12, y: hole - 5, width: 10, height: 10)).fill()
             }
         }
+        if theme.followsSystem { drawEdge(outline) }
     }
 
     // MARK: Shadow
@@ -138,7 +164,6 @@ final class PaperView: NSView {
         blur.blendingMode = .behindWindow
         blur.state = .active
         blur.material = .popover
-        blur.maskImage = Self.mask
         for view in [blur, tint] {
             view.frame = bounds
             view.autoresizingMask = [.width, .height]
@@ -153,25 +178,35 @@ final class PaperView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     @objc private func update() {
-        let isOpaque = paper.theme != .mac || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let isOpaque = !paper.theme.isTranslucent || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         blur.isHidden = isOpaque
         // A light material behind dark text and the other way round keeps the text readable on any wallpaper.
         blur.appearance = NSAppearance(named: paper.textColor == .black ? .aqua : .darkAqua)
         tint.paper = paper
-        tint.opacity = isOpaque ? 1 : 0.85
+        tint.opacity = isOpaque ? 1 : paper.theme == .glass ? 0.5 : 0.85
         tint.needsDisplay = true
+        updateMask()
     }
 
-    private static let mask: NSImage = {
-        let image = NSImage(size: NSSize(width: 27, height: 27), flipped: false) { rect in
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateMask()
+    }
+
+    /// Cuts the blur to the outline of the paper.
+    private func updateMask() {
+        let radius = paper.radius(in: bounds).rounded(.down)
+        guard !blur.isHidden, radius > 0, blur.maskImage?.capInsets.top != radius else { return }
+        let side = 2 * radius + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
             NSColor.black.setFill()
-            NotePaper(theme: .mac, color: .yellow).outline(in: rect).fill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
             return true
         }
-        image.capInsets = NSEdgeInsets(top: 13, left: 13, bottom: 13, right: 13)
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
         image.resizingMode = .stretch
-        return image
-    }()
+        blur.maskImage = image
+    }
 }
 
 private final class PaperTintView: NSView {
@@ -229,7 +264,7 @@ private final class ShadowView: NSView {
         let margin = NotePaper.shadowMargin
         let rect = bounds.insetBy(dx: margin, dy: margin)
         paper.drawShadow(strength, around: rect, in: bounds)
-        guard let ribbon else { return }
+        guard ribbon != nil || paper.theme == .kraft else { return }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         // Only outside the paper, which can be translucent.
@@ -237,6 +272,8 @@ private final class ShadowView: NSView {
         outside.append(paper.outline(in: rect))
         outside.windingRule = .evenOdd
         outside.addClip()
+        if paper.theme == .kraft { paper.drawTape(in: rect) }
+        guard let ribbon else { return }
         let corner = NSAffineTransform()
         corner.translateX(by: rect.minX, yBy: rect.maxY)
         corner.scaleX(by: 1, yBy: -1)
