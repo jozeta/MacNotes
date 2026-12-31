@@ -37,13 +37,18 @@ extension Note {
             labelChange?.alarm = nil // so that it stays: a tick must not cost a reminder
             setLabel(label, replacing: current, defaults: defaults, now: now)
             ruleLabel = RuleLabel(given: label.id, before: old.id, change: old.change, old: old.traits, behindApp: behindApp, new: traits)
-        } else if let rule = ruleLabel, rule.given == self.label {
-            takeBack(rule)
-            // The label from before may have been deleted since.
-            guard let id = rule.before, !labels.contains(where: { $0.id == id }) else { return }
-            labelChange?.alarm = nil
-            setLabel(nil, defaults: defaults, now: now)
+        } else {
+            takeBackRule(labels: labels, defaults: defaults, now: now)
         }
+    }
+
+    private mutating func takeBackRule(labels: [NoteLabel], defaults: NoteTraits, now: Date) {
+        guard let rule = ruleLabel, rule.given == self.label else { return }
+        takeBack(rule)
+        // The label from before may have been deleted since.
+        guard let id = rule.before, !labels.contains(where: { $0.id == id }) else { return }
+        labelChange?.alarm = nil
+        setLabel(nil, defaults: defaults, now: now)
     }
 
     var traits: NoteTraits {
@@ -54,7 +59,7 @@ extension Note {
         let (old, new, current) = (rule.old, rule.new, traits)
         if old.position != new.position, current.position == new.position, let position = old.position {
             place(position)
-            if let app = rule.behindApp, app == self.app { (self.position, isOnTopForApp) = (.desktop, false) }
+            if let app = rule.behindApp, app.bundleID == self.app?.bundleID { (self.position, isOnTopForApp) = (.desktop, false) }
         }
         if current.color == new.color, let color = old.color { self.color = color }
         if current.group == new.group { group = old.group }
@@ -71,6 +76,9 @@ extension Note {
     /// ticked keeps the label for that, so that it can still get its old one back.
     public mutating func alarmRang(labels: [NoteLabel], defaults: NoteTraits, now: Date) {
         guard let label = labels.first(where: { $0.trigger == .alarmRings }), label.id != self.label else { return }
+        // A box can have been cleared in another app while this one was closed.
+        if !isAllTicked { takeBackRule(labels: labels, defaults: defaults, now: now) }
+        guard label.id != self.label else { return }
         if isAllTicked, let given = ruleLabel?.given, given == self.label, labels.contains(where: { $0.id == given }) { return }
         labelChange?.alarm = nil
         setLabel(label, replacing: labels.first { $0.id == self.label }, defaults: defaults, now: now)

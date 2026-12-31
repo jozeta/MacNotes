@@ -131,6 +131,7 @@ final class LabelRuleTests: XCTestCase {
             let before = note.position
             write("- [x] a", in: &note)
             XCTAssertEqual(note.position, .onTop)
+            note.app = FollowedApp(bundleID: "com.apple.Safari", name: "Safari in another language")
             write("- [ ] a", in: &note)
             XCTAssertEqual(note.position, before)
             XCTAssertEqual(note.isOnTopForApp, !isBehind)
@@ -152,10 +153,12 @@ final class LabelRuleTests: XCTestCase {
     func testABoxClearedInAnotherAppMakesTheNoteUnfinished() {
         urgent.trigger = .alarmRings
         var note = note("- [ ] a")
+        note.color = RGB(hex: 0x0000FF)
         write("- [x] a", in: &note)
         note.text = "- [ ] a" // read at start
         note.alarmRang(labels: labels, defaults: defaults, now: now)
         XCTAssertEqual(note.label, "urgent")
+        XCTAssertEqual(note.color, RGB(hex: 0x0000FF), "chosen by hand")
     }
 
     func testTheAlarmStillBelongsToTheOldLabel() {
