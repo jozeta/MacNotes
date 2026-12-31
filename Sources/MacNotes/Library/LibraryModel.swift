@@ -100,7 +100,7 @@ final class LibraryModel {
     /// Beside a place: how much is in it.
     func count(of filter: NoteStore.Filter) -> Int {
         let notes = store.notes(in: filter)
-        return filter == .tasks ? notes.reduce(0) { $0 + $1.openTasks.count } : notes.count
+        return filter == .tasks ? notes.reduce(0) { $0 + $1.openTaskCount } : notes.count
     }
 
     func confirmDeletion() {
@@ -153,6 +153,8 @@ final class LibraryModel {
         switch notice {
         case .saveFailed: nil
         case .libraryReset: "The colours, positions and alarms of your notes could not be read and were reset. All texts are intact."
+        case .libraryDamaged:
+            "Some colours, positions, labels or alarms could not be read and were reset. The rest of your notes and all texts are intact."
         case .unreadableFile(let name): "“\(name)” could not be read as text, so it is not shown here. The file has not been changed."
         case .librarySaveFailed(let message): "Colours, positions and alarms could not be saved: \(message)"
         case .deleteFailed(_, let message): "A note could not be deleted: \(message)"

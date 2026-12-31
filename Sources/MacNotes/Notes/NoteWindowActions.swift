@@ -5,7 +5,41 @@ import MacNotesCore
 
 extension NoteWindowController {
     /// Where the note is, also while only its strip is shown.
-    var wholeFrame: CGRect { content.isFolded ? FramePlacement.unfolded(panel.frame, height: wholeHeight) : panel.frame }
+    var wholeFrame: CGRect { content.isFolded ? FramePlacement.unfolded(panel.frame, height: wholeHeight) : ownFrame }
+
+    /// Without the room it has only while it rings.
+    private var ownFrame: CGRect {
+        guard let enlargedForNow, panel.frame.size == enlargedForNow.to.size else { return panel.frame }
+        if panel.frame == enlargedForNow.to { return enlargedForNow.from }
+        return FramePlacement.unfolded(panel.frame, height: enlargedForNow.from.height)
+    }
+
+    /// The buttons of the alarm take room that a small note does not have.
+    func enlargeForFirstLine() {
+        let old = panel.frame, height = content.heightForFirstLine
+        guard !content.isFolded, height > old.height else { return }
+        let frame = FramePlacement.resized(old, height: height.rounded(.up), on: screen)
+        setSize(frame)
+        if let place = unfoldedForNow {
+            unfoldedForNow = (place.from, frame)
+        } else {
+            enlargedForNow = (old, frame)
+        }
+    }
+
+    func endEnlarging() {
+        guard enlargedForNow != nil else { return }
+        let own = ownFrame
+        enlargedForNow = nil
+        setSize(own)
+    }
+
+    /// Not a size that the user chose.
+    private func setSize(_ frame: CGRect) {
+        isChangingSize = true
+        panel.setFrame(frame, display: true)
+        isChangingSize = false
+    }
 
     private var screen: CGRect {
         let screens = controller.places.screens()
@@ -19,8 +53,7 @@ extension NoteWindowController {
     @objc func toggleFold() { controller.change(id) { $0.isFolded.toggle() } }
 
     func setFolded(_ isFolded: Bool) {
-        let progress = note.progress.map { " (\($0.done)/\($0.total))" } ?? ""
-        content.strip.title = isFolded ? note.title + progress : nil
+        content.strip.title = isFolded ? note.title + (note.progress.map { " (\($0.done)/\($0.total))" } ?? "") : nil
         if !note.isFolded, let place = unfoldedForNow, place.to == panel.frame {
             // It rang, and was then opened: it stays unfolded here.
             unfoldedForNow = nil
@@ -56,18 +89,15 @@ extension NoteWindowController {
     }
 
     private func resize(to frame: CGRect) {
-        isChangingSize = true
-        panel.setFrame(frame, display: true)
-        isChangingSize = false
+        enlargedForNow = nil
+        setSize(frame)
         wholeHeight = frame.height
         controller.windowMoved(to: frame, for: id, byUser: true)
     }
 
     /// By Tidy Up: what is visible goes there. Returns the place of the whole note.
     func tidy(to frame: CGRect) -> CGRect {
-        isChangingSize = true
-        panel.setFrame(frame, display: true)
-        isChangingSize = false
+        setSize(frame)
         return wholeFrame
     }
 }

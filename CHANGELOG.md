@@ -4,6 +4,13 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+- One damaged value in `library.json` no longer resets the colours, positions, labels and alarms of all notes. Only that value is
+  reset, the library window says so, and a copy of the damaged file is kept.
+- Pressing ⌘N while MacNotes says that your notes could not be read no longer makes it crash.
+- When a second alarm goes off just after another, its sound is no longer cut short.
+- A small note grows while its alarm rings, so that a large first line is not cut off. Afterwards it gets its size back.
+- Very long notes are faster to work with: their title and checkboxes no longer take a second or more to read.
+
 ## 0.4.1 (2026-12-31)
 
 - When a label is changed or removed, what it set on the note goes back to your default settings, instead of to how the note was before.

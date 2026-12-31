@@ -24,6 +24,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     var isChangingSize = false
     /// Where a folded note was, and where it is while it is unfolded only because it rings.
     var unfoldedForNow: (from: CGRect, to: CGRect)?
+    /// Where a note was that is too small to show its first line while it rings, and where it is until then.
+    var enlargedForNow: (from: CGRect, to: CGRect)?
     private var alarmPopover: NSPopover?
 
     init(note: Note, frame: CGRect, controller: AppController) {
@@ -114,6 +116,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.isRinging = rings
         content.ribbon = NoteRibbon(
             label: controller.preferences.label(note.label), alarm: note.ringsAt.map { AlarmText.time($0) }, isRinging: rings)
+        if !rings { endEnlarging() }
         setFolded(note.isFolded && !rings && problem == nil)
         panel.shadowPanel.ribbon = content.ribbonView.ribbon
         updateLevel()
@@ -131,6 +134,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
             panel.shadowPanel.update(paper: paper, strength: style.shadow)
         }
         if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
+        // Last, when everything that needs room is there.
+        if startsToRing { enlargeForFirstLine() }
     }
 
     /// At a frame, or where it is now, but always where it can be reached.
@@ -138,6 +143,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         let whole = FramePlacement.visible(frame ?? wholeFrame, screens: screens)
         wholeHeight = whole.height
         panel.setFrame(content.isFolded ? FramePlacement.folded(whole) : whole, display: true)
+        enlargedForNow = nil
+        if isRinging { enlargeForFirstLine() }
     }
 
     // MARK: Actions
@@ -216,7 +223,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     private func moved() {
         guard !isChangingSize else { return }
-        if !content.isFolded { wholeHeight = panel.frame.height }
+        if !content.isFolded { wholeHeight = wholeFrame.height }
         controller.windowMoved(to: wholeFrame, for: id, byUser: NSEvent.pressedMouseButtons != 0)
     }
 

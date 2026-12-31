@@ -10,15 +10,15 @@ struct NoteTile: View {
     var label: NoteLabel?
 
     var body: some View {
-        let isDark = NoteColors.textIsDark(on: note.color)
+        let isDark = NoteColors.textIsDark(on: note.color), progress = note.progress
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Text(note.title).font(.headline).lineLimit(1)
                 Spacer(minLength: 0)
                 if note.isPinned { Image(systemName: "pin.fill").font(.caption).accessibilityLabel("Pinned") }
             }
-            if let progress = note.progress { Text("\(progress.done) of \(progress.total) done").font(.callout) }
-            Text(note.excerpt).font(.callout).lineLimit((note.progress == nil ? 3 : 2) - (label == nil ? 0 : 1))
+            if let progress { Text("\(progress.done) of \(progress.total) done").font(.callout) }
+            Text(note.excerpt).font(.callout).lineLimit((progress == nil ? 3 : 2) - (label == nil ? 0 : 1))
             Spacer(minLength: 0)
             if let label {
                 Text(label.title.uppercased()).font(.caption).fontWeight(.semibold).lineLimit(1)

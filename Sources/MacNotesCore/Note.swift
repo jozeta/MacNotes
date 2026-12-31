@@ -81,10 +81,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var excerpt: String { plainLines(6).dropFirst().joined(separator: " ") }
 
     public var progress: (done: Int, total: Int)? {
-        let boxes = MarkdownStyler.spans(in: text).compactMap { span -> Bool? in
-            if case .checkbox(let done) = span.kind { done } else { nil }
-        }
-        return boxes.isEmpty ? nil : (boxes.filter { $0 }.count, boxes.count)
+        let boxes = MarkdownStyler.checkboxes(in: text)
+        return boxes.isEmpty ? nil : (boxes.filter(\.isDone).count, boxes.count)
     }
 
     /// Notes without a group are always shown.
@@ -93,13 +91,16 @@ public struct Note: Identifiable, Equatable, Sendable {
     /// The first lines that say something, without Markdown symbols and list markers.
     private func plainLines(_ limit: Int) -> [String] {
         var result: [String] = []
-        for wholeLine in text.split(whereSeparator: \.isNewline) {
-            if result.count == limit { break }
+        var rest = text[...]
+        // Line by line, because the rest of the text can be very long.
+        while !rest.isEmpty {
             // Long enough for a link with a very long address.
-            let line = wholeLine.prefix(10_000)
+            let line = rest.prefix(10_000).prefix { !$0.isNewline }
             let trimmed = Self.plain(String(line))
             // More than fits anywhere it is shown.
             if !trimmed.isEmpty { result.append(String(trimmed.prefix(400))) }
+            if result.count == limit { break }
+            rest = rest[line.endIndex...].drop { !$0.isNewline }.dropFirst()
         }
         return result
     }

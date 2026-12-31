@@ -170,6 +170,13 @@ extension NoteTextView {
         enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
+    /// How far down the first line goes.
+    var firstLineEnd: CGFloat {
+        guard let textContainer, layout.numberOfGlyphs > 0 else { return 0 }
+        layout.ensureLayout(for: textContainer)
+        return textContainerOrigin.y + layout.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil).maxY
+    }
+
     /// Everything that is written, with its margins.
     var textHeight: CGFloat {
         guard let textContainer else { return 0 }

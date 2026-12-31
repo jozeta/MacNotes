@@ -198,7 +198,8 @@ Rules:
 - Editing the files in another app is supported **(call)**. The app watches the folder and reloads a changed note. If
   that note also has unsaved changes, both versions are kept: the outside one becomes a separate note.
 - A `.md` file without an entry in `library.json` becomes a hidden note. If `library.json` is unreadable, it is set
-  aside, not deleted, and rebuilt from the files; the user is told that styles and positions were reset.
+  aside, not deleted, and rebuilt from the files; the user is told that styles and positions were reset. If only some values in it are
+  unreadable, a copy is set aside the same way and only those values are reset.
 - An entry whose file is missing is dropped.
 - Trashed notes stay in place, marked as trashed with a date, until purged.
 

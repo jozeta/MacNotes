@@ -66,6 +66,43 @@ final class NoteStoreTests: XCTestCase {
         }
     }
 
+    /// One damaged value must not cost the others anything.
+    func testOnlyTheDamagedPartOfALibraryIsReset() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore(), color = RGB(hex: 0x123456)
+        let ids = ["a", "b", "c", "d"].map { first.create(text: $0, color: color, position: .onTop).id }
+        for id in ids { first.update(id) { $0.isPinned = true } }
+        first.flush()
+        var library = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture.library)) as? [String: Any])
+        var entries = try XCTUnwrap(library["entries"] as? [[String: Any]])
+        for index in entries.indices {
+            switch entries[index]["id"] as? String {
+            case ids[1]: entries[index]["position"] = "sideways"
+            case ids[2]: entries[index]["id"] = 7
+            case ids[3]: entries[index]["state"] = nil
+            default: break
+            }
+        }
+        library["entries"] = entries + ["not an entry"]
+        let damaged = try JSONSerialization.data(withJSONObject: library)
+        try damaged.write(to: fixture.library)
+
+        let store = try fixture.loadedStore()
+        func note(_ index: Int) -> Note? { store.notes.first { $0.id == ids[index] } }
+        XCTAssertEqual(store.notices, [.libraryDamaged])
+        XCTAssertEqual(note(0), first.notes[0])
+        XCTAssertEqual(note(1)?.position, .desktop)
+        XCTAssertEqual(note(1)?.color, color)
+        XCTAssertEqual(note(1)?.isPinned, true)
+        XCTAssertEqual(note(2)?.text, "c")
+        XCTAssertEqual(note(2)?.state, .hidden)
+        XCTAssertEqual(note(3)?.state, .hidden, "it may have been in the trash")
+        XCTAssertEqual(note(3)?.color, color)
+        let aside = try FileManager.default.contentsOfDirectory(atPath: fixture.folder.path).filter { $0.hasPrefix("library-unreadable-") }
+        XCTAssertEqual(try aside.map { try Data(contentsOf: fixture.folder.appending(path: $0)) }, [damaged])
+        store.flush()
+        XCTAssertEqual(try fixture.loadedStore().notices, [], "told once")
+    }
+
     func testAFileThatIsNotUTF8IsLeftAlone() throws {
         let fixture = StoreFixture(self), latin1 = Data([0x52, 0xE4, 0x70, 0x61])
         let first = try fixture.loadedStore()

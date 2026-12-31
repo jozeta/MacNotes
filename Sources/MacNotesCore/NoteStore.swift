@@ -6,6 +6,8 @@ import Observation
 public enum StoreNotice: Equatable, Sendable {
     /// library.json could not be read: colours and positions were reset, texts are intact.
     case libraryReset
+    /// Some values in library.json could not be read and were reset. The others, and all texts, are intact.
+    case libraryDamaged
     /// A file in the notes folder that is not readable UTF-8 text. It is left as it is.
     case unreadableFile(String)
     case saveFailed(noteID: String, message: String)
@@ -25,7 +27,7 @@ public final class NoteStore {
     @ObservationIgnored let folder: URL
     @ObservationIgnored private let now: () -> Date
     /// Nothing is written before a successful load, so that a failed one cannot replace the library with an empty one.
-    @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored public private(set) var isLoaded = false
     @ObservationIgnored private var unsavedTexts: Set<String> = []
     @ObservationIgnored private var libraryIsUnsaved = false
     /// What each file held when it was last read or written. Anything else in it was put there by another app.
@@ -59,11 +61,11 @@ public final class NoteStore {
         var entries: [String: LibraryFile.Entry] = [:]
         var loadedNotices: [StoreNotice] = []
         if let data = try contentsIfPresent(of: libraryURL) {
-            do {
-                for entry in try LibraryFile(data: data).entries { entries[entry.id] = entry }
-            } catch {
+            let library = try? LibraryFile(data: data)
+            for entry in library?.entries ?? [] { entries[entry.id] = entry }
+            if library?.isDamaged != false {
                 try setLibraryAside()
-                loadedNotices.append(.libraryReset)
+                loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
             }
         }
         notes = []
@@ -83,8 +85,7 @@ public final class NoteStore {
         }
         filesWereMissing = !Set(entries.keys).isSubset(of: files.map(Self.id))
         notices = loadedNotices
-        unsavedTexts = []
-        libraryIsUnsaved = loadedNotices.contains(.libraryReset)
+        (unsavedTexts, libraryIsUnsaved) = ([], loadedNotices.contains(.libraryReset) || loadedNotices.contains(.libraryDamaged))
         isLoaded = true
     }
 

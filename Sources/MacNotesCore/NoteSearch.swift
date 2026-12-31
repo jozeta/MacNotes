@@ -21,21 +21,21 @@ public struct NoteCondition: Equatable, Sendable {
 
     func includes(_ note: Note) -> Bool {
         (color == nil || note.color == color) && (label == nil || note.label == label) && (!hasAlarm || note.alarm != nil)
-            && (!hasOpenTasks || !note.openTasks.isEmpty)
+            && (!hasOpenTasks || note.openTaskCount > 0)
     }
 }
 
 extension Note {
     public var openTasks: [NoteTask] {
         let string = text as NSString
-        return MarkdownStyler.spans(in: text).compactMap { span in
-            guard case .checkbox(false) = span.kind else { return nil }
-            let line = string.lineRange(for: span.range)
-            let start = NSMaxRange(span.range)
-            let words = string.substring(with: NSRange(location: start, length: NSMaxRange(line) - start))
-            return NoteTask(location: span.range.location, text: Note.plain(words))
+        return MarkdownStyler.checkboxes(in: text).filter { !$0.isDone }.map { box in
+            let start = NSMaxRange(box.range)
+            let words = string.substring(with: NSRange(location: start, length: NSMaxRange(box.line) - start))
+            return NoteTask(location: box.range.location, text: Note.plain(words))
         }
     }
+
+    public var openTaskCount: Int { MarkdownStyler.checkboxes(in: text).filter { !$0.isDone }.count }
 }
 
 extension NoteStore {
@@ -45,7 +45,7 @@ extension NoteStore {
         func includes(_ note: Note) -> Bool {
             switch note.state {
             case .onScreen where self == .onScreen, .hidden where self == .hidden: true
-            case .onScreen, .hidden: self == .all || (self == .tasks && !note.openTasks.isEmpty)
+            case .onScreen, .hidden: self == .all || (self == .tasks && note.openTaskCount > 0)
             case .trashed: self == .trash
             }
         }

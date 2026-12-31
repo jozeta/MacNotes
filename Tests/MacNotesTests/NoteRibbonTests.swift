@@ -203,3 +203,84 @@ final class NoteRibbonTests: XCTestCase {
         XCTAssertEqual(result.problem as? NoteImages.Problem, .tooLarge)
     }
 }
+
+// MARK: Room for the first line while the alarm rings
+
+extension NoteRibbonTests {
+    private func ring(_ note: NoteWindowController, _ rings: Bool = true) {
+        controller.store.setAlarm(rings ? .now - 1 : nil, for: note.id)
+        controller.changed()
+        note.content.layoutSubtreeIfNeeded()
+    }
+
+    /// How much of the first line is below the visible part.
+    private func hiddenPart(_ note: NoteWindowController) throws -> CGFloat {
+        let view = try XCTUnwrap(note.content.scrollView.documentView as? NoteTextView)
+        view.layout.ensureLayout(for: try XCTUnwrap(view.textContainer))
+        let line = view.layout.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+        return view.textContainerOrigin.y + line.maxY - note.content.scrollView.contentView.bounds.maxY
+    }
+
+    private func saved(_ note: NoteWindowController) -> CGRect? { controller.store.notes.first { $0.id == note.id }?.frame }
+
+    func testALargeHeadingIsNotCutWhileASmallNoteRings() throws {
+        for theme in ThemeID.allCases {
+            for (size, padding) in [(14.0, NotePadding.medium), (36, .extraLarge)] {
+                controller.preferences.noteStyle = NoteStyle(theme: theme, fontSize: size, padding: padding)
+                let note = try note(size: FramePlacement.minimumSize), frame = note.panel.frame
+                controller.setText("# Call\nthe garage", for: note.id)
+                ring(note)
+                XCTAssertLessThanOrEqual(try hiddenPart(note), 0.5, "\(theme) \(size)")
+                XCTAssertEqual(note.panel.frame.maxY, frame.maxY, "the top stays")
+                XCTAssertEqual(saved(note), frame)
+                ring(note, false)
+                XCTAssertEqual(note.panel.frame, frame)
+                XCTAssertEqual(saved(note), frame)
+                controller.hide(note.id)
+            }
+        }
+    }
+
+    func testANoteWithRoomKeepsItsSizeWhileItRings() throws {
+        let note = try note(), frame = note.panel.frame
+        ring(note)
+        XCTAssertEqual(note.panel.frame, frame)
+    }
+
+    func testANoteMovedWhileItRingsKeepsItsOwnSize() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize), frame = note.panel.frame
+        ring(note)
+        XCTAssertGreaterThan(note.panel.frame.height, frame.height)
+        note.panel.setFrame(note.panel.frame.offsetBy(dx: 50, dy: -40), display: false)
+        controller.places.commitMoves()
+        XCTAssertEqual(saved(note), frame.offsetBy(dx: 50, dy: -40))
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, frame.offsetBy(dx: 50, dy: -40))
+    }
+
+    func testASizeChosenWhileItRingsStays() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize)
+        ring(note)
+        let chosen = CGRect(x: 100, y: 200, width: 300, height: 320)
+        note.panel.setFrame(chosen, display: false)
+        controller.places.commitMoves()
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, chosen)
+        XCTAssertEqual(saved(note), chosen)
+    }
+
+    func testAFoldedNoteThatRingsShowsItsHeadingAndFoldsAgain() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let note = try note(size: FramePlacement.minimumSize), frame = note.panel.frame
+        note.toggleFold()
+        ring(note)
+        XCTAssertLessThanOrEqual(try hiddenPart(note), 0.5)
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame, FramePlacement.folded(frame))
+        note.toggleFold()
+        XCTAssertEqual(note.panel.frame, frame)
+        XCTAssertEqual(saved(note), frame)
+    }
+}

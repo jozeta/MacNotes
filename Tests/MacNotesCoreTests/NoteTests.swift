@@ -64,4 +64,33 @@ extension NoteTests {
         XCTAssertEqual(title("[Quarterly report](https://example.com/?token=\(String(repeating: "x", count: 3000)))"), "Quarterly report")
         XCTAssertEqual(title("**\(String(repeating: "x", count: 900))**"), String(repeating: "x", count: 400))
     }
+
+    func testCheckboxesAreFoundWhereTheyAreDrawn() {
+        let lines = [
+            "- [ ] a", "  * [x] b", "\t+ [X] c", "- [ ]", "- [ ]d", "-[ ] e", "\\- [ ] f", "1. [ ] g", "# - [ ] h", "`- [ ] i`",
+            "- [y] j", "å 😀 - [ ] k", "- [", "-", "", "- [ ] å 😀 **l**", "- - [ ] m",
+        ]
+        for separator in ["\n", "\r\n", "\r", "\u{2028}", "\u{2029}", "\u{85}"] {
+            let text = lines.joined(separator: separator), note = note(text)
+            let boxes = MarkdownStyler.spans(in: text).compactMap { span -> (Int, Bool)? in
+                if case .checkbox(let done) = span.kind { (span.range.location, done) } else { nil }
+            }
+            XCTAssertEqual(boxes.count, 5)
+            XCTAssertEqual(note.progress?.total, boxes.count)
+            XCTAssertEqual(note.progress?.done, boxes.filter(\.1).count)
+            XCTAssertEqual(note.openTasks.map(\.location), boxes.filter { !$0.1 }.map(\.0))
+            XCTAssertEqual(note.openTasks.map(\.text), ["a", "", "å 😀 l"])
+        }
+    }
+
+    /// They are read every time a note changes. Compared with styling the text, not with the clock.
+    func testAVeryLongNoteIsReadFast() {
+        let long = note("Title\n" + String(repeating: "- [x] some **bold** words, and *more* of them\n", count: 20_000))
+        let clock = ContinuousClock()
+        let styling = clock.measure { _ = MarkdownStyler.spans(in: long.text) }
+        func fastest(_ read: () -> Void) -> Duration { (1...5).map { _ in clock.measure(read) }.min() ?? styling }
+        XCTAssertLessThan(fastest { _ = long.progress } * 5, styling)
+        XCTAssertLessThan(fastest { _ = long.openTasks } * 5, styling)
+        XCTAssertLessThan(fastest { _ = long.title } * 50, styling)
+    }
 }

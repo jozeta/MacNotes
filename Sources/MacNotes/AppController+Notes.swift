@@ -31,6 +31,7 @@ extension AppController {
 
 extension AppController {
     func newNote(from pasteboard: NSPasteboard) {
+        guard store.isLoaded else { return }
         let images = Self.adding(NotePasteboard.images(from: pasteboard), with: store.addImage)
         if let problem = images.problem {
             NSApp.activate()
@@ -133,5 +134,29 @@ extension AppController {
         let ids = Set(store.notes.map(\.id))
         places.tidied(places.beforeTidy.filter { ids.contains($0.key) }, before: [:])
         changed()
+    }
+}
+
+// MARK: Before the notes are read
+
+extension AppController: NSMenuItemValidation {
+    /// Its shortcuts would still work while the app says that the notes could not be read.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool { store.isLoaded }
+}
+
+// MARK: Alarms and problems
+
+extension AppController {
+    func endSound() {
+        soundTimer?.invalidate()
+        soundTimer = nil
+        alarmSound?.stop()
+    }
+
+    func problem(for id: String) -> String? {
+        for notice in store.notices {
+            if case .saveFailed(id, let message) = notice { return "Not saved: \(message)" }
+        }
+        return nil
     }
 }

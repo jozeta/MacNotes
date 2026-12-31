@@ -51,6 +51,28 @@ public enum MarkdownStyler {
         }
         return spans
     }
+
+    struct Checkbox {
+        let range, line: NSRange
+        let isDone: Bool
+    }
+
+    /// Only the checkboxes, with the line that each is on. Much faster than `spans`, for reading whole notes often.
+    static func checkboxes(in text: String) -> [Checkbox] {
+        let units = Array(text.utf16)
+        var result: [Checkbox] = []
+        var position = 0
+        while position < units.count {
+            let end = units[position...].firstIndex(where: Unit.endsLine) ?? units.count
+            if let start = units[position..<end].firstIndex(where: { !Unit.isBlank($0) }),
+               let isDone = Unit.checkbox(in: units[start..<end]) {
+                result.append(Checkbox(
+                    range: NSRange(start..<start + Unit.checkboxLength), line: NSRange(position..<end), isDone: isDone))
+            }
+            position = end + 1
+        }
+        return result
+    }
 }
 
 private enum Unit {
@@ -59,6 +81,24 @@ private enum Unit {
     static let backtick = unichar(96), backslash = unichar(92), openBracket = unichar(91), closeBracket = unichar(93)
     static let equals = unichar(61), exclamation = unichar(33)
     static let openParenthesis = unichar(40), closeParenthesis = unichar(41)
+
+    static let checkboxLength = 5
+
+    /// Whether the checkbox at the start of these is ticked, or nil if there is none.
+    static func checkbox(in units: ArraySlice<unichar>) -> Bool? {
+        let start = units.startIndex, end = start + checkboxLength
+        guard end <= units.endIndex, [minus, star, plus].contains(units[start]), units[start + 1] == space,
+              units[start + 2] == openBracket, units[start + 4] == closeBracket, end == units.endIndex || units[end] == space
+        else { return nil }
+        return switch units[start + 3] {
+        case space: false
+        case 88, 120: true // X and x
+        default: nil
+        }
+    }
+
+    /// The line breaks that NSString knows.
+    static func endsLine(_ unit: unichar) -> Bool { unit == 10 || unit == 13 || unit == 0x85 || unit == 0x2028 || unit == 0x2029 }
 
     static func isBlank(_ unit: unichar) -> Bool { unit == space || unit == tab }
     static func isDigit(_ unit: unichar) -> Bool { (48...57).contains(unit) }
@@ -143,14 +183,11 @@ private struct LineParser {
     }
 
     private mutating func parseBullet(at start: Int) -> Int {
-        let end = start + 5
-        guard end <= units.count, units[start + 2] == Unit.openBracket, units[start + 4] == Unit.closeBracket,
-              end == units.count || units[end] == Unit.space,
-              let mark = Unicode.Scalar(units[start + 3]), " xX".unicodeScalars.contains(mark) else {
+        let end = start + Unit.checkboxLength
+        guard let done = Unit.checkbox(in: units[start...]) else {
             add(.bullet, start..<start + 1)
             return start + 2
         }
-        let done = mark != " "
         add(.checkbox(done), start..<end)
         let rest = min(end + 1, units.count)
         if done, rest < units.count { add(.doneItem, rest..<units.count) }

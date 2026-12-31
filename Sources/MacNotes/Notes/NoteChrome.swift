@@ -288,6 +288,13 @@ final class NoteContentView: NSView {
         return bounds.height - scrollView.frame.height + ((scrollView.documentView as? NoteTextView)?.textHeight ?? 0)
     }
 
+    /// The height at which the first line is visible. Less for one that is itself very high, such as a picture.
+    var heightForFirstLine: CGFloat {
+        layoutSubtreeIfNeeded()
+        let line = (scrollView.documentView as? NoteTextView)?.firstLineEnd ?? 0
+        return min(bounds.height - scrollView.frame.height + line, FramePlacement.defaultSize.height)
+    }
+
     func show(problem: String?) {
         problemLabel.stringValue = problem ?? ""
         problemLabel.isHidden = problem == nil

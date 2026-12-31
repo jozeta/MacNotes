@@ -19,6 +19,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var saveTimer: Timer?
     private var lastNewFrame: CGRect?
     private var alarmTimer: Timer?
+    /// Ends the sound of the newest alarm.
+    var soundTimer: Timer?
     private var trashTimer: Timer?
     private var ringing: Set<String> = []
     var alarmSound = NSSound(named: "Glass")
@@ -159,13 +161,14 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     /// A click on the Dock icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showLibrary(nil)
+        if store.isLoaded { showLibrary(nil) }
         return false
     }
 
     // MARK: Notes
 
     func newNote(text: String) {
+        guard store.isLoaded else { return }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
@@ -251,11 +254,15 @@ final class AppController: NSObject, NSApplicationDelegate {
         ringing = due
         updateWindows()
         if due.isEmpty {
-            alarmSound?.stop()
+            endSound()
         } else if isNew {
             alarmSound?.loops = true
             alarmSound?.play()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.alarmSound?.stop() }
+            // Instead of the end for an earlier alarm, which would cut this one short.
+            soundTimer?.invalidate()
+            soundTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.endSound() }
+            }
         }
         alarmTimer?.invalidate()
         alarmTimer = store.nextAlarm.map { date in
@@ -265,13 +272,6 @@ final class AppController: NSObject, NSApplicationDelegate {
             RunLoop.main.add(timer, forMode: .common)
             return timer
         }
-    }
-
-    private func problem(for id: String) -> String? {
-        for notice in store.notices {
-            if case .saveFailed(id, let message) = notice { return "Not saved: \(message)" }
-        }
-        return nil
     }
 
     private func reload() {
