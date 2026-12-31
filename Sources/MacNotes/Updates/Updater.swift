@@ -38,7 +38,8 @@ final class Updater {
     }
 
     private(set) var state = State.idle { didSet { if state != oldValue { onChange?() } } }
-    let current: AppVersion?
+    /// Of the app on the disk, after an update.
+    private(set) var current: AppVersion?
     @ObservationIgnored var onChange: (() -> Void)?
 
     @ObservationIgnored private let preferences: Preferences
@@ -93,10 +94,11 @@ final class Updater {
             try await Task.detached {
                 try UpdateInstaller.install(data, signature: signatureData, version: release.version, publicKey: publicKey, over: app)
             }.value
+            current = release.version
             state = .installed(release)
             restart()
         } catch {
-            state = Self.failure(error)
+            state = Self.failure(error, isDownload: true)
         }
     }
 
@@ -117,12 +119,15 @@ final class Updater {
         state = .idle
     }
 
-    private static func failure(_ error: Error) -> State {
-        if error is Release.Problem {
+    /// `isDownload`: of a version that was offered. If GitHub does not have its files, it may have been changed since.
+    private static func failure(_ error: Error, isDownload: Bool = false) -> State {
+        let isMissing = if case .noRelease? = error as? UpdateError { isDownload } else { false }
+        if error is Release.Problem || isMissing {
             return .failed("The newest version on GitHub is not complete. Try again later.", offersDownload: false)
         }
         let isRefused = switch error as? UpdateError {
-        case .notSigned, .wrongContents, .notForThisMac: true
+        case .notSigned, .wrongContents, .notForThisMac, .notNewer: true
+        case .badAnswer: isDownload
         default: false
         }
         return .failed(error.localizedDescription, offersDownload: !isRefused)

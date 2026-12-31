@@ -3,7 +3,7 @@ import MacNotesCore
 import Security
 
 enum UpdateError: LocalizedError {
-    case noRelease, badAnswer(Int), notSigned, wrongContents, cannotUnpack, notForThisMac
+    case noRelease, badAnswer(Int), notSigned, wrongContents, cannotUnpack, notForThisMac, notNewer
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +12,7 @@ enum UpdateError: LocalizedError {
         case .notSigned: "The download is not signed by the developer of MacNotes, so it was not installed. Do not install it by hand."
         case .wrongContents: "The download does not contain the expected version of MacNotes, so it was not installed."
         case .notForThisMac: "This version does not work on your Mac or its version of macOS, so it was not installed."
+        case .notNewer: "A newer version of MacNotes is installed already. Restart MacNotes to use it."
         case .cannotUnpack: "The download could not be unpacked."
         }
     }
@@ -39,6 +40,8 @@ enum UpdateInstaller {
         let new = unpacked.appending(path: "MacNotes.app", directoryHint: .isDirectory)
         guard isMacNotes(new, version: version) else { throw UpdateError.wrongContents }
         guard runsHere(new) else { throw UpdateError.notForThisMac }
+        // The app that asks can be older than the one that is there: it may not have been restarted after an update.
+        if let installed = self.version(of: app), installed >= version { throw UpdateError.notNewer }
         _ = try files.replaceItemAt(app, withItemAt: new)
     }
 
@@ -55,6 +58,13 @@ enum UpdateInstaller {
         let system = OperatingSystemVersion(majorVersion: parts[0], minorVersion: parts[1], patchVersion: parts[2])
         return bundle.executableArchitectures?.contains { $0.intValue == architecture } == true
             && ProcessInfo.processInfo.isOperatingSystemAtLeast(system)
+    }
+
+    /// Read from the disk: a bundle keeps what it has read before.
+    private static func version(of app: URL) -> AppVersion? {
+        let info = (try? Data(contentsOf: app.appending(path: "Contents/Info.plist")))
+            .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+        return (info?["CFBundleShortVersionString"] as? String).flatMap(AppVersion.init)
     }
 
     private static func isMacNotes(_ app: URL, version: AppVersion) -> Bool {

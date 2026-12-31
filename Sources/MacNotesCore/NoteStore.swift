@@ -153,7 +153,9 @@ public final class NoteStore {
         for file in files where !missing.isEmpty {
             let id = file.id
             guard index(of: id) == nil, let data = try? folder?.read(file.name, limit: NoteFile.maximumSize),
-                  let old = missing.first(where: { [hash = LibraryFile.hash(data)] in knownHashes[$0] == hash || $0.lowercased() == id.lowercased() }),
+                  let old = missing.first(where: { [hash = LibraryFile.hash(data)] in
+                      knownHashes[$0] == hash || $0.lowercased() == id.lowercased()
+                  }),
                   let index = index(of: old) else { continue }
             notes[index].id = id
             knownHashes[id] = knownHashes.removeValue(forKey: old)

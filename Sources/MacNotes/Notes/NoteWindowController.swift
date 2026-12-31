@@ -68,6 +68,13 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
         connectExtras()
         textView.loadImage = { [weak controller] in controller?.images.image($0, canBeSharp: $1) }
+        textView.imagesMustWait = { [weak controller, weak textView] path in
+            textView.flatMap { controller?.images.mustWait(for: path, in: $0) } ?? false
+        }
+        textView.onTooLong = { [weak self] in
+            NSSound.beep()
+            self?.content.show(problem: "That is too long for one note. Put it in another note.")
+        }
         textView.saveImage = { [weak self] in self?.saveImage($0) }
         update(note, problem: nil)
     }
@@ -131,19 +138,20 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.isRinging = rings
         content.ribbon = NoteRibbon(
             label: controller.preferences.label(note.label), alarm: note.ringsAt.map { AlarmText.time($0) }, isRinging: rings)
-        textView.setLocked(note.isLocked)
         content.strip.lockButton.isHidden = !note.isLocked
         if note.alarm != nil { offer = nil }
         if !rings { endEnlarging() }
         setFolded(note.isFolded && !rings && problem == nil)
         panel.shadowPanel.ribbon = content.ribbonView.ribbon
-        content.show(problem: problem)
+        if !textView.shows(note.text), !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
+        textView.setLocked(note.isLocked || textView.isCut)
+        let isCut = "This note is too long. Only its beginning is shown, and it cannot be changed here."
+        content.show(problem: problem ?? (textView.isCut ? isCut : nil))
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
         applyStyle()
         content.strip.look = StripLook(theme: controller.preferences.noteStyle.theme, note: note)
-        if textView.string != note.text, !textView.hasMarkedText() { textView.replaceTextFromDisk(note.text) }
         // Last, when everything that needs room is there.
         if startsToRing { enlargeForFirstLine() }
     }
@@ -235,9 +243,11 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     @objc func duplicate() { controller.duplicate(id) }
     @objc func trash() { controller.trash(id) }
 
-    @objc func copyMarkdown() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(textView.string, forType: .string)
+    @objc func copyMarkdown() { writeMarkdown(to: .general) }
+
+    func writeMarkdown(to pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.setString(textView.wholeText ?? textView.string, forType: .string)
     }
 
     // MARK: Following the user

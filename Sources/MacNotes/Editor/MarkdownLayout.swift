@@ -13,6 +13,8 @@ extension NSAttributedString.Key {
     static let linkedTitle = NSAttributedString.Key("MacNotes.linkedTitle")
     /// On the whole "![](Images/…)", an `InlineImage`.
     static let noteImage = NSAttributedString.Key("MacNotes.noteImage")
+    /// The same for an image that is loaded a little later, a `WaitingImage`.
+    static let waitingImage = NSAttributedString.Key("MacNotes.waitingImage")
 }
 
 /// One for each place, so that two equal images side by side stay two.

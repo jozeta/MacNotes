@@ -65,6 +65,19 @@ public enum RichText {
         lines.contains { $0.style != .plain || $0.runs.contains { !$0.style.isEmpty || $0.link != nil } }
     }
 
+    /// Of all parts together, in bytes.
+    public static let longestLinks = 1_000_000
+
+    /// The address of a link is written again for each of its parts, so a short text with one long link can become gigabytes.
+    public static func repeatsLongLinks(_ lines: [RichLine]) -> Bool {
+        var bytes = 0
+        for line in lines {
+            for run in line.runs { bytes += run.link?.utf8.count ?? 0 }
+            if bytes > longestLinks { return true }
+        }
+        return false
+    }
+
     // MARK: To Markdown
 
     public static func markdown(_ lines: [RichLine]) -> String {

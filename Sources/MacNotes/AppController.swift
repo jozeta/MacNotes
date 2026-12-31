@@ -23,6 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     var soundTimer: Timer?
     private var trashTimer: Timer?
     private var ringing: Set<String> = []
+    var serviceLimit = ServiceLimit()
     var alarmSound = NSSound(named: "Glass")
     private let hotKeys = HotKeys()
     let visibility = NoteVisibility()

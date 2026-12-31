@@ -39,6 +39,13 @@ struct ImageBudget {
         return image
     }
 
+    /// Keeps a place for an image that is loaded later. Whether there was one.
+    mutating func keepPlace() -> Bool {
+        guard images > 0 else { return false }
+        images -= 1
+        return true
+    }
+
     /// As large on the note, but with fewer pixels.
     static func lessSharp(_ image: NSImage) -> NSImage? {
         let scale = (fewPixels / pixels(of: image)).squareRoot(), size = image.size
@@ -61,5 +68,51 @@ struct ImageBudget {
     static func pixels(of image: NSImage) -> CGFloat {
         guard let bitmap = image.representations.first, bitmap.pixelsWide > 0 else { return image.size.width * image.size.height }
         return CGFloat(bitmap.pixelsWide) * CGFloat(bitmap.pixelsHigh)
+    }
+}
+
+/// One for each place, like `InlineImage`.
+final class WaitingImage: NSObject {
+    let path: String
+
+    init(path: String) { self.path = path }
+}
+
+// MARK: Images that take long
+
+extension NoteTextView {
+    func addImage(_ path: String, _ range: NSRange, to storage: NSTextStorage, _ budget: inout ImageBudget) {
+        if imagesMustWait(path) {
+            if budget.keepPlace() { storage.addAttribute(.waitingImage, value: WaitingImage(path: path), range: range) }
+        } else if let image = budget.next({ loadImage(path, $0) }) {
+            storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
+            return
+        }
+        storage.addAttribute(.foregroundColor, value: paper.fadedTextColor(0.5), range: range)
+    }
+
+    private var firstWaitingImage: (image: WaitingImage, range: NSRange)? {
+        guard let storage = textStorage else { return nil }
+        var result: (WaitingImage, NSRange)?
+        storage.enumerateAttribute(.waitingImage, in: NSRange(location: 0, length: storage.length)) { value, range, stop in
+            guard let image = value as? WaitingImage else { return }
+            result = (image, range)
+            stop.pointee = true
+        }
+        return result
+    }
+
+    var hasWaitingImages: Bool { firstWaitingImage != nil }
+
+    /// From the top, as many as there is time for now. The rest of the text is not touched.
+    func loadWaitingImages() {
+        while let (waiting, range) = firstWaitingImage, let storage = textStorage, !imagesMustWait(waiting.path) {
+            var budget = ImageBudget(in: storage, from: range.location)
+            storage.beginEditing()
+            storage.removeAttribute(.waitingImage, range: range)
+            addImage(waiting.path, range, to: storage, &budget)
+            storage.endEditing()
+        }
+        needsDisplay = true
     }
 }

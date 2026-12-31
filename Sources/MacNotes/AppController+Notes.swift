@@ -82,8 +82,11 @@ extension AppController {
 
     /// The service "New MacNotes Note", for text that is selected in another app. The name is also in make-app.sh.
     @objc func newNoteFromSelection(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        if let refusal = serviceLimit.refusal(at: ProcessInfo.processInfo.systemUptime) { return error.pointee = refusal as NSString }
         // Only text: another app must not be able to name a file for MacNotes to read.
-        newNote(text: NotePasteboard.text(from: pasteboard) ?? "")
+        let text = NotePasteboard.text(from: pasteboard) ?? ""
+        if let refusal = ServiceLimit.refusal(of: text) { return error.pointee = refusal as NSString }
+        newNote(text: text)
     }
 }
 

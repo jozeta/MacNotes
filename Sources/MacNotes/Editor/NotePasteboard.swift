@@ -17,6 +17,10 @@ enum NotePasteboard {
         let lines = pasteboard.string(forType: .html).flatMap(RichText.lines(html:))
             ?? pasteboard.data(forType: .rtf).flatMap(lines(rtf:))
         guard let lines, RichText.hasFormatting(lines) else { return plain }
+        // Each line of a link gets the whole address.
+        guard !RichText.repeatsLongLinks(lines) else {
+            return plain ?? lines.map { $0.runs.map(\.text).joined() }.joined(separator: "\n")
+        }
         return RichText.markdown(lines)
     }
 
@@ -56,6 +60,7 @@ enum NotePasteboard {
         var lines: [RichLine] = []
         var isCode = true
         var position = 0
+        var addresses = 0
         while position < string.length {
             var next = 0, end = 0
             string.getLineStart(nil, end: &next, contentsEnd: &end, for: NSRange(location: position, length: 0))
@@ -79,7 +84,10 @@ enum NotePasteboard {
                 if traits.contains(.bold) { look.insert(.bold) }
                 if traits.contains(.italic) { look.insert(.italic) }
                 if attributes[.strikethroughStyle] as? Int ?? 0 != 0 { look.insert(.strikethrough) }
-                let link = (attributes[.link] as? URL)?.absoluteString ?? attributes[.link] as? String
+                // Enough to see that they are too long: each is copied here.
+                let isTooMuch = addresses > RichText.longestLinks
+                let link = isTooMuch ? nil : (attributes[.link] as? URL)?.absoluteString ?? attributes[.link] as? String
+                addresses += link?.utf8.count ?? 0
                 line.runs.append(RichRun(string.substring(with: part), look, link: link))
             }
             lines.append(line)
@@ -100,8 +108,7 @@ enum NotePasteboard {
         guard RichText.hasFormatting(lines) else { return }
         pasteboard.setString(RichText.html(lines), forType: .html)
         // It repeats the address of a link for each of its parts, which can become gigabytes.
-        let addresses = lines.flatMap(\.runs).reduce(0) { $0 + ($1.link?.utf8.count ?? 0) }
-        guard addresses <= 5_000_000 else { return }
+        guard !RichText.repeatsLongLinks(lines) else { return }
         let text = attributed(lines)
         if let rtf = text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [:]) {
             pasteboard.setData(rtf, forType: .rtf)

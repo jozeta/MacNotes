@@ -97,9 +97,14 @@ extension NoteTextView {
 
     private func drawRuledLines(in rect: NSRect) {
         NSColor(srgbRed: 0.24, green: 0.39, blue: 0.63, alpha: 0.28).setFill()
-        for line in stride(from: textContainerOrigin.y + lineHeight - 1, to: bounds.maxY, by: lineHeight) {
-            NSRect(x: rect.minX, y: line, width: rect.width, height: 1).intersection(rect).fill()
-        }
+        for line in ruledLines(in: rect) { NSRect(x: rect.minX, y: line, width: rect.width, height: 1).intersection(rect).fill() }
+    }
+
+    /// Only those in the part to draw: a long note has very many.
+    func ruledLines(in rect: NSRect) -> [CGFloat] {
+        let first = textContainerOrigin.y + lineHeight - 1
+        let above = max(0, ((rect.minY - 1 - first) / lineHeight).rounded(.up))
+        return stride(from: first + above * lineHeight, to: min(rect.maxY, bounds.maxY), by: lineHeight).filter { $0 + 1 > rect.minY }
     }
 
     /// Paragraphs that follow each other share a card, with a thin line between them. An empty line starts a new card.

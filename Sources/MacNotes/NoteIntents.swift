@@ -6,12 +6,13 @@ import MacNotesCore
 @MainActor
 enum NoteActions {
     enum Problem: Error, CustomLocalizedStringResourceConvertible {
-        case notReady, notFound, locked
+        case notReady, notFound, locked, tooLong
 
         var localizedStringResource: LocalizedStringResource {
             switch self {
             case .notReady: "MacNotes has not read your notes. Open MacNotes and try again."
             case .notFound: "The note no longer exists, or is in the trash."
+            case .tooLong: "The text is too long for a note."
             case .locked: "The note is locked. Unlock it in its ⋯ menu to add text."
             }
         }
@@ -27,6 +28,7 @@ enum NoteActions {
     }
 
     static func newNote(_ text: String, in controller: AppController) async throws -> String {
+        guard ServiceLimit.refusal(of: text) == nil else { throw Problem.tooLong }
         guard let id = controller.newNote(text: text) else { throw Problem.notReady }
         controller.saveNow()
         return id
@@ -34,6 +36,7 @@ enum NoteActions {
 
     static func add(_ text: String, to id: String, in controller: AppController) async throws {
         let note = try note(id, in: controller)
+        guard ServiceLimit.refusal(of: text) == nil else { throw Problem.tooLong }
         guard !note.isLocked else { throw Problem.locked }
         // What is being written with an input method must not replace the note afterwards.
         controller.windows[id]?.textView.finishComposing()

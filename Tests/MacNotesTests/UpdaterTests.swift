@@ -195,6 +195,7 @@ final class UpdaterTests: XCTestCase {
         guard case .installed = updater.state else { return XCTFail("\(updater.state)") }
 
         updater.close()
+        try publish("0.3.0")
         server.meanwhile = {
             self.server.error = URLError(.timedOut)
             await updater.check(byUser: false)
@@ -253,5 +254,41 @@ final class UpdaterTests: XCTestCase {
         preferences.checksForUpdates = true
         await updater.checkAtStart()
         XCTAssertEqual(server.requests, ["latest"])
+    }
+
+    /// Quitting can be cancelled after an update, and then the running version is older than the installed one.
+    func testANewerInstalledVersionIsNotReplaced() async throws {
+        try publish("0.3.0")
+        let updater = updater()
+        await updater.check(byUser: true)
+        await updater.install()
+        try publish("0.2.0")
+        await updater.check(byUser: true)
+        XCTAssertEqual(updater.state, .upToDate)
+
+        let other = self.updater()
+        await other.check(byUser: true)
+        await other.install()
+        guard case .failed(_, false) = other.state else { return XCTFail("\(other.state)") }
+        XCTAssertEqual(try installedVersion(), "0.3.0")
+    }
+
+    /// Only a release that was refused has files that are not there.
+    func testADownloadThatCouldNotBeCheckedIsNotOffered() async throws {
+        for missing in [".sig", ""] {
+            try publish("0.2.0")
+            server.files["MacNotes-0.2.0.zip" + missing] = nil
+            let updater = updater()
+            await updater.check(byUser: true)
+            await updater.install()
+            guard case .failed(_, let offersDownload) = updater.state else { return XCTFail("\(updater.state)") }
+            XCTAssertFalse(offersDownload, missing)
+        }
+        try publish("0.2.0")
+        let updater = updater()
+        await updater.check(byUser: true)
+        server.error = URLError(.networkConnectionLost)
+        await updater.install()
+        guard case .failed(_, true) = updater.state else { return XCTFail("\(updater.state)") }
     }
 }

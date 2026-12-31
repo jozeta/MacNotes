@@ -91,6 +91,14 @@ final class NoteImageCache {
     }
     /// Files that hold no image that can be shown.
     private var refused: Set<String> = []
+    /// How long images were loaded since other things had their turn.
+    private var busy: TimeInterval = 0
+    private static let longestTurn: TimeInterval = 0.25
+    private let waiting = NSHashTable<NoteTextView>.weakObjects()
+    var clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    var later: (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void = { time, work in
+        DispatchQueue.main.asyncAfter(deadline: .now() + time, execute: work)
+    }
     var decode: (Data) -> CGImage? = NoteImages.decode
 
     init(store: NoteStore) {
@@ -105,6 +113,8 @@ final class NoteImageCache {
         let key = stamp as NSString
         if let small = lessSharp.object(forKey: key), !canBeSharp(small.pixelsBefore) { return small.image }
         if let image = cache.object(forKey: key) { return canBeSharp(ImageBudget.pixels(of: image)) ? image : makeLessSharp(image, key) }
+        let start = clock()
+        defer { spent(clock() - start) }
         // One that could not be read is tried again.
         guard let data = store.imageData(path) else { return nil }
         guard let image = decode(data) else {
@@ -115,6 +125,33 @@ final class NoteImageCache {
         guard canBeSharp(ImageBudget.pixels(of: result)) else { return makeLessSharp(result, key) }
         cache.setObject(result, forKey: key, cost: image.width * image.height * 4)
         return result
+    }
+
+    /// Some images take a second to open, and a note can have 100. The view gets its turn later.
+    func mustWait(for path: String, in view: NoteTextView) -> Bool {
+        guard busy > Self.longestTurn else { return false }
+        if let key = store.imageStamp(path) as NSString?, cache.object(forKey: key) != nil || lessSharp.object(forKey: key) != nil {
+            return false
+        }
+        waiting.add(view)
+        return true
+    }
+
+    private func spent(_ time: TimeInterval) {
+        let isFirst = busy == 0
+        busy += max(time, .leastNonzeroMagnitude)
+        if isFirst { later(0) { [weak self] in self?.endTurn() } }
+    }
+
+    private func endTurn() {
+        guard waiting.count > 0 else { return busy = 0 }
+        later(2 * busy) { [weak self] in
+            guard let self else { return }
+            busy = 0
+            let views = waiting.allObjects
+            waiting.removeAllObjects()
+            for view in views { view.loadWaitingImages() }
+        }
     }
 
     private func makeLessSharp(_ image: NSImage, _ key: NSString) -> NSImage? {

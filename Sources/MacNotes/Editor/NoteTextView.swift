@@ -10,12 +10,18 @@ final class NoteTextView: NSTextView {
     }
 
     var onTextChange: ((String) -> Void)?
+    /// Something was refused, because the note would become too long.
+    var onTooLong: (() -> Void)?
+    /// If only its beginning is shown.
+    private(set) var wholeText: String?
     /// The cursor may be on another line, or the line has another text.
     var onLineChange: (() -> Void)?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var openNote: (String) -> Void = { _ in }
     /// An image that belongs to the note, by its path.
     var loadImage: (_ path: String, _ canBeSharp: (CGFloat) -> Bool) -> NSImage? = { _, _ in nil }
+    /// Whether images were loaded for so long that other things come first. Then `loadWaitingImages` is called later.
+    var imagesMustWait: (_ path: String) -> Bool = { _ in false }
     /// Keeps an image with the notes, and returns its path. nil if that failed, which the user has been told.
     var saveImage: (Data) -> String? = { _ in nil }
     /// Off while the note is not in use, so that it looks clean.
@@ -84,7 +90,9 @@ final class NoteTextView: NSTextView {
 
     func replaceTextFromDisk(_ text: String) {
         let cursor = selectedRange().location
-        textStorage?.setAttributedString(NSAttributedString(string: text, attributes: baseAttributes))
+        let beginning = LongText.shown(text)
+        wholeText = beginning == nil ? nil : text
+        textStorage?.setAttributedString(NSAttributedString(string: beginning ?? text, attributes: baseAttributes))
         undoManager?.removeAllActions()
         changedText = nil
         setSelectedRange(NSRange(location: min(cursor, length), length: 0))
@@ -177,12 +185,8 @@ final class NoteTextView: NSTextView {
         case .highlight: storage.addAttribute(.backgroundColor, value: paper.highlightColor, range: range)
         case .image(let path):
             var budget = imageBudget ?? ImageBudget(in: storage, from: range.location)
-            defer { imageBudget = budget }
-            if let image = budget.next({ loadImage(path, $0) }) {
-                storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
-            } else {
-                storage.addAttribute(.foregroundColor, value: paper.fadedTextColor(0.5), range: range)
-            }
+            addImage(path, range, to: storage, &budget)
+            imageBudget = budget
         case .code:
             storage.addAttributes(
                 [.font: NSFont.monospacedSystemFont(ofSize: baseFont.pointSize * 0.92, weight: .regular),
@@ -226,7 +230,7 @@ final class NoteTextView: NSTextView {
         }
         restyleCursorLines()
         typingAttributes = baseAttributes
-        onTextChange?(string)
+        if !isCut { onTextChange?(string) }
         onLineChange?()
     }
 

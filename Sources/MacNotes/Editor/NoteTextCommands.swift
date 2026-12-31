@@ -7,7 +7,7 @@ extension NoteTextView {
     /// Only ticking a box is possible in a locked note.
     func apply(_ edit: TextEdit, alsoIfLocked: Bool = false) {
         let isLocked = !isEditable
-        guard !isLocked || alsoIfLocked else { return }
+        guard !isCut, !isLocked || alsoIfLocked else { return }
         // The system refuses every change otherwise.
         if isLocked { isEditable = true }
         defer { if isLocked { isEditable = false } }
