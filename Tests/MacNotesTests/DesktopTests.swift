@@ -160,7 +160,11 @@ final class DesktopTests: ExtrasTestCase {
         XCTAssertEqual(saved(note).desktop, "two")
         XCTAssertFalse(controller.visibility.isOpened(note.id), "or it would come back at the next change")
     }
+}
 
+// MARK: Moved by the user, or by macOS
+
+extension DesktopTests {
     private func noteAtHome() throws -> NoteWindowController {
         let note = try note("a") { $0.desktop = "one" }
         places[ObjectIdentifier(note.panel)] = "one"
@@ -190,7 +194,8 @@ final class DesktopTests: ExtrasTestCase {
     func testANoteMovedWithItsDisplayKeepsItsDesktop() throws {
         var displays = [screen]
         controller.places.displays = { displays }
-        controller.places.later = { _ in }
+        var waiting: [@MainActor () -> Void] = []
+        controller.places.later = { waiting.append($0) }
         controller.places.start()
         let note = try noteAtHome()
         displays.append(screen.offsetBy(dx: 1440, dy: 0))
@@ -198,8 +203,34 @@ final class DesktopTests: ExtrasTestCase {
         controller.changed()
         XCTAssertEqual(saved(note).desktop, "one", "macOS has not told yet")
         controller.screensChanged()
+        // It is seen at home once more before macOS moves it.
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.changed()
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        waiting.forEach { $0() }
         controller.changed()
         XCTAssertEqual(saved(note).desktop, "one")
+        // Afterwards the user can move it again.
+        places[ObjectIdentifier(note.panel)] = "one"
+        controller.changed()
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "two")
+    }
+
+    func testADragAfterTheDockWasResizedCounts() throws {
+        var area = screen
+        controller.places.displays = { [screen] in [screen] }
+        controller.places.screens = { [area] }
+        controller.places.start()
+        let note = try noteAtHome()
+        area.size.height -= 100
+        controller.screensChanged()
+        places[ObjectIdentifier(note.panel)] = "two"
+        go(to: "two")
+        XCTAssertTrue(isShown(note))
+        XCTAssertEqual(saved(note).desktop, "two")
     }
 
     func testANewNoteLeavesWhenAnotherDesktopIsChosen() throws {

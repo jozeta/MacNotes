@@ -42,6 +42,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         super.init()
         store.labelRules = { [preferences] in (preferences.labelsToGive, preferences.noteDefaults) }
         places.onMove = { [weak self] id, frame in self?.remember(frame, for: id) }
+        places.onSettled = { [weak self] in self?.displaysSettled() }
         places.start()
     }
 

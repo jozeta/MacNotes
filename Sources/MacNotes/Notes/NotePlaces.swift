@@ -7,6 +7,8 @@ import MacNotesCore
 final class NotePlaces {
     /// Called when a note has a new place.
     var onMove: ((String, CGRect) -> Void)?
+    /// Called when macOS is done moving windows around a change of displays.
+    var onSettled: (() -> Void)?
     /// The usable areas.
     var screens: () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
     /// Whole displays: unlike the usable areas, they stay the same when the Dock changes.
@@ -100,7 +102,9 @@ final class NotePlaces {
             step += 1
             change = step
             later { [weak self, step] in
-                if self?.change == step { self?.change = nil }
+                guard self?.change == step else { return }
+                self?.change = nil
+                self?.onSettled?()
             }
         }
         start()
@@ -130,14 +134,18 @@ final class NotePlaces {
 }
 
 extension AppController {
+    /// Windows that macOS moved meanwhile were not dragged. Which are on their own desktop is asked again.
+    func displaysSettled() {
+        windows.values.forEach { $0.isAtHome = false }
+        updateWindows()
+    }
+
     func windowMoved(to frame: CGRect, for id: String, byUser: Bool) {
         places.moved(id, from: store.notes.first { $0.id == id }?.frame, to: frame, byUser: byUser)
     }
 
     @objc func screensChanged() {
         places.displaysChanged {
-            // A window that is moved with its display was not dragged.
-            windows.values.forEach { $0.isAtHome = false }
             for note in store.notes { windows[note.id]?.place(at: places.frame(for: note), on: places.screens()) }
         }
     }
