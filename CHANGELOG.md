@@ -4,6 +4,24 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.6.1 (2026-12-31)
+
+- A very long note no longer stops MacNotes at every start. Above 250,000 characters, 10,000 lines or 50,000 Markdown symbols a note shows
+  its beginning, says so, and cannot be changed there. Its file stays as it is, and a note cannot grow beyond that while you write.
+- When another app fills the notes folder, MacNotes reads your own notes first and leaves out what is too much. The library says how
+  many files were left out. They are not changed.
+- A `library.json` that is too large is set aside, like a damaged one, instead of keeping MacNotes from starting.
+- Images that take long to open are loaded one after the other, while the rest of the app keeps working.
+- Pasting a link with a very long address over many lines gives plain text, instead of filling the memory.
+- Renaming a note and opening its menu are fast, also when another note has a very large number of links.
+- Text with very many accents on one letter no longer stops the app.
+- Show in Finder selects the notes folder instead of opening it, so that it can never start something that was put in its place.
+- An update never replaces a newer version that is installed already, and the download page is not offered when files of an update are
+  missing on GitHub.
+- The service New MacNotes Note makes at most 10 notes a minute, each of at most a million characters. The actions for Shortcuts have the
+  same limit for the length.
+- Pictures that no note uses are taken out of the notes folder before they go to the Trash, so another app cannot swap them for other files.
+
 ## 0.6.0 (2026-12-31)
 
 - Seven new themes. Glass, Window, Widget, List and Page look like parts of the Mac, and are dark when the Mac is. Slate is a dark note

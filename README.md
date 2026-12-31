@@ -4,7 +4,7 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.6.0 · macOS 14 or later
+**Version:** 0.6.1 · macOS 14 or later
 
 <table>
   <tr>
@@ -34,6 +34,15 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.6.1
+
+- **Nothing can keep MacNotes from starting:** very long notes, too many files, huge images and an oversized `library.json` no longer
+  stop the app
+- **Very long notes:** above 250,000 characters or 10,000 lines a note shows only its beginning, and cannot be changed in MacNotes.
+  The file stays whole
+- **Safer updates:** an older version never replaces a newer one that is installed already
+- **Show in Finder** selects the notes folder instead of opening it
 
 ### 0.6.0
 

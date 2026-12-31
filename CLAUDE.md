@@ -58,6 +58,9 @@ swiftlint           # if installed (brew install swiftlint)
 - Labels are given by themselves in `LabelRules.swift` only, for ticked boxes and ringing alarms, never for another label.
   `NoteStore` applies it to every change of text.
 - Notes and labels hold only the ids of groups and labels. An id that no longer exists counts as none.
+- Limits against files and text made to stop the app: `StoreLimits` (the folder), `LongText` (what a note shows), `ImageBudget` and
+  `NoteImageCache.mustWait` (images), `ServiceLimit`. A note that is cut (`isCut`) must never save what it shows.
+- Compare texts of notes with `isWritten(like:)`, not `==`, which can take minutes.
 - Links hold the title (`NoteLinks.swift`), so files can be read without the app. They follow a new title when the note is left.
 - All changes in the editor go through `NoteTextView.apply`, which refuses them in a locked note, except ticking.
 - A label's properties are set, and put back to the defaults for new notes, only by `Note.setLabel`, and a followed app's position by `Note.follow`.
@@ -80,7 +83,7 @@ system. Only the notes have themes (`ThemeID`; five of them follow the light or 
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.6.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.6.1 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".
