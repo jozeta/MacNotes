@@ -1,0 +1,88 @@
+import XCTest
+@testable import MacNotesCore
+
+@MainActor
+final class NoteLinksTests: XCTestCase {
+    private func links(_ text: String) -> [String] {
+        MarkdownStyler.spans(in: text).compactMap { if case .noteLink(let title) = $0.kind { title } else { nil } }
+    }
+
+    func testWhatIsALink() {
+        XCTAssertEqual(links("see [[Shopping list]] and [[Räpa 😀]]"), ["Shopping list", "Räpa 😀"])
+        XCTAssertEqual(links("**[[a]]**"), ["a"])
+        for text in ["[[]]", "[[ ]]", "[[a]", "[a]]", "`[[a]]`", "\\[[a]]", "[[a", "[[a\nb]]", "[[a[b]]"] {
+            XCTAssertEqual(links(text), [], text)
+        }
+        XCTAssertEqual(links("[a](https://a.se) [[b]]"), ["b"])
+    }
+
+    func testTheBracketsAreSymbols() {
+        let spans = MarkdownStyler.spans(in: "a [[bc]]")
+        XCTAssertEqual(spans.filter { $0.kind == .symbol }.map(\.range), [NSRange(location: 2, length: 2), NSRange(location: 6, length: 2)])
+        XCTAssertEqual(Note(id: "a", text: "[[bc]] d", created: .now, modified: .now).title, "bc d")
+    }
+
+    func testManyOpenBracketsAreFast() {
+        let clock = ContinuousClock()
+        XCTAssertLessThan(clock.measure { _ = links(String(repeating: "[[a ", count: 50_000)) }, .seconds(5))
+    }
+
+    private func store(_ texts: [String]) throws -> (NoteStore, [String]) {
+        let store = try StoreFixture(self).loadedStore()
+        return (store, texts.map { store.create(text: $0, color: .yellow, position: .desktop).id })
+    }
+
+    func testFindingNotes() throws {
+        let (store, ids) = try store(["# Shopping\nmilk", "see [[shopping]]", "", "Shopping"])
+        store.trash(ids[3])
+        XCTAssertEqual(store.note(titled: " SHOPPING ")?.id, ids[0])
+        XCTAssertNil(store.note(titled: "New note"), "only a placeholder")
+        XCTAssertNil(store.note(titled: "milk"))
+        XCTAssertEqual(store.notesLinking(to: ids[0]).map(\.id), [ids[1]])
+        XCTAssertEqual(store.notesLinking(to: ids[2]).map(\.id), [])
+    }
+
+    /// Its title reads the same, but it is not the note that is meant.
+    func testANoteThatIsOnlyALinkIsNotFound() throws {
+        let (store, ids) = try store(["- [[Shopping]]", "Shopping", "[[1. Food]]"])
+        XCTAssertEqual(store.note(titled: "Shopping")?.id, ids[1])
+        XCTAssertEqual(store.notesLinking(to: ids[1]).map(\.id), [ids[0]])
+        XCTAssertNil(store.note(titled: "1. Food"))
+        let food = store.create(text: "1. Food", color: .yellow, position: .desktop)
+        XCTAssertEqual(store.note(titled: "1. Food")?.id, food.id, "a link that made a note must find it again")
+    }
+
+    func testLinksFollowAChangedTitle() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let ids = ["Shopping", "see [[shopping]] and `[[Shopping]]` 😀 [[Shopping]]", "[[Other]]"]
+            .map { store.create(text: $0, color: .yellow, position: .desktop).id }
+        let modified = store.notes[1].modified
+        fixture.now += 60
+        store.setText("Food", for: ids[0])
+        store.titleChanged(of: ids[0], from: "Shopping")
+        XCTAssertEqual(store.notes[1].text, "see [[Food]] and `[[Shopping]]` 😀 [[Food]]")
+        XCTAssertEqual(store.notes[1].modified, modified, "it stays where it is in the library")
+        XCTAssertEqual(store.notes[2].text, "[[Other]]")
+        store.flush()
+        XCTAssertFalse(store.hasUnsavedChanges)
+    }
+
+    func testLinksStayWhenTheyWouldBeWrong() throws {
+        let (store, ids) = try store(["Shopping", "[[Shopping]]", "Shopping"])
+        store.setText("Food", for: ids[0])
+        store.titleChanged(of: ids[0], from: "Shopping")
+        XCTAssertEqual(store.notes[1].text, "[[Shopping]]", "another note has that title")
+        store.trash(ids[2])
+        for text in ["", "a ] b"] {
+            store.setText(text, for: ids[0])
+            store.titleChanged(of: ids[0], from: "Shopping")
+            XCTAssertEqual(store.notes[1].text, "[[Shopping]]")
+        }
+    }
+
+    func testANoteThatLinksToItselfFollowsToo() throws {
+        let (store, ids) = try store(["Food\nsee [[Shopping]]"])
+        store.titleChanged(of: ids[0], from: "Shopping")
+        XCTAssertEqual(store.notes[0].text, "Food\nsee [[Food]]")
+    }
+}

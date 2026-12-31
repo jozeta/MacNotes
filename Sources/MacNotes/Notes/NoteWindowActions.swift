@@ -118,7 +118,7 @@ extension NoteWindowController {
 
     @objc func setGroup(_ sender: NSMenuItem) {
         controller.visibility.open(id)
-        controller.change(id) { $0.group = sender.representedObject as? NoteGroup }
+        controller.change(id) { $0.group = sender.representedObject as? String }
     }
 
     @objc func setLabel(_ sender: NSMenuItem) {
@@ -135,7 +135,7 @@ extension NoteWindowController {
     @objc func editLabels() { controller.showLabelSettings() }
 
     func showLabelMenu() {
-        let menu = NoteMenu.labels(for: note, target: self, now: .now, labels: controller.preferences.labels)
+        let menu = NoteMenu.labels(for: note, target: self, now: .now, labels: controller.preferences.labels, offer: offer)
         menu.popUp(positioning: nil, at: NSPoint(x: 24, y: 36), in: content.ribbonView)
     }
 

@@ -145,14 +145,14 @@ final class NoteFeaturesTests: XCTestCase {
 
     func testGroups() throws {
         let work = try note(), plain = try note()
-        controller.store.update(work.id) { $0.group = .work }
-        controller.preferences.shownGroup = .home
-        controller.visibility.group = .home
+        controller.store.update(work.id) { $0.group = "work" }
+        controller.preferences.shownGroup = "home"
+        controller.visibility.group = "home"
         controller.updateWindows()
         XCTAssertEqual([isVisible(work), isVisible(plain)], [false, true])
         controller.focusChanged(to: .all)
         XCTAssertTrue(isVisible(work), "a Focus for all notes shows all")
-        controller.focusChanged(to: .only(.work))
+        controller.focusChanged(to: .only("work"))
         XCTAssertTrue(isVisible(work), "a Focus is stronger")
         controller.focusChanged(to: nil)
         XCTAssertFalse(isVisible(work))
@@ -211,12 +211,12 @@ extension NoteFeaturesTests {
     func testALabelFromTheMenuSetsItsProperties() throws {
         let labels = controller.preferences.labels
         defer { controller.preferences.labels = labels }
-        controller.preferences.labels[0].traits = NoteTraits(position: .onTop, group: .work, isFolded: true)
+        controller.preferences.labels[0].traits = NoteTraits(position: .onTop, group: "work", isFolded: true)
         let position = controller.preferences.newNotePosition
         defer { controller.preferences.newNotePosition = position }
         controller.preferences.newNotePosition = .normal
         let note = try note(), item = NSMenuItem()
-        controller.visibility.group = .home
+        controller.visibility.group = "home"
         item.representedObject = controller.preferences.labels[0]
         note.setLabel(item)
         XCTAssertEqual(note.window?.level, .floating)

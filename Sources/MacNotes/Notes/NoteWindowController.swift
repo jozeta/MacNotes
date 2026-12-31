@@ -7,14 +7,14 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     let id: String
     unowned let controller: AppController
     let panel: NotePanel
-    private let textView = NoteTextView(size: FramePlacement.defaultSize)
+    let textView = NoteTextView(size: FramePlacement.defaultSize)
     let content: NoteContentView
     private(set) var note: Note
     private var shownStyle: NoteStyle?
     private var shownColor: RGB?
-    private var isRinging = false
+    private(set) var isRinging = false
     /// Has the keyboard.
-    private var isEdited = false
+    private(set) var isEdited = false
     /// Only for a note stuck to the desktop: it was opened from the menu, the library or a shortcut, or rang, and has not
     /// been left since.
     private var isInFront = false
@@ -27,6 +27,12 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     /// Where a note was that is too small to show its first line while it rings, and where it is until then.
     var enlargedForNow: (from: CGRect, to: CGRect)?
     private var alarmPopover: NSPopover?
+    /// The date in the line that is being written.
+    var offer: DateOffer? { didSet { if offer != oldValue { content.show(offer: offer) } } }
+    var offerTimer: Timer?
+    /// Links to the note follow when it gets another one.
+    var titleBeforeEditing: String?
+    var reducesTransparency = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
 
     init(note: Note, frame: CGRect, controller: AppController) {
         id = note.id
@@ -57,6 +63,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.strip.onDoubleClick = { [weak self] in self?.toggleFold() }
         content.ribbonView.onClick = { [weak self] in self?.showLabelMenu() }
         content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
+        connectExtras()
         textView.loadImage = { [weak controller] in controller?.images.image($0) }
         textView.saveImage = { [weak self] in self?.saveImage($0) }
         update(note, problem: nil)
@@ -84,13 +91,14 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Also while its alarm is chosen or the colour panel is open for it.
-    private var isInUse: Bool {
+    var isInUse: Bool {
         isEdited || alarmPopover?.isShown == true || (controller.colorNoteID == id && NSColorPanel.shared.isVisible)
     }
 
     /// A note stuck to the desktop stays below the windows of all apps, also when it is clicked. It comes in front only when
     /// it is opened from elsewhere, or rings. Other notes are in front while they are used.
     private func updateLevel() {
+        updateOpacity()
         guard note.position == .desktop else {
             let old = panel.level
             panel.apply(position: note.position, raised: isRinging || isInUse, stepsBack: controller.areNotesBack)
@@ -116,13 +124,16 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.isRinging = rings
         content.ribbon = NoteRibbon(
             label: controller.preferences.label(note.label), alarm: note.ringsAt.map { AlarmText.time($0) }, isRinging: rings)
+        textView.setLocked(note.isLocked)
+        content.strip.lockButton.isHidden = !note.isLocked
+        if note.alarm != nil { offer = nil }
         if !rings { endEnlarging() }
         setFolded(note.isFolded && !rings && problem == nil)
         panel.shadowPanel.ribbon = content.ribbonView.ribbon
+        content.show(problem: problem)
         updateLevel()
         if startsToRing { panel.orderFrontRegardless() }
         panel.title = note.title
-        content.show(problem: problem)
         let style = controller.preferences.noteStyle
         if shownStyle != style || shownColor != note.color {
             shownStyle = style
@@ -152,10 +163,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     @objc func hide() { controller.hide(id) }
 
     @objc func showNoteMenu(_ sender: Any?) {
-        let menu = NoteMenu.make(
-            for: note, target: self, now: .now, apps: NoteVisibility.runningApps, labels: controller.preferences.labels)
         let button = content.strip.menuButton
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
+        makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.maxY + 4), in: button)
     }
 
     @objc func setPosition(_ sender: NSMenuItem) {
@@ -237,6 +246,7 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         isEdited = true
         content.isFocused = true
         textView.showsSymbolsAtCursor = true
+        titleBeforeEditing = storedTitle
         updateLevel()
         panel.orderFrontRegardless()
     }
@@ -246,6 +256,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.isFocused = false
         textView.showsSymbolsAtCursor = false
         updateLevel()
+        offer = nil
+        linksFollowTitle()
         controller.saveNow()
     }
 }

@@ -13,6 +13,8 @@ enum FormatMenu {
             MainMenu.item("Highlight", #selector(NoteTextView.toggleHighlight(_:)), "h", [.command, .shift]),
             MainMenu.item("Code", #selector(NoteTextView.toggleCode(_:)), ""),
             MainMenu.item("Link", #selector(NoteTextView.makeLink(_:)), ""),
+            MainMenu.item("Link to Note", #selector(NoteTextView.makeNoteLink(_:)), ""),
+            MainMenu.item("Open Link", #selector(NoteTextView.openLinkAtCursor(_:)), "o", [.command, .option]),
         ]
         let headings = [
             line("Large Heading", .heading(1)), line("Medium Heading", .heading(2)), line("Small Heading", .heading(3)),

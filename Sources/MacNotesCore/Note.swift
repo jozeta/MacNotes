@@ -20,11 +20,31 @@ public struct FollowedApp: Codable, Hashable, Sendable {
     }
 }
 
-/// For showing only some notes, by hand or with a Focus.
-public enum NoteGroup: String, Codable, CaseIterable, Sendable {
-    case work, home
+/// For showing only some notes, by hand or with a Focus. The user can change them all; notes only know their ids.
+public struct NoteGroup: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public var name: String
 
-    public var title: String { self == .work ? "Work" : "Home" }
+    public init(id: String = UUID().uuidString, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    public static let maximumCount = 12
+
+    /// The ids are those of the two groups that were built in before 0.5.
+    public static let standard = [NoteGroup(id: "work", name: "Work"), NoteGroup(id: "home", name: "Home")]
+
+    public var title: String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "Group" : String(name.prefix(40))
+    }
+
+    /// Each id once, and not too many.
+    public static func valid(_ groups: [NoteGroup]) -> [NoteGroup] {
+        var seen: Set<String> = []
+        return Array(groups.filter { seen.insert($0.id).inserted }.prefix(maximumCount))
+    }
 }
 
 public struct Note: Identifiable, Equatable, Sendable {
@@ -55,10 +75,17 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var app: FollowedApp?
     /// It is on top only because it follows an app, and goes back to the desktop when it no longer does.
     public var isOnTopForApp = false
-    public var group: NoteGroup?
+    /// The id of a `NoteGroup`. It may have been deleted since.
+    public var group: String?
     /// The id of a `NoteLabel`. It may have been deleted since.
     public var label: String?
     var labelChange: LabelChange?
+    /// Set while it has a label that it got by itself, for its ticked boxes.
+    var ruleLabel: RuleLabel?
+    /// The text cannot be changed by mistake. Boxes can still be ticked.
+    public var isLocked = false
+    /// Lets through what is behind it while it is not used.
+    public var isTransparent = false
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,
@@ -75,7 +102,10 @@ public struct Note: Identifiable, Equatable, Sendable {
         self.alarm = alarm
     }
 
-    public var title: String { plainLines(1).first ?? (NoteImages.paths(in: text).isEmpty ? "New note" : "Image") }
+    /// nil if nothing is written that could be one.
+    public var writtenTitle: String? { plainLines(1).first }
+
+    public var title: String { writtenTitle ?? (NoteImages.paths(in: text).isEmpty ? "New note" : "Image") }
 
     /// The first few lines after the title, on one line.
     public var excerpt: String { plainLines(6).dropFirst().joined(separator: " ") }
@@ -85,8 +115,11 @@ public struct Note: Identifiable, Equatable, Sendable {
         return boxes.isEmpty ? nil : (boxes.filter(\.isDone).count, boxes.count)
     }
 
-    /// Notes without a group are always shown.
-    public func isShown(in active: NoteGroup?) -> Bool { active == nil || group == nil || group == active }
+    /// Notes without a group are always shown. A group that was deleted counts as none, so that no note disappears.
+    public func isShown(in active: String?, of groups: [String]) -> Bool {
+        guard let active, groups.contains(active), let group, groups.contains(group) else { return true }
+        return group == active
+    }
 
     /// The first lines that say something, without Markdown symbols and list markers.
     private func plainLines(_ limit: Int) -> [String] {

@@ -1,18 +1,20 @@
 import AppKit
 import MacNotesCore
 
-enum FocusChoice: Equatable { case all, only(NoteGroup) }
+enum FocusChoice: Equatable { case all, only(String) }
 
 /// Decides which of the notes on screen are visible at the moment.
 @MainActor
 final class NoteVisibility {
     /// Out of sight until Show All or the next start.
     var hiddenForNow: Set<String> = []
+    /// The ids of those that exist.
+    var groups = NoteGroup.standard.map(\.id)
     /// Chosen by hand.
-    var group: NoteGroup?
+    var group: String?
     /// Set by a Focus, and stronger than the choice by hand.
     var focus: FocusChoice?
-    var shownGroup: NoteGroup? {
+    var shownGroup: String? {
         switch focus {
         case nil: group
         case .all: nil
@@ -56,7 +58,7 @@ final class NoteVisibility {
     func shows(_ note: Note, isRinging: Bool) -> Bool {
         if hiddenForNow.contains(note.id) { return false }
         if isRinging || opened.contains(note.id) { return true }
-        return (note.app == nil || note.app?.bundleID == frontApp) && note.isShown(in: shownGroup)
+        return (note.app == nil || note.app?.bundleID == frontApp) && note.isShown(in: shownGroup, of: groups)
     }
 
     /// Apps with windows, by name.

@@ -25,11 +25,13 @@ enum MarkdownHelp {
         Example(name: "Checkbox", markdown: "- [ ] Call", kind: .checkbox(false)),
         Example(name: "Ticked checkbox", markdown: "- [x] Call", kind: .checkbox(true)),
         Example(name: "Link", markdown: "[Example](https://example.com)", kind: .link("https://example.com")),
+        Example(name: "Link to a note", markdown: "[[Shopping]]", kind: .noteLink("Shopping")),
         Example(name: "Code", markdown: "`code`", kind: .code),
     ]
 
     static let keys = [
         ("⌘B", "Bold"), ("⌘I", "Italic"), ("⌘↩", "Tick or clear the checkbox on the line"), ("⌘-click", "Open a link"),
+        ("⌥⌘O", "Open the link at the cursor"),
         ("↩", "Continue a list; press it again to end the list"), ("⌘F", "Search all notes"),
         ("Right-click", "Format the selected text"),
         ("⌘V", "Paste with formatting, or an image"), ("⇧⌥⌘V", "Paste as plain text"),

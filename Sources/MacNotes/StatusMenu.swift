@@ -69,15 +69,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     /// Which notes to show. Only when it makes a difference.
     private func groupsItem() -> NSMenuItem? {
-        let focus = controller.visibility.focus, chosen = controller.preferences.shownGroup
-        guard focus != nil || chosen != nil || controller.store.notes.contains(where: { $0.group != nil }) else { return nil }
-        let active = controller.visibility.shownGroup
+        let focus = controller.visibility.focus, chosen = controller.preferences.shownGroup, groups = controller.preferences.groups
+        let isUsed = controller.store.notes.contains { note in groups.contains { $0.id == note.group } }
+        guard focus != nil || chosen != nil || isUsed else { return nil }
+        let active = groups.first { $0.id == controller.visibility.shownGroup }
         let menu = NSMenu()
         menu.autoenablesItems = false
         if focus != nil { menu.addItem(.sectionHeader(title: "Set by your Focus")) }
-        for group in [nil] + NoteGroup.allCases.map(Optional.some) {
+        for group in [nil] + groups.map(Optional.some) {
             let item = item(group.map { "Only \($0.title)" } ?? "All Notes", #selector(AppController.showGroup(_:)))
-            item.representedObject = group
+            item.representedObject = group?.id
             item.state = group == active ? .on : .off
             item.isEnabled = focus == nil
             menu.addItem(item)
@@ -88,8 +89,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     private func noteItem(_ note: Note) -> NSMenuItem {
-        let title = note.title.count > 40 ? note.title.prefix(39) + "…" : note.title[...]
-        let item = item(String(title), #selector(AppController.openNoteFromMenu(_:)))
+        let item = item(NoteMenu.short(note.title), #selector(AppController.openNoteFromMenu(_:)))
         item.representedObject = note.id
         item.image = NoteMenu.swatch(note.color)
         return item

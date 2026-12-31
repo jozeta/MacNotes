@@ -2,6 +2,19 @@ import Foundation
 import MacNotesCore
 import Observation
 
+enum NoteTransparency: String, Codable, CaseIterable {
+    case light, medium, strong
+
+    /// Never so little that the text is hard to read.
+    var opacity: CGFloat {
+        switch self {
+        case .light: 0.85
+        case .medium: 0.7
+        case .strong: 0.5
+        }
+    }
+}
+
 /// The app's settings. Values that make no sense are replaced by the defaults.
 @MainActor @Observable
 final class Preferences {
@@ -27,7 +40,18 @@ final class Preferences {
     /// As they were. A label can also be missing because the settings could not be read, or are those of another Mac.
     private(set) var deletedLabels: [NoteLabel] { didSet { write(deletedLabels, "deletedLabels") } }
     /// Only this group and the notes without one are shown; nil shows all.
-    var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
+    var shownGroup: String? { didSet { save(shownGroup, "shownGroup") } }
+    var groups: [NoteGroup] {
+        didSet {
+            save(groups, "groups")
+            if let shownGroup, !groups.contains(where: { $0.id == shownGroup }) { self.shownGroup = nil }
+        }
+    }
+    /// How much transparent notes let through.
+    var transparency: NoteTransparency { didSet { save(transparency, "transparency") } }
+    var allNotesAreTransparent: Bool { didSet { save(allNotesAreTransparent, "allNotesAreTransparent") } }
+    /// Shows a button for a date in the line that is being written.
+    var offersAlarms: Bool { didSet { save(offersAlarms, "offersAlarms") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
     /// Global shortcuts. One that is missing is turned off.
     var shortcuts: [ShortcutAction: Shortcut] {
@@ -52,7 +76,12 @@ final class Preferences {
         // An earlier version may have restored some of them.
         deletedLabels = Self.without(known, in: deleted)
         let group: String? = load("shownGroup")
-        shownGroup = group.flatMap(NoteGroup.init)
+        let existing = NoteGroup.valid(load("groups") ?? NoteGroup.standard)
+        groups = existing
+        shownGroup = existing.contains { $0.id == group } ? group : nil
+        transparency = load("transparency") ?? .medium
+        allNotesAreTransparent = load("allNotesAreTransparent") ?? false
+        offersAlarms = load("offersAlarms") ?? true
         newNotePosition = load("newNotePosition") ?? .desktop
         let stored: [String: Shortcut]? = load("shortcuts")
         shortcuts = stored.flatMap(Self.valid) ?? ShortcutAction.defaults

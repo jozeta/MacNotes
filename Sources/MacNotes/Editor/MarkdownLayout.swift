@@ -9,6 +9,8 @@ extension NSAttributedString.Key {
     static let bullet = NSAttributedString.Key("MacNotes.bullet")
     /// The address of a link, as written.
     static let noteLink = NSAttributedString.Key("MacNotes.noteLink")
+    /// The title of the note that a link leads to.
+    static let linkedTitle = NSAttributedString.Key("MacNotes.linkedTitle")
     /// On the whole "![](Images/…)", an `InlineImage`.
     static let noteImage = NSAttributedString.Key("MacNotes.noteImage")
 }

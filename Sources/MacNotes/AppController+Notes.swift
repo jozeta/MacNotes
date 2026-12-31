@@ -19,11 +19,39 @@ extension AppController {
         changed()
     }
 
+    func duplicate(_ id: String) {
+        guard let original = store.notes.first(where: { $0.id == id }), let copy = store.duplicate(id) else { return }
+        store.update(copy.id) {
+            $0.frame = original.frame?.offsetBy(dx: 24, dy: -24)
+            $0.displays = original.displays
+        }
+        open(copy.id)
+    }
+
     func setPinned(_ isPinned: Bool, _ id: String) { change(id) { $0.isPinned = isPinned } }
 
     func tick(_ task: NoteTask, in id: String) {
         store.tick(task, in: id)
         changed()
+    }
+}
+
+// MARK: Text and links
+
+extension AppController {
+    func setText(_ text: String, for id: String) {
+        func label() -> String? { store.notes.first { $0.id == id }?.label }
+        let old = label()
+        store.setText(text, for: id)
+        guard label() != old else { return scheduleSave() }
+        // Its new label may put it in a group that is not shown, but the user is writing in it.
+        visibility.open(id)
+        changed()
+    }
+
+    /// Makes the note if there is none.
+    func openNote(titled title: String) {
+        if let note = store.note(titled: title) { open(note.id) } else { newNote(text: title) }
     }
 }
 
@@ -81,9 +109,16 @@ extension AppController {
         for note in store.notes where preferences.label(note.label) != nil { store.update(note.id) { $0.labelExists() } }
     }
 
-    func showLabelSettings() {
+    func giveRingingLabel(_ id: String) {
+        store.update(id) { $0.alarmRang(labels: preferences.labels, defaults: preferences.noteDefaults, now: .now) }
+    }
+
+    func showLabelSettings() { showSettings(tab: SettingsWindow.labels) }
+    func showGroupSettings() { showSettings(tab: SettingsWindow.groups) }
+
+    private func showSettings(tab: String) {
         showSettings(nil)
-        if let settingsWindow { SettingsWindow.selectLabels(in: settingsWindow) }
+        if let settingsWindow { SettingsWindow.select(tab, in: settingsWindow) }
     }
 }
 
@@ -92,7 +127,7 @@ extension AppController {
 extension AppController {
     @objc func showGroup(_ sender: NSMenuItem) {
         // Saving it also updates the notes.
-        preferences.shownGroup = sender.representedObject as? NoteGroup
+        preferences.shownGroup = sender.representedObject as? String
     }
 
     /// nil when no Focus decides.

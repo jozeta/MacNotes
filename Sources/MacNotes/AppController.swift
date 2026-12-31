@@ -34,11 +34,12 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// The note the colour panel is open for.
     var colorNoteID: String? { colors.noteID }
 
-    init(folder: URL) {
+    init(folder: URL, defaults: UserDefaults = .standard) {
         self.folder = folder
         store = NoteStore(folder: folder)
-        preferences = Preferences(defaults: .standard)
+        preferences = Preferences(defaults: defaults)
         super.init()
+        store.labelRules = { [preferences] in (preferences.labels, preferences.noteDefaults) }
         places.onMove = { [weak self] id, frame in self?.remember(frame, for: id) }
         places.start()
     }
@@ -100,6 +101,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         places.commitMoves()
+        windows.values.forEach { $0.linksFollowTitle() }
         saveNow()
         guard store.hasUnsavedChanges else { return .terminateNow }
         let alert = NSAlert()
@@ -123,6 +125,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         hotKeys.update(preferences.shortcuts)
         visibility.group = preferences.shownGroup
+        visibility.groups = preferences.groups.map(\.id)
         takeBackDeletedLabels()
         changed()
     }
@@ -167,14 +170,16 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     // MARK: Notes
 
-    func newNote(text: String) {
-        guard store.isLoaded else { return }
+    @discardableResult
+    func newNote(text: String) -> String? {
+        guard store.isLoaded else { return nil }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let frame = FramePlacement.newNote(on: screen?.visibleFrame ?? .zero, after: lastNewFrame)
         lastNewFrame = frame
         let note = store.create(text: text, color: preferences.newNoteColor, position: preferences.newNotePosition, frame: frame)
         store.update(note.id) { $0.displays = places.current }
         open(note.id)
+        return note.id
     }
 
     /// Shows a note and puts the cursor in it.
@@ -208,11 +213,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         guard notification.object is NSColorPanel else { return }
         colors.end()
         updateWindows()
-    }
-
-    func setText(_ text: String, for id: String) {
-        store.setText(text, for: id)
-        scheduleSave()
     }
 
     // MARK: Keeping up
@@ -250,12 +250,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         let due = Set(store.dueAlarms)
         due.forEach(store.show)
         visibility.hiddenForNow.subtract(due)
-        let isNew = !due.isSubset(of: ringing)
+        let new = due.subtracting(ringing)
         ringing = due
+        new.forEach(giveRingingLabel)
         updateWindows()
         if due.isEmpty {
             endSound()
-        } else if isNew {
+        } else if !new.isEmpty {
             alarmSound?.loops = true
             alarmSound?.play()
             // Instead of the end for an earlier alarm, which would cut this one short.
@@ -281,7 +282,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         changed()
     }
 
-    private func scheduleSave() {
+    func scheduleSave() {
         guard store.hasUnsavedChanges else { return }
         saveTimer?.invalidate()
         saveTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
@@ -300,15 +301,6 @@ final class AppController: NSObject, NSApplicationDelegate {
 // MARK: Places and displays
 
 extension AppController {
-    func duplicate(_ id: String) {
-        guard let original = store.notes.first(where: { $0.id == id }), let copy = store.duplicate(id) else { return }
-        store.update(copy.id) {
-            $0.frame = original.frame?.offsetBy(dx: 24, dy: -24)
-            $0.displays = original.displays
-        }
-        open(copy.id)
-    }
-
     private func remember(_ frame: CGRect, for id: String) {
         store.update(id) {
             $0.frame = frame

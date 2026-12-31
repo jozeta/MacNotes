@@ -22,7 +22,8 @@ enum SettingsWindow {
         }
         add("General", "gearshape", GeneralSettings(preferences: preferences, loginItem: loginItem, notesFolder: notesFolder))
         add("Note Style", "paintbrush", StyleSettings(preferences: preferences, chooseColor: chooseColor))
-        add("Labels", "tag", LabelSettings(preferences: preferences, chooseColor: chooseLabelColor))
+        add(groups, "rectangle.stack", GroupSettings(preferences: preferences))
+        add(labels, "tag", LabelSettings(preferences: preferences, chooseColor: chooseLabelColor))
         let recorder = ShortcutRecorder(preferences: preferences, hotKeys: hotKeys)
         add("Shortcuts", "keyboard", ShortcutSettings(preferences: preferences, recorder: recorder))
         add("About", "info.circle", AboutView())
@@ -34,8 +35,12 @@ enum SettingsWindow {
         return window
     }
 
-    static func selectLabels(in window: NSWindow) {
-        (window.contentViewController as? NSTabViewController)?.selectedTabViewItemIndex = 2
+    static let labels = "Labels", groups = "Groups"
+
+    static func select(_ title: String, in window: NSWindow) {
+        guard let tabs = window.contentViewController as? NSTabViewController,
+              let index = tabs.tabViewItems.firstIndex(where: { $0.label == title }) else { return }
+        tabs.selectedTabViewItemIndex = index
     }
 
     static func selectAbout(in window: NSWindow) {
@@ -70,6 +75,13 @@ private struct GeneralSettings: View {
                     Text("Stuck to Desktop").tag(PositionMode.desktop)
                     Text("Always on Top").tag(PositionMode.onTop)
                     Text("Normal Window").tag(PositionMode.normal)
+                }
+            }
+            Section("Alarms") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Offer an alarm for dates you write", isOn: $preferences.offersAlarms)
+                    Text("Shows a button at the bottom of the note. Dates are found on this Mac.")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
             }
             Section("Files") {
@@ -136,6 +148,18 @@ private struct StyleSettings: View {
                     Text("Extra Large").tag(NotePadding.extraLarge)
                 }
                 Toggle("Word wrap", isOn: $preferences.noteStyle.wrapsText)
+            }
+            Section {
+                Picker("Transparency", selection: $preferences.transparency) {
+                    Text("Light").tag(NoteTransparency.light)
+                    Text("Medium").tag(NoteTransparency.medium)
+                    Text("Strong").tag(NoteTransparency.strong)
+                }
+                .pickerStyle(.segmented)
+                Toggle("Make all notes transparent", isOn: $preferences.allNotesAreTransparent)
+            } footer: {
+                Text("For one note, choose Transparent in its ⋯ menu. A note is solid while the pointer is over it or you write in it.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent("Default colour") {

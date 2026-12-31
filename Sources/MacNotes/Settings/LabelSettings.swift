@@ -14,7 +14,9 @@ struct LabelSettings: View {
                 if preferences.labels.isEmpty { Text("No labels").foregroundStyle(.secondary) }
                 ForEach(preferences.labels) { label in
                     row(label)
-                    if openLabel == label.id { LabelProperties(label: binding(label)) }
+                    if openLabel == label.id {
+                        LabelProperties(label: binding(label), groups: preferences.groups, trigger: trigger(of: label.id))
+                    }
                 }
             } footer: {
                 Text("""
@@ -66,6 +68,10 @@ struct LabelSettings: View {
         }
     }
 
+    private func trigger(of id: String) -> Binding<LabelTrigger?> {
+        Binding { preferences.label(id)?.trigger } set: { preferences.setTrigger($0, of: id) }
+    }
+
     private func binding(_ label: NoteLabel) -> Binding<NoteLabel> {
         Binding { preferences.labels.first { $0.id == label.id } ?? label } set: { new in
             guard let index = preferences.labels.firstIndex(where: { $0.id == label.id }) else { return }
@@ -85,8 +91,16 @@ struct LabelSettings: View {
 /// What a note gets together with the label.
 private struct LabelProperties: View {
     @Binding var label: NoteLabel
+    let groups: [NoteGroup]
+    @Binding var trigger: LabelTrigger?
 
     var body: some View {
+        Picker("Given by itself", selection: $trigger) {
+            Text("Never").tag(LabelTrigger?.none)
+            Text("When All Boxes Are Ticked").tag(LabelTrigger?.some(.allTicked))
+            Text("When the Alarm Rings").tag(LabelTrigger?.some(.alarmRings))
+        }
+        .help("Only one label can be given for each. When a box is cleared again, the note gets its old label back.")
         Picker("Position", selection: $label.traits.position) {
             unchanged(PositionMode?.none)
             Text("Always on Top").tag(PositionMode?.some(.onTop))
@@ -99,9 +113,9 @@ private struct LabelProperties: View {
                 Label { Text(name) } icon: { Image(nsImage: NoteMenu.swatch(color)) }.tag(RGB?.some(color))
             }
         }
-        Picker("Group", selection: $label.traits.group) {
-            unchanged(NoteGroup?.none)
-            ForEach(NoteGroup.allCases, id: \.self) { Text($0.title).tag(NoteGroup?.some($0)) }
+        Picker("Group", selection: group) {
+            unchanged(String?.none)
+            ForEach(groups) { Text($0.title).tag(String?.some($0.id)) }
         }
         Picker("Alarm", selection: $label.alarm) {
             unchanged(AlarmPreset?.none)
@@ -110,6 +124,11 @@ private struct LabelProperties: View {
         .help("Only for a note that has no alarm yet")
         Toggle("Pin in the library", isOn: isSet(\.isPinned))
         Toggle("Fold to its title", isOn: isSet(\.isFolded))
+    }
+
+    /// One that was deleted changes nothing.
+    private var group: Binding<String?> {
+        Binding { groups.first { $0.id == label.traits.group }?.id } set: { label.traits.group = $0 }
     }
 
     private func unchanged<Value: Hashable>(_ none: Value) -> some View { Text("Don’t Change").tag(none) }
@@ -121,7 +140,7 @@ private struct LabelProperties: View {
 }
 
 private extension NoteLabel {
-    var hasProperties: Bool { traits != NoteTraits() || alarm != nil }
+    var hasProperties: Bool { traits != NoteTraits() || alarm != nil || trigger != nil }
 }
 
 extension Preferences {
@@ -146,10 +165,21 @@ extension Preferences {
         .map { label in
             // Their names and colours are restored, but what the user made them do stays.
             var label = label
-            if let current = self.label(label.id) { (label.traits, label.alarm) = (current.traits, current.alarm) }
+            if let current = self.label(label.id) {
+                (label.traits, label.alarm, label.trigger) = (current.traits, current.alarm, current.trigger)
+            }
             return label
         }
         labels = standard + own
+    }
+
+    /// Taken from the label that had it: a note has only one label.
+    func setTrigger(_ trigger: LabelTrigger?, of id: String) {
+        labels = labels.map { label in
+            var label = label
+            if label.id == id { label.trigger = trigger } else if trigger != nil, label.trigger == trigger { label.trigger = nil }
+            return label
+        }
     }
 
     func label(_ id: String?) -> NoteLabel? { labels.first { $0.id == id } }

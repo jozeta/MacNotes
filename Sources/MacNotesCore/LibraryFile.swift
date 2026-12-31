@@ -64,6 +64,9 @@ struct LibraryEntry: Codable {
     let group: String?
     let label: String?
     let labelChange: LabelChange?
+    // Since 0.5.
+    let ruleLabel: RuleLabel?
+    let isLocked, isTransparent: Bool?
     /// Of the text as it was last saved, to notice changes made while the app was not running.
     let textHash: String?
     fileprivate var isDamaged = false
@@ -71,6 +74,7 @@ struct LibraryEntry: Codable {
     private enum CodingKeys: CodingKey {
         case id, created, modified, state, frame, displays, position, color, alarm, snoozedUntil, alarmRepeat, alarmMinutes
         case isFolded, isPinned, isOnTopForApp, app, group, label, labelChange, textHash
+        case ruleLabel, isLocked, isTransparent
     }
 
     /// Only the id is needed. One damaged value must not cost a note its others, or other notes theirs.
@@ -110,6 +114,9 @@ struct LibraryEntry: Codable {
         group = read(.group)
         label = read(.label)
         labelChange = read(.labelChange)
+        ruleLabel = read(.ruleLabel)
+        isLocked = read(.isLocked)
+        isTransparent = read(.isTransparent)
         textHash = read(.textHash)
         self.isDamaged = isDamaged
     }
@@ -131,9 +138,12 @@ struct LibraryEntry: Codable {
         isPinned = note.isPinned ? true : nil
         isOnTopForApp = note.isOnTopForApp ? true : nil
         app = note.app
-        group = note.group?.rawValue
+        group = note.group
         label = note.label
         labelChange = note.labelChange
+        ruleLabel = note.ruleLabel
+        isLocked = note.isLocked ? true : nil
+        isTransparent = note.isTransparent ? true : nil
         textHash = savedText.map(Self.hash)
     }
 
@@ -153,9 +163,12 @@ struct LibraryEntry: Codable {
         note.isPinned = isPinned ?? false
         note.app = app
         note.isOnTopForApp = isOnTopForApp ?? false
-        note.group = group.flatMap(NoteGroup.init)
+        note.group = group
         note.label = label
         note.labelChange = labelChange
+        note.ruleLabel = ruleLabel
+        note.isLocked = isLocked ?? false
+        note.isTransparent = isTransparent ?? false
         // One of them may have been damaged. A reminder still rings if its time is known from the others.
         if alarm == nil {
             note.alarm = snoozedUntil ?? note.alarmMinutes.flatMap { note.alarmRepeat?.next(after: .now, from: .now, minutes: $0) }

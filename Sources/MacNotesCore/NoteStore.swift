@@ -2,21 +2,6 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Something the user should know about their files.
-public enum StoreNotice: Equatable, Sendable {
-    /// library.json could not be read: colours and positions were reset, texts are intact.
-    case libraryReset
-    /// Some values in library.json could not be read and were reset. The others, and all texts, are intact.
-    case libraryDamaged
-    /// A file in the notes folder that is not readable UTF-8 text. It is left as it is.
-    case unreadableFile(String)
-    case saveFailed(noteID: String, message: String)
-    case librarySaveFailed(message: String)
-    case deleteFailed(noteID: String, message: String)
-    /// The library lists notes, but the folder with their texts is gone, for example on a disk that is not connected.
-    case notesFolderMissing
-}
-
 /// All notes, and their files: one .md per note with only its text, and library.json for the rest.
 /// Changes are kept in memory until `flush()`.
 @MainActor @Observable
@@ -38,6 +23,8 @@ public final class NoteStore {
     @ObservationIgnored var discardFile: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     /// The library knows notes whose files were not there: deleted, or still on their way in a synced folder.
     @ObservationIgnored var filesWereMissing = false
+    /// The labels that notes get by themselves, and what a note goes back to without one.
+    @ObservationIgnored public var labelRules: () -> (labels: [NoteLabel], defaults: NoteTraits) = { ([], NoteTraits()) }
 
     var notesFolder: URL { folder.appending(path: "Notes", directoryHint: .isDirectory) }
     private var libraryURL: URL { folder.appending(path: "library.json", directoryHint: .notDirectory) }
@@ -147,7 +134,7 @@ public final class NoteStore {
             knownContents[id] = data
             if let index = index(of: id) {
                 guard notes[index].text != text else { continue }
-                notes[index].text = text
+                changeText(at: index, to: text)
                 notes[index].modified = now()
             } else {
                 let entry = unreadableEntries.first { $0.id == id }
@@ -193,12 +180,20 @@ public final class NoteStore {
         return note
     }
 
-    public func setText(_ text: String, for id: String) {
+    public func setText(_ text: String, for id: String, keepingDate: Bool = false) {
         guard let index = index(of: id), notes[index].text != text else { return }
-        notes[index].text = text
-        notes[index].modified = now()
+        changeText(at: index, to: text)
+        if !keepingDate { notes[index].modified = now() }
         unsavedTexts.insert(id)
         libraryIsUnsaved = true
+    }
+
+    private func changeText(at index: Int, to text: String) {
+        var note = notes[index]
+        note.text = text
+        let rules = labelRules()
+        note.textChanged(from: notes[index].text, labels: rules.labels, defaults: rules.defaults, now: now())
+        notes[index] = note
     }
 
     /// For colour, position, frame and alarm. Text and state have their own methods, and are not changed here.
@@ -316,7 +311,8 @@ extension NoteStore {
         update(copy.id) {
             ($0.app, $0.isOnTopForApp) = (original.app, original.isOnTopForApp)
             $0.group = original.group
-            ($0.label, $0.labelChange) = (original.label, original.labelChange)
+            ($0.label, $0.labelChange, $0.ruleLabel) = (original.label, original.labelChange, original.ruleLabel)
+            $0.isTransparent = original.isTransparent
         }
         return self.index(of: copy.id).map { notes[$0] }
     }

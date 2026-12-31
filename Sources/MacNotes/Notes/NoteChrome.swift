@@ -5,6 +5,8 @@ import MacNotesCore
 final class NoteStrip: NSView {
     let hideButton = NoteStrip.button("xmark", "Hide note")
     let menuButton = NoteStrip.button("ellipsis", "Note menu")
+    /// Only for a locked note, and says so.
+    let lockButton = NoteStrip.button("lock.fill", "Unlock note")
     private let buttons = NSStackView()
     private let label = NSTextField(labelWithString: "")
     /// Shown while the note is folded, with what its ribbon says.
@@ -18,7 +20,7 @@ final class NoteStrip: NSView {
             buttons.setViews([], in: .leading)
             buttons.setViews([], in: .trailing)
             buttons.setViews(hidesOnTheRight ? [] : [hideButton], in: .leading)
-            buttons.setViews(hidesOnTheRight ? [menuButton, hideButton] : [menuButton], in: .trailing)
+            buttons.setViews(hidesOnTheRight ? [lockButton, menuButton, hideButton] : [lockButton, menuButton], in: .trailing)
         }
     }
     var onDoubleClick: (() -> Void)?
@@ -28,7 +30,9 @@ final class NoteStrip: NSView {
         buttons.orientation = .horizontal
         buttons.spacing = 4
         buttons.addView(hideButton, in: .leading)
+        buttons.addView(lockButton, in: .trailing)
         buttons.addView(menuButton, in: .trailing)
+        lockButton.isHidden = true
         buttons.translatesAutoresizingMaskIntoConstraints = false
         addSubview(buttons)
         NSLayoutConstraint.activate([
@@ -87,7 +91,7 @@ final class NoteStrip: NSView {
 
     func setTint(_ color: NSColor) {
         tint = color
-        for button in [hideButton, menuButton] { button.contentTintColor = color }
+        for button in [hideButton, menuButton, lockButton] { button.contentTintColor = color }
         updateLabel()
     }
 
@@ -149,6 +153,8 @@ final class NoteContentView: NSView {
     let scrollView = NSScrollView()
     private let paperView = PaperView()
     let ringingBar = RingingBar()
+    /// Sets the alarm for the date in the line that is being written.
+    let offerButton = NoteContentView.makeOfferButton()
     let resizeHandle = ResizeHandle()
     let ribbonView = RibbonView()
     /// Moves the bar with the buttons down on a narrow note.
@@ -174,7 +180,13 @@ final class NoteContentView: NSView {
         }
     }
     private let problemLabel = NSTextField(wrappingLabelWithString: "")
-    private var isHovered = false { didSet { updateButtons() } }
+    var onHover: (() -> Void)?
+    var isHovered = false {
+        didSet {
+            updateButtons()
+            onHover?()
+        }
+    }
     var isFocused = false { didSet { updateButtons() } }
 
     init(textView: NSTextView) {
@@ -188,14 +200,9 @@ final class NoteContentView: NSView {
         scrollView.scrollerStyle = .overlay
         scrollView.documentView = textView
 
-        problemLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        problemLabel.textColor = .white
-        problemLabel.drawsBackground = true
-        problemLabel.backgroundColor = NSColor(srgbRed: 0.7, green: 0.1, blue: 0.1, alpha: 1)
-        problemLabel.isHidden = true
-        problemLabel.maximumNumberOfLines = 3
+        styleProblemLabel()
 
-        let stack = NSStackView(views: [strip, ribbonRoom, ringingBar, scrollView, problemLabel])
+        let stack = NSStackView(views: [strip, ribbonRoom, ringingBar, scrollView, offerButton, problemLabel])
         stack.orientation = .vertical
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -222,6 +229,7 @@ final class NoteContentView: NSView {
             ringingBar.widthAnchor.constraint(equalTo: stack.widthAnchor),
             scrollView.widthAnchor.constraint(equalTo: stack.widthAnchor),
             problemLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            offerButton.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -2 * ResizeHandle.size),
             resizeHandle.trailingAnchor.constraint(equalTo: trailingAnchor),
             resizeHandle.bottomAnchor.constraint(equalTo: bottomAnchor),
             resizeHandle.widthAnchor.constraint(equalToConstant: ResizeHandle.size),
@@ -236,12 +244,34 @@ final class NoteContentView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    private func styleProblemLabel() {
+        problemLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        problemLabel.textColor = .white
+        problemLabel.drawsBackground = true
+        problemLabel.backgroundColor = NSColor(srgbRed: 0.7, green: 0.1, blue: 0.1, alpha: 1)
+        problemLabel.isHidden = true
+        problemLabel.maximumNumberOfLines = 3
+    }
+
+    private static func makeOfferButton() -> NSButton {
+        let button = FirstClickButton(title: "", target: nil, action: nil)
+        button.isBordered = false
+        button.image = NSImage(systemSymbolName: "alarm", accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+        button.font = .systemFont(ofSize: 11, weight: .medium)
+        button.isHidden = true
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        button.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        return button
+    }
+
     func apply(_ paper: NotePaper, padding: NotePadding) {
         margin = padding.points - NoteTextView.inset(for: padding).height
         bottomMargin?.constant = isFolded ? 0 : margin
         paperView.paper = paper
         updateRibbon()
         strip.setTint(paper.fadedTextColor(0.7, contrast: 3))
+        offerButton.contentTintColor = paper.fadedTextColor(0.8, contrast: 4.5)
         resizeHandle.tint = paper.fadedTextColor(0.5, contrast: 3)
     }
 
@@ -295,9 +325,18 @@ final class NoteContentView: NSView {
         return min(bounds.height - scrollView.frame.height + line, FramePlacement.defaultSize.height)
     }
 
+    var hasProblem: Bool { !problemLabel.isHidden }
+
     func show(problem: String?) {
         problemLabel.stringValue = problem ?? ""
         problemLabel.isHidden = problem == nil
+    }
+
+    func show(offer: DateOffer?) {
+        offerButton.isHidden = offer == nil
+        guard let offer else { return }
+        offerButton.title = "Set Alarm: \(AlarmText.time(offer.date))"
+        offerButton.toolTip = "For “\(offer.words)”"
     }
 
     override func mouseEntered(with event: NSEvent) { isHovered = true }

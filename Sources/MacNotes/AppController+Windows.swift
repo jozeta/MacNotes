@@ -4,6 +4,9 @@ import AppKit
 /// those is used, they step back behind it.
 extension AppController {
     func followOwnWindows() {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(displayOptionsChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         let names = [
             NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.willCloseNotification,
             NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification,
@@ -12,6 +15,9 @@ extension AppController {
             NotificationCenter.default.addObserver(self, selector: #selector(ownWindowsChanged), name: name, object: nil)
         }
     }
+
+    /// Transparent notes are solid while macOS reduces transparency.
+    @objc private func displayOptionsChanged() { updateWindows() }
 
     /// Not at once: a window that closes is still visible, and the keyboard may be on its way to the next one.
     @objc private func ownWindowsChanged() {

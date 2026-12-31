@@ -18,7 +18,7 @@ final class MarkdownHelpTests: XCTestCase {
         let kinds = MarkdownHelp.examples.map(\.kind)
         for kind in [
             MarkdownSpan.Kind.heading(1), .heading(2), .heading(3), .bold, .italic, .strikethrough, .highlight, .code, .bullet, .number,
-            .checkbox(false), .checkbox(true), .link("https://example.com"),
+            .checkbox(false), .checkbox(true), .link("https://example.com"), .noteLink("Shopping"),
         ] {
             XCTAssertTrue(kinds.contains(kind), "\(kind)")
         }

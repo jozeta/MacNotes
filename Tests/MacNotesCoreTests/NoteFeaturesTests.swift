@@ -110,20 +110,21 @@ final class NoteFeaturesTests: XCTestCase {
             $0.isPinned = true
             $0.isOnTopForApp = true
             $0.app = FollowedApp(bundleID: "com.apple.mail", name: "Mail")
-            $0.group = .work
+            $0.group = "work"
             $0.label = "urgent"
         }
         first.flush()
         let note = try fixture.loadedStore().notes[0]
         XCTAssertEqual(note, first.notes[0])
-        XCTAssertEqual(first.duplicate(id)?.group, .work)
+        XCTAssertEqual(first.duplicate(id)?.group, "work")
         XCTAssertEqual(first.duplicate(id)?.label, "urgent")
         XCTAssertEqual(first.duplicate(id)?.isOnTopForApp, true)
         let json = try String(contentsOf: fixture.library, encoding: .utf8).replacingOccurrences(of: "\"work\"", with: "\"later\"")
         try Data(json.utf8).write(to: fixture.library)
         let later = try fixture.loadedStore()
         XCTAssertEqual(later.notices, [])
-        XCTAssertNil(later.notes[0].group)
+        XCTAssertEqual(later.notes[0].group, "later")
+        XCTAssertTrue(later.notes[0].isShown(in: "home", of: ["work", "home"]), "an unknown group counts as none")
         XCTAssertTrue(later.notes[0].isFolded)
     }
 
@@ -167,9 +168,9 @@ final class NoteFeaturesTests: XCTestCase {
 
     func testGroups() {
         var note = Note(id: "a", text: "a", created: .now, modified: .now)
-        XCTAssertTrue(note.isShown(in: .work))
-        note.group = .home
-        XCTAssertEqual([note.isShown(in: nil), note.isShown(in: .home), note.isShown(in: .work)], [true, true, false])
+        XCTAssertTrue(note.isShown(in: "work", of: ["work", "home"]))
+        note.group = "home"
+        XCTAssertEqual([nil, "home", "work"].map { note.isShown(in: $0, of: ["work", "home"]) }, [true, true, false])
     }
 
     // MARK: Labels

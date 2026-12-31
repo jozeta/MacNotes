@@ -4,12 +4,13 @@ import Foundation
 public struct NoteTraits: Codable, Hashable, Sendable {
     public var position: PositionMode?
     public var color: RGB?
-    public var group: NoteGroup?
+    /// The id of a `NoteGroup`.
+    public var group: String?
     public var isPinned: Bool?
     public var isFolded: Bool?
 
     public init(
-        position: PositionMode? = nil, color: RGB? = nil, group: NoteGroup? = nil, isPinned: Bool? = nil, isFolded: Bool? = nil
+        position: PositionMode? = nil, color: RGB? = nil, group: String? = nil, isPinned: Bool? = nil, isFolded: Bool? = nil
     ) {
         self.position = position
         self.color = color
@@ -30,7 +31,7 @@ public struct NoteTraits: Codable, Hashable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         position = try? values.decode(PositionMode.self, forKey: .position)
         color = try? values.decode(RGB.self, forKey: .color)
-        group = try? values.decode(NoteGroup.self, forKey: .group)
+        group = try? values.decode(String.self, forKey: .group)
         isPinned = try? values.decode(Bool.self, forKey: .isPinned)
         isFolded = try? values.decode(Bool.self, forKey: .isFolded)
     }
@@ -70,6 +71,7 @@ extension Note {
         if alarmToKeep != nil { labelChange?.alarm = nil }
         takeBack(labelChange, of: old, defaults: defaults)
         labelChange = nil
+        ruleLabel = nil
         self.label = label?.id
         guard let label else { return }
         let set = label.traits

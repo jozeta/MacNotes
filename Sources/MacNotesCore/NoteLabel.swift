@@ -9,6 +9,8 @@ public struct NoteLabel: Codable, Hashable, Identifiable, Sendable {
     public var traits = NoteTraits()
     /// For a note without an alarm.
     public var alarm: AlarmPreset?
+    /// When a note gets this label by itself.
+    public var trigger: LabelTrigger?
 
     public init(id: String = UUID().uuidString, name: String, color: RGB) {
         self.id = id
@@ -16,7 +18,7 @@ public struct NoteLabel: Codable, Hashable, Identifiable, Sendable {
         self.color = color
     }
 
-    /// The last two are missing before 0.4.
+    /// The last ones are missing in older versions.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
@@ -24,6 +26,7 @@ public struct NoteLabel: Codable, Hashable, Identifiable, Sendable {
         color = try values.decode(RGB.self, forKey: .color)
         traits = (try? values.decode(NoteTraits.self, forKey: .traits)) ?? NoteTraits()
         alarm = try? values.decode(AlarmPreset.self, forKey: .alarm)
+        trigger = try? values.decode(LabelTrigger.self, forKey: .trigger)
     }
 
     /// More than this does not fit in the settings, and makes no sense on a ribbon.

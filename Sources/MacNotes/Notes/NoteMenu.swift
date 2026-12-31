@@ -4,16 +4,29 @@ import MacNotesCore
 /// The "⋯" menu of a note.
 @MainActor
 enum NoteMenu {
+    struct Context {
+        var groups = NoteGroup.standard
+        var linkedFrom: [Note] = []
+        var offer: DateOffer?
+        /// By the setting, so that it cannot be changed for one note.
+        var allAreTransparent = false
+    }
+
     static func make(
-        for note: Note, target: NoteWindowController?, now: Date, apps: [FollowedApp] = [], labels: [NoteLabel] = NoteLabel.standard
+        for note: Note, target: NoteWindowController?, now: Date, apps: [FollowedApp] = [], labels: [NoteLabel] = NoteLabel.standard,
+        context: Context = Context()
     ) -> NSMenu {
-        Builder(note: note, target: target, now: now, labels: labels).menu(apps: apps)
+        Builder(note: note, target: target, now: now, labels: labels, context: context).menu(apps: apps)
     }
 
     /// Also opened by a click on the ribbon.
-    static func labels(for note: Note, target: NoteWindowController?, now: Date, labels: [NoteLabel]) -> NSMenu {
-        Builder(note: note, target: target, now: now, labels: labels).labelMenu
+    static func labels(
+        for note: Note, target: NoteWindowController?, now: Date, labels: [NoteLabel], offer: DateOffer? = nil
+    ) -> NSMenu {
+        Builder(note: note, target: target, now: now, labels: labels, context: Context(offer: offer)).labelMenu
     }
+
+    static func short(_ title: String) -> String { title.count > 40 ? title.prefix(39) + "…" : title }
 
     static func swatch(_ color: RGB) -> NSImage {
         NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
@@ -33,6 +46,7 @@ private struct Builder {
     let target: NoteWindowController?
     let now: Date
     let labels: [NoteLabel]
+    let context: NoteMenu.Context
     let result = NSMenu()
 
     func menu(apps: [FollowedApp]) -> NSMenu {
@@ -46,10 +60,14 @@ private struct Builder {
         result.addItem(.separator())
         add(submenu: labelMenu, labels.first { $0.id == note.label }.map { "Label: \($0.title)" } ?? "Label")
         add(submenu: backgroundMenu, "Background")
-        add(submenu: groupMenu, note.group.map { "Group: \($0.title)" } ?? "Group")
+        add(submenu: groupMenu, group.map { "Group: \($0.title)" } ?? "Group")
+        if !context.linkedFrom.isEmpty { add(submenu: linkMenu, "Linked From") }
         result.addItem(.separator())
         add(note.isFolded ? "Unfold Note" : "Fold Note", #selector(NoteWindowController.toggleFold), key: "f", [.command, .option])
         if !note.isFolded { add("Fit to Text", #selector(NoteWindowController.fitToText), key: "t", [.command, .option]) }
+        add("Lock Note", #selector(NoteWindowController.toggleLock), ticked: note.isLocked)
+        let all = context.allAreTransparent
+        add("Transparent", all ? nil : #selector(NoteWindowController.toggleTransparent), ticked: all || note.isTransparent)
         add("Pin in Library", #selector(NoteWindowController.togglePin), ticked: note.isPinned)
         result.addItem(.separator())
         add("Duplicate", #selector(NoteWindowController.duplicate))
@@ -88,6 +106,9 @@ private struct Builder {
 
     private var alarmMenu: NSMenu {
         let menu = NSMenu()
+        if let offer = context.offer {
+            add("\(AlarmText.time(offer.date, now: now)) (from the text)", #selector(NoteWindowController.acceptOffer), to: menu)
+        }
         for preset in AlarmPreset.allCases {
             add(preset.title, #selector(NoteWindowController.setAlarmPreset(_:)), to: menu, value: preset)
         }
@@ -117,15 +138,28 @@ private struct Builder {
 
     private var groupMenu: NSMenu {
         let menu = NSMenu()
-        add("None", #selector(NoteWindowController.setGroup(_:)), to: menu, ticked: note.group == nil)
-        for kind in NoteGroup.allCases {
-            add(kind.title, #selector(NoteWindowController.setGroup(_:)), to: menu, value: kind, ticked: note.group == kind)
+        add("None", #selector(NoteWindowController.setGroup(_:)), to: menu, ticked: group == nil)
+        for kind in context.groups {
+            add(kind.title, #selector(NoteWindowController.setGroup(_:)), to: menu, value: kind.id, ticked: note.group == kind.id)
+        }
+        menu.addItem(.separator())
+        add("Edit Groups…", #selector(NoteWindowController.editGroups), to: menu)
+        return menu
+    }
+
+    private var group: NoteGroup? { context.groups.first { $0.id == note.group } }
+
+    private var linkMenu: NSMenu {
+        let menu = NSMenu()
+        for other in context.linkedFrom {
+            add(NoteMenu.short(other.title), #selector(NoteWindowController.openLinkedNote(_:)), to: menu, value: other.id)
+            menu.items.last?.image = NoteMenu.swatch(other.color)
         }
         return menu
     }
 
     private func add(
-        _ title: String, _ action: Selector, to menu: NSMenu? = nil, value: Any? = nil, ticked: Bool = false,
+        _ title: String, _ action: Selector?, to menu: NSMenu? = nil, value: Any? = nil, ticked: Bool = false,
         key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
     ) {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)

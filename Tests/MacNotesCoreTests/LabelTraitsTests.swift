@@ -30,7 +30,7 @@ final class LabelTraitsTests: XCTestCase {
 
     private var full: NoteLabel {
         label("full", alarm: .in1Hour) {
-            $0 = NoteTraits(position: .onTop, color: blue, group: .work, isPinned: true, isFolded: true)
+            $0 = NoteTraits(position: .onTop, color: blue, group: "work", isPinned: true, isFolded: true)
         }
     }
 
@@ -50,10 +50,10 @@ final class LabelTraitsTests: XCTestCase {
     func testWhatTheLabelDidNotSetStays() {
         var note = note()
         note.color = blue
-        note.group = .home
+        note.group = "home"
         note.setLabel(label { $0.position = .onTop }, defaults: defaults, now: now)
         note.setLabel(nil, defaults: defaults, now: now)
-        XCTAssertEqual(NoteTraits(note), NoteTraits(position: .normal, color: blue, group: .home, isPinned: false, isFolded: false))
+        XCTAssertEqual(NoteTraits(note), NoteTraits(position: .normal, color: blue, group: "home", isPinned: false, isFolded: false))
     }
 
     /// Such as a note that was on top already, or got its label before the label had properties.
@@ -102,10 +102,10 @@ final class LabelTraitsTests: XCTestCase {
         note.setLabel(full, defaults: defaults, now: now)
         note.color = RGB(hex: 0x00FF00)
         note.position = .normal
-        note.group = .home
+        note.group = "home"
         note.setLabel(nil, defaults: defaults, now: now)
         XCTAssertEqual(
-            NoteTraits(note), NoteTraits(position: .normal, color: RGB(hex: 0x00FF00), group: .home, isPinned: false, isFolded: false))
+            NoteTraits(note), NoteTraits(position: .normal, color: RGB(hex: 0x00FF00), group: "home", isPinned: false, isFolded: false))
     }
 
     func testTheSameLabelTwice() {
@@ -208,7 +208,7 @@ final class LabelTraitsTests: XCTestCase {
         let color = try XCTUnwrap(String(bytes: JSONEncoder().encode(RGB.yellow), encoding: .utf8))
         let old = try decoder.decode(NoteLabel.self, from: Data(#"{"id":"a","name":"A","color":\#(color)}"#.utf8))
         XCTAssertEqual(old, NoteLabel(id: "a", name: "A", color: .yellow))
-        let odd = #"{"id":"a","name":"A","color":\#(color),"alarm":99,"traits":{"position":"sideways","group":"later","isPinned":true}}"#
+        let odd = #"{"id":"a","name":"A","color":\#(color),"alarm":99,"traits":{"position":"sideways","group":7,"isPinned":true}}"#
         let later = try decoder.decode(NoteLabel.self, from: Data(odd.utf8))
         XCTAssertEqual(later.traits, NoteTraits(isPinned: true))
         XCTAssertNil(later.alarm)

@@ -17,7 +17,8 @@ final class NoteMenuTests: XCTestCase {
     func testItems() {
         XCTAssertEqual(titles(menu()), [
             "Always on Top", "Stick to Desktop", "Normal Window", "Show Only with App", "Label", "Background", "Group",
-            "Fold Note", "Fit to Text", "Pin in Library", "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
+            "Fold Note", "Fit to Text", "Lock Note", "Transparent",
+            "Pin in Library", "Duplicate", "Copy as Markdown", "Hide Note", "Move to Trash",
         ])
     }
 

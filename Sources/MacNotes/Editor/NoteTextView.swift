@@ -10,7 +10,10 @@ final class NoteTextView: NSTextView {
     }
 
     var onTextChange: ((String) -> Void)?
+    /// The cursor may be on another line, or the line has another text.
+    var onLineChange: (() -> Void)?
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var openNote: (String) -> Void = { _ in }
     /// An image that belongs to the note, by its path.
     var loadImage: (String) -> NSImage? = { _ in nil }
     /// Keeps an image with the notes, and returns its path. nil if that failed, which the user has been told.
@@ -194,6 +197,8 @@ final class NoteTextView: NSTextView {
                  .backgroundColor: color.withAlphaComponent(0.08)], range: range)
         case .link(let address):
             storage.addAttributes([.noteLink: address, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+        case .noteLink(let title):
+            storage.addAttributes([.linkedTitle: title, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
         case .symbol:
             let isShown = NSLocationInRange(range.location, shownLines)
             storage.addAttributes(isShown ? [.foregroundColor: paper.fadedTextColor(0.5)] : [.hiddenSymbol: true], range: range)
@@ -228,6 +233,7 @@ final class NoteTextView: NSTextView {
         restyleCursorLines()
         typingAttributes = baseAttributes
         onTextChange?(string)
+        onLineChange?()
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
@@ -235,29 +241,10 @@ final class NoteTextView: NSTextView {
         guard !stillSelecting, changedText == nil, !hasMarkedText() else { return }
         restyleCursorLines()
         typingAttributes = baseAttributes
+        onLineChange?()
     }
 
     // MARK: Checkboxes and links
-
-    struct Checkbox {
-        let index: Int
-        let isTicked: Bool
-        /// In this view's coordinates.
-        let rect: CGRect
-    }
-
-    var checkboxes: [Checkbox] {
-        guard let storage = textStorage, let container = textContainer else { return [] }
-        layout.ensureLayout(for: container)
-        let origin = textContainerOrigin
-        var boxes: [Checkbox] = []
-        storage.enumerateAttribute(.checkbox, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            guard let isTicked = value as? Bool else { return }
-            let rect = layout.checkboxRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y)
-            boxes.append(Checkbox(index: range.location, isTicked: isTicked, rect: rect))
-        }
-        return boxes
-    }
 
     /// Ticking a box or opening a link works with the first click, also when another app is in front.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -304,6 +291,30 @@ final class NoteTextView: NSTextView {
             return element
         }
         return drawnElements
+    }
+}
+
+// MARK: Boxes
+
+extension NoteTextView {
+    struct Checkbox {
+        let index: Int
+        let isTicked: Bool
+        /// In this view's coordinates.
+        let rect: CGRect
+    }
+
+    var checkboxes: [Checkbox] {
+        guard let storage = textStorage, let container = textContainer else { return [] }
+        layout.ensureLayout(for: container)
+        let origin = textContainerOrigin
+        var boxes: [Checkbox] = []
+        storage.enumerateAttribute(.checkbox, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let isTicked = value as? Bool else { return }
+            let rect = layout.checkboxRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y)
+            boxes.append(Checkbox(index: range.location, isTicked: isTicked, rect: rect))
+        }
+        return boxes
     }
 }
 

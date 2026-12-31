@@ -76,10 +76,10 @@ final class LoginItemTests: XCTestCase {
             preferences: Preferences(defaults: try XCTUnwrap(UserDefaults(suiteName: name))), hotKeys: HotKeys(),
             loginItem: LoginItem(service: service, isInstalled: false), notesFolder: URL(filePath: "/tmp"), chooseColor: {})
         let tabs = try XCTUnwrap(window.contentViewController as? NSTabViewController)
-        XCTAssertEqual(tabs.tabViewItems.map(\.label), ["General", "Note Style", "Labels", "Shortcuts", "About"])
+        XCTAssertEqual(tabs.tabViewItems.map(\.label), ["General", "Note Style", "Groups", "Labels", "Shortcuts", "About"])
         SettingsWindow.selectAbout(in: window)
-        XCTAssertEqual(tabs.selectedTabViewItemIndex, 4)
-        SettingsWindow.selectLabels(in: window)
-        XCTAssertEqual(tabs.selectedTabViewItemIndex, 2)
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 5)
+        SettingsWindow.select(SettingsWindow.labels, in: window)
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 3)
     }
 }

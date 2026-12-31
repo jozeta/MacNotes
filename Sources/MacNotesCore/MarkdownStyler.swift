@@ -5,6 +5,8 @@ public struct MarkdownSpan: Equatable, Sendable {
         case heading(Int), bold, italic, strikethrough, highlight, code, link(String)
         /// The whole "![](Images/name.png)", with the path. Only for images that the app keeps itself.
         case image(String)
+        /// The title between the brackets of "[[title]]", which leads to another note.
+        case noteLink(String)
         /// Characters that only mark up the text, hidden while the cursor is on another line.
         case symbol
         /// List markers are always shown.
@@ -26,6 +28,9 @@ public struct MarkdownSpan: Equatable, Sendable {
 }
 
 public enum MarkdownStyler {
+    /// In UTF-16 units. Titles are short.
+    static let longestNoteLink = 400
+
     /// The styled parts of the lines that `range` touches, or of the whole text. No style crosses a line break.
     public static func spans(in text: String, range: NSRange? = nil) -> [MarkdownSpan] {
         let string = text as NSString
@@ -209,6 +214,8 @@ private struct LineParser {
                 index += 1
             } else if unit == Unit.exclamation, let end = parseImage(at: index, end: range.upperBound) {
                 index = end
+            } else if unit == Unit.openBracket, let end = parseNoteLink(at: index, end: range.upperBound) {
+                index = end
             } else if unit == Unit.openBracket, !linksFailed {
                 if closeBracket <= index {
                     closeBracket = nextUnit(Unit.closeBracket, from: index + 1, to: range.upperBound) ?? range.upperBound
@@ -234,6 +241,21 @@ private struct LineParser {
         guard NoteImages.isValid(path) else { return nil }
         add(.image(path), index..<close + 1)
         return close + 1
+    }
+
+    /// A title has no brackets, so the search always ends at the next one.
+    private mutating func parseNoteLink(at index: Int, end: Int) -> Int? {
+        let start = index + 2
+        guard start < end, units[index + 1] == Unit.openBracket else { return nil }
+        let limit = min(end, start + MarkdownStyler.longestNoteLink + 1)
+        guard let close = (start..<limit).first(where: {
+            units[$0] == Unit.openBracket || units[$0] == Unit.closeBracket || literal[$0]
+        }), !literal[close], units[close] == Unit.closeBracket, close + 1 < end, units[close + 1] == Unit.closeBracket else { return nil }
+        let title = String(decoding: units[start..<close], as: UTF16.self).trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty else { return nil }
+        add(.noteLink(title), start..<close)
+        addSymbols(index..<start, close..<close + 2)
+        return close + 2
     }
 
     private mutating func parseLink(at index: Int, closeBracket: Int, end: Int) -> Int? {

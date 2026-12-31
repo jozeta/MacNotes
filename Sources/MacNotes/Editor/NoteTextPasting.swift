@@ -7,7 +7,7 @@ extension NoteTextView {
     override func copy(_ sender: Any?) { copySelection(to: clipboard) }
 
     override func cut(_ sender: Any?) {
-        guard selectedRange().length > 0 else { return }
+        guard isEditable, selectedRange().length > 0 else { return }
         copySelection(to: clipboard)
         if selectedRanges.count > 1 { delete(sender) } else { replaceSelection(with: "") }
     }
@@ -34,7 +34,8 @@ extension NoteTextView {
     }
 
     override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        menuItem.action == #selector(paste(_:)) ? canPaste : super.validateMenuItem(menuItem)
+        if !isEditable, let action = menuItem.action, Self.changingActions.contains(action) { return false }
+        return menuItem.action == #selector(paste(_:)) ? canPaste : super.validateMenuItem(menuItem)
     }
 
     private var canPaste: Bool {
@@ -48,6 +49,7 @@ extension NoteTextView {
     /// Whether there was anything to insert.
     @discardableResult
     func insert(from pasteboard: NSPasteboard) -> Bool {
+        guard isEditable else { return false }
         let images = NotePasteboard.images(from: pasteboard)
         if !images.isEmpty {
             let text = images.compactMap(saveImage).map(NoteImages.markdown).joined(separator: "\n")
@@ -74,26 +76,30 @@ extension NoteTextView {
 
     override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + [.fileURL, .png, .tiff] }
 
+    private func takesImages(_ sender: any NSDraggingInfo) -> Bool {
+        isEditable && NotePasteboard.hasImages(sender.draggingPasteboard)
+    }
+
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        NotePasteboard.hasImages(sender.draggingPasteboard) ? .copy : super.draggingEntered(sender)
+        takesImages(sender) ? .copy : super.draggingEntered(sender)
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        NotePasteboard.hasImages(sender.draggingPasteboard) ? .copy : super.draggingUpdated(sender)
+        takesImages(sender) ? .copy : super.draggingUpdated(sender)
     }
 
     override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        NotePasteboard.hasImages(sender.draggingPasteboard) || super.prepareForDragOperation(sender)
+        takesImages(sender) || super.prepareForDragOperation(sender)
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
-        guard NotePasteboard.hasImages(sender.draggingPasteboard) else { return super.performDragOperation(sender) }
+        guard takesImages(sender) else { return super.performDragOperation(sender) }
         setSelectedRange(NSRange(location: characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil)), length: 0))
         return insert(from: sender.draggingPasteboard)
     }
 
     override func concludeDragOperation(_ sender: (any NSDraggingInfo)?) {
-        if let sender, NotePasteboard.hasImages(sender.draggingPasteboard) { return }
+        if let sender, takesImages(sender) { return }
         super.concludeDragOperation(sender)
     }
 
