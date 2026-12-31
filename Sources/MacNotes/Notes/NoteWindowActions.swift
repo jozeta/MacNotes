@@ -11,10 +11,13 @@ extension NoteWindowController {
     private var ownFrame: CGRect {
         guard let enlargedForNow, panel.frame.height == enlargedForNow.to.height else { return panel.frame }
         if panel.frame == enlargedForNow.to { return enlargedForNow.from }
-        var frame = FramePlacement.unfolded(panel.frame, height: enlargedForNow.from.height)
-        // At the bottom of the screen it grew upwards. If it was not moved up or down since, it goes back there.
-        if panel.frame.maxY == enlargedForNow.to.maxY { frame.origin.y = enlargedForNow.from.minY }
-        return frame
+        let frame = FramePlacement.unfolded(panel.frame, height: enlargedForNow.from.height)
+        guard panel.frame.maxY == enlargedForNow.to.maxY else { return frame }
+        // At the bottom of the screen it grew upwards. If it was not moved up or down since, it goes back there, unless
+        // that is out of sight on another display.
+        var lower = frame
+        lower.origin.y = enlargedForNow.from.minY
+        return FramePlacement.visible(lower, screens: controller.places.screens()) == lower ? lower : frame
     }
 
     /// The buttons of the alarm take room that a small note does not have.

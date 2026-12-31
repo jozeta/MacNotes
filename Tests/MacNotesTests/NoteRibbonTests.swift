@@ -345,4 +345,22 @@ extension NoteRibbonTests {
         XCTAssertEqual(note.panel.frame, CGRect(x: 100, y: 0, width: 300, height: frame.height))
         XCTAssertEqual(saved(note), note.panel.frame)
     }
+
+    func testANoteMovedToAHigherDisplayWhileItRingsStaysInSight() throws {
+        controller.preferences.noteStyle = NoteStyle(fontSize: 36)
+        let higher = CGRect(x: 1200, y: 130, width: 1200, height: 800)
+        let screens = controller.places.screens() + [higher]
+        controller.places.screens = { screens }
+        let note = try note(size: FramePlacement.minimumSize)
+        note.place(at: CGRect(origin: CGPoint(x: 100, y: 0), size: FramePlacement.minimumSize), on: screens)
+        ring(note)
+        XCTAssertGreaterThan(note.panel.frame.maxY, higher.minY + FramePlacement.stripHeight / 2, "in sight when it is moved")
+        note.panel.setFrame(note.panel.frame.offsetBy(dx: 1300, dy: 0), display: false)
+        controller.places.commitMoves()
+        ring(note, false)
+        XCTAssertEqual(note.panel.frame.size, FramePlacement.minimumSize)
+        XCTAssertEqual(note.panel.frame.minX, 1400, "on the display it was moved to")
+        XCTAssertEqual(FramePlacement.visible(note.panel.frame, screens: screens), note.panel.frame)
+        XCTAssertEqual(saved(note), note.panel.frame)
+    }
 }
