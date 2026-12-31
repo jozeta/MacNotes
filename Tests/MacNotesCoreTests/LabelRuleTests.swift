@@ -179,6 +179,18 @@ final class LabelRuleTests: XCTestCase {
         }
     }
 
+    func testTheAlarmOfTheFinishedLabelGoesWithItAlsoAfterItRang() {
+        urgent.trigger = .alarmRings
+        done.alarm = .in1Hour
+        var note = note("- [ ] a")
+        write("- [x] a", in: &note)
+        note.alarmRang(labels: labels, defaults: defaults, now: now + 3600)
+        XCTAssertEqual(note.label, "done")
+        XCTAssertNotNil(note.alarm)
+        write("- [ ] a", in: &note)
+        XCTAssertNil(note.alarm)
+    }
+
     func testTheAlarmStillBelongsToTheOldLabel() {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes
