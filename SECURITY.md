@@ -39,7 +39,8 @@ The app ↔ its notes folder, which other apps can change, and GitHub, where upd
 - Another app that may write in the notes folder and nowhere else: MacNotes opens that folder without following links and reaches every
   file through the opened folder, so a link cannot make it read, write or delete elsewhere. macOS moves an unused image to the
   Trash by its path, so the image is moved out of the notes folder first.
-- Files that fill the notes folder: at most 20,000 notes and 200 MB are read, half of that for files that MacNotes does not know yet.
+- Files that fill the notes folder: at most 20,000 notes and 200 MB are read, half of that for files that came from
+  elsewhere, also after they were saved in the library.
 - Another app that calls the service again and again: at most 10 notes a minute.
 - A crafted image or web page: notes show only images from their own folder, never from the network or through a link, with
   limits on size and pixels. Pasted HTML is read without loading anything.

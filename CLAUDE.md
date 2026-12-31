@@ -60,6 +60,7 @@ swiftlint           # if installed (brew install swiftlint)
 - Notes and labels hold only the ids of groups and labels. An id that no longer exists counts as none.
 - Limits against files and text made to stop the app: `StoreLimits` (the folder), `LongText` (what a note shows), `ImageBudget` and
   `NoteImageCache.mustWait` (images), `ServiceLimit`. A note that is cut (`isCut`) must never save what it shows.
+- `Note.isFromElsewhere`: another app made the file, and the user has not shown or changed the note. Such notes only get half of `StoreLimits`.
 - Compare texts of notes with `isWritten(like:)`, not `==`, which can take minutes.
 - Links hold the title (`NoteLinks.swift`), so files can be read without the app. They follow a new title when the note is left.
 - All changes in the editor go through `NoteTextView.apply`, which refuses them in a locked note, except ticking.

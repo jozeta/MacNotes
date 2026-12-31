@@ -125,6 +125,7 @@ extension NoteStore {
     /// Moves the images that were removed from their notes to the Trash. For the start, when nothing can be undone any more. New ones
     /// are kept for a day, and all if a note may be missing. Only files that this app named are its own to delete.
     public func removeUnusedImages() {
+        returnImages()
         guard allNotesAreHere, let folder = try? openNotes().folder(NoteImages.folderName), let names = try? folder.names() else { return }
         let used = usedImages()
         var unused: [String] = []
@@ -140,18 +141,27 @@ extension NoteStore {
         trash(unused, from: folder)
     }
 
-    /// The Trash only takes a path. In the notes folder another app could change where it leads, so the images are moved out first.
+    /// Between the notes and the Trash, which only takes a path: in the notes folder another app could change where that leads. Finder
+    /// also puts images back here.
+    private var unusedImages: URL { folder.appending(path: "Unused Images", directoryHint: .isDirectory) }
+
     private func trash(_ images: [String], from folder: OpenFolder) {
-        let away = self.folder.appending(path: "Unused Images", directoryHint: .isDirectory)
-        if !images.isEmpty { mkdir(away.path, 0o700) }
-        // Also what is still there from the last time.
-        guard let unused = try? OpenFolder(away) else { return }
-        for name in images { try? folder.move(name, to: name, in: unused) }
-        for name in (try? unused.names()) ?? [] where NoteImages.isOwn("\(NoteImages.folderName)/\(name)") {
-            try? discardFile(away.appending(path: name))
+        guard !images.isEmpty else { return }
+        mkdir(unusedImages.path, 0o700)
+        guard let unused = try? OpenFolder(unusedImages) else { return }
+        for name in images {
+            guard (try? folder.move(name, to: name, in: unused)) != nil else { continue }
+            // Without a Trash it stays with the notes.
+            do { try discardFile(unusedImages.appending(path: name)) } catch { try? unused.move(name, to: name, in: folder) }
         }
-        // Only if it is empty.
-        rmdir(away.path)
+    }
+
+    /// What was put back, and what is still there because the app was ended.
+    private func returnImages() {
+        guard let unused = try? OpenFolder(unusedImages), let names = try? unused.names() else { return }
+        let images = names.filter { NoteImages.isOwn("\(NoteImages.folderName)/\($0)") }
+        guard !images.isEmpty, let folder = try? openNotes(create: true).folder(NoteImages.folderName, create: true) else { return }
+        for name in images { try? unused.move(name, to: name, in: folder) }
     }
 
     /// Deletes the images of a deleted note that no other note uses. The user's own images stay.

@@ -101,7 +101,7 @@ final class LongNoteTests: ExtrasTestCase {
 
     func testTheServiceTakesNoEndlessText() {
         XCTAssertNil(send("a"))
-        XCTAssertNotNil(send(String(repeating: "a", count: 1_000_001)))
+        XCTAssertNotNil(send(String(repeating: "a", count: 250_001)))
         XCTAssertEqual(controller.store.notes.map(\.text), ["a"])
     }
 
@@ -115,7 +115,7 @@ final class LongNoteTests: ExtrasTestCase {
     }
 
     func testShortcutsTakeNoEndlessText() async throws {
-        let long = String(repeating: "a", count: 1_000_001), id = try note("a").id
+        let long = String(repeating: "a", count: 250_001), id = try note("a").id
         for action in [{ _ = try await NoteActions.newNote(long, in: self.controller) }, {
             try await NoteActions.add(long, to: id, in: self.controller)
         }] as [() async throws -> Void] {
@@ -125,5 +125,36 @@ final class LongNoteTests: ExtrasTestCase {
             } catch NoteActions.Problem.tooLong {}
         }
         XCTAssertEqual(controller.store.notes.map(\.text), ["a"])
+    }
+
+    func testWindowsLineEndingsCountOnce() {
+        XCTAssertNil(LongText.shown(String(repeating: "ab\r\n", count: 9_999)))
+        let cut = LongText.shown(String(repeating: "ab\r\n", count: 12_000))
+        XCTAssertEqual(cut?.utf16.count, 40_000)
+        XCTAssertEqual(LongText.shown(String(repeating: "\r\n", count: 12_000))?.utf16.count, 20_000)
+    }
+
+    /// Otherwise the note could not be changed any more.
+    func testNothingInTheAppMakesANoteTooLongToChange() async throws {
+        let full = String(repeating: "word\n", count: 9_990), id = try note(full).id
+        do {
+            try await NoteActions.add(String(repeating: "more\n", count: 20), to: id, in: controller)
+            XCTFail("not refused")
+        } catch NoteActions.Problem.tooLong {}
+        XCTAssertEqual(controller.store.notes.first?.text, full)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString(String(repeating: "word\n", count: 10_001), forType: .string)
+        XCTAssertThrowsError(try AppController.text(from: board))
+    }
+
+    func testComposedCharactersCannotPassTheLimit() throws {
+        let view = NoteTextView(size: CGSize(width: 260, height: 240)), none = NSRange(location: NSNotFound, length: 0)
+        view.replaceTextFromDisk(String(repeating: "a", count: 249_999))
+        view.setSelectedRange(NSRange(location: view.length, length: 0))
+        view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
+        view.setMarkedText("かんじの", selectedRange: NSRange(location: 4, length: 0), replacementRange: none)
+        view.insertText("かんじの", replacementRange: none)
+        XCTAssertLessThanOrEqual(view.length, 250_000)
     }
 }

@@ -224,7 +224,6 @@ final class HostileFolderTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(trashed.first).path.hasPrefix(fixture.files.path + "/"))
         XCTAssertTrue(files.fileExists(atPath: backup.appending(path: name).path))
         XCTAssertFalse(files.fileExists(atPath: fixture.files.appending(path: "away/" + name).path))
-        XCTAssertFalse(files.fileExists(atPath: fixture.folder.appending(path: "Unused Images").path), "nothing is left behind")
     }
 
     func testAnImageThatCouldNotBeTrashedIsTriedAgain() throws {
@@ -234,6 +233,7 @@ final class HostileFolderTests: XCTestCase {
         fixture.now = .now + 2 * 86400
         store.discardFile = { _ in throw CocoaError(.fileWriteUnknown) }
         store.removeUnusedImages()
+        XCTAssertNotNil(store.imageData("Images/2026-01-01-0123abcd.png"), "a note can still use it")
         var trashed: [String] = []
         store.discardFile = {
             trashed.append($0.lastPathComponent)
@@ -241,5 +241,18 @@ final class HostileFolderTests: XCTestCase {
         }
         store.removeUnusedImages()
         XCTAssertEqual(trashed, ["2026-01-01-0123abcd.png"])
+    }
+
+    /// Finder puts an image back where it was last: in the folder between the notes and the Trash.
+    func testAnImageThatWasPutBackReturnsToTheNotes() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore(), name = "2026-01-01-0123abcd.png"
+        let away = fixture.folder.appending(path: "Unused Images")
+        try files.createDirectory(at: away, withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: away.appending(path: name))
+        try Data("a".utf8).write(to: away.appending(path: "holiday.png"))
+        store.create(text: "![](Images/\(name))", color: .yellow, position: .desktop)
+        store.removeUnusedImages()
+        XCTAssertNotNil(store.imageData("Images/" + name))
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: away.path), ["holiday.png"], "only what the app could have made")
     }
 }

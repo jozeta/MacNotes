@@ -36,12 +36,14 @@ enum NoteActions {
 
     static func add(_ text: String, to id: String, in controller: AppController) async throws {
         let note = try note(id, in: controller)
-        guard ServiceLimit.refusal(of: text) == nil else { throw Problem.tooLong }
         guard !note.isLocked else { throw Problem.locked }
         // What is being written with an input method must not replace the note afterwards.
         controller.windows[id]?.textView.finishComposing()
         let old = controller.store.notes.first { $0.id == id }?.text ?? note.text
-        controller.setText(old.isEmpty || old.hasSuffix("\n") ? old + text : old + "\n" + text, for: id)
+        let new = old.isEmpty || old.hasSuffix("\n") ? old + text : old + "\n" + text
+        // It could not be changed in the app any more.
+        guard ServiceLimit.refusal(of: new) == nil else { throw Problem.tooLong }
+        controller.setText(new, for: id)
         controller.saveNow()
     }
 

@@ -18,9 +18,10 @@ All notable changes to MacNotes are listed here, newest first.
 - Show in Finder selects the notes folder instead of opening it, so that it can never start something that was put in its place.
 - An update never replaces a newer version that is installed already, and the download page is not offered when files of an update are
   missing on GitHub.
-- The service New MacNotes Note makes at most 10 notes a minute, each of at most a million characters. The actions for Shortcuts have the
-  same limit for the length.
+- The service New MacNotes Note makes at most 10 notes a minute, and like New Note from Clipboard and the actions for
+  Shortcuts none that is too long to be changed.
 - Pictures that no note uses are taken out of the notes folder before they go to the Trash, so another app cannot swap them for other files.
+  Put Back in Finder returns a picture to its notes at the next start of MacNotes.
 
 ## 0.6.0 (2026-12-31)
 

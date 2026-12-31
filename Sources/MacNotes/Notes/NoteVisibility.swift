@@ -128,10 +128,12 @@ final class NoteImageCache {
     }
 
     /// Some images take a second to open, and a note can have 100. The view gets its turn later.
-    func mustWait(for path: String, in view: NoteTextView) -> Bool {
+    func mustWait(for path: String, canBeSharp: (CGFloat) -> Bool, in view: NoteTextView) -> Bool {
         guard busy > Self.longestTurn else { return false }
-        if let key = store.imageStamp(path) as NSString?, cache.object(forKey: key) != nil || lessSharp.object(forKey: key) != nil {
-            return false
+        // Not for one that `image` does not have to open again.
+        if let key = store.imageStamp(path) as NSString? {
+            if cache.object(forKey: key) != nil { return false }
+            if let small = lessSharp.object(forKey: key), !canBeSharp(small.pixelsBefore) { return false }
         }
         waiting.add(view)
         return true

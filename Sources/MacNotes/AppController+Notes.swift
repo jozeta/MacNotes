@@ -68,7 +68,25 @@ extension AppController {
             guard !images.paths.isEmpty else { return }
         }
         let text = images.paths.map(NoteImages.markdown).joined(separator: "\n")
-        newNote(text: images.paths.isEmpty ? NotePasteboard.text(from: pasteboard) ?? "" : text)
+        guard images.paths.isEmpty else { return _ = newNote(text: text) }
+        do {
+            newNote(text: try Self.text(from: pasteboard))
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The note could not be made"
+            alert.informativeText = error.localizedDescription
+            NSApp.activate()
+            alert.runModal()
+        }
+    }
+
+    private struct TooLong: LocalizedError { let errorDescription: String? }
+
+    /// Text that could not be changed in a note is refused.
+    static func text(from pasteboard: NSPasteboard) throws -> String {
+        let text = NotePasteboard.text(from: pasteboard) ?? ""
+        if let refusal = ServiceLimit.refusal(of: text) { throw TooLong(errorDescription: refusal) }
+        return text
     }
 
     /// Those that could be added, and why another could not.
@@ -84,9 +102,7 @@ extension AppController {
     @objc func newNoteFromSelection(_ pasteboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         if let refusal = serviceLimit.refusal(at: ProcessInfo.processInfo.systemUptime) { return error.pointee = refusal as NSString }
         // Only text: another app must not be able to name a file for MacNotes to read.
-        let text = NotePasteboard.text(from: pasteboard) ?? ""
-        if let refusal = ServiceLimit.refusal(of: text) { return error.pointee = refusal as NSString }
-        newNote(text: text)
+        do { newNote(text: try Self.text(from: pasteboard)) } catch let problem { error.pointee = problem.localizedDescription as NSString }
     }
 }
 

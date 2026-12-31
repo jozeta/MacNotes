@@ -181,7 +181,8 @@ Open them from the menu bar icon → **Settings…**
 - **Copy and paste:** text from web pages and other apps keeps its formatting. ⇧⌥⌘V pastes only the text. What you copy
   from a note is formatted in other apps too.
 - **Add a picture:** paste it, or drag an image file onto the note (up to 20 MB, and 100 in one note). Backspace removes it. The
-  file of a picture that no note uses goes to the Trash of your Mac at a later start.
+  file of a picture that no note uses goes to the Trash of your Mac at a later start. After **Put Back** in Finder, it is in your notes again the next time
+  MacNotes starts.
 - **Make a note of selected text** in another app: right-click it and choose **Services → New MacNotes Note**. If it is
   missing, turn it on in System Settings → Keyboard → Keyboard Shortcuts → Services → Text.
 - **Tick a checkbox:** click it, or press ⌘↩ on its line.

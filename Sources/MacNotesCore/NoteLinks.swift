@@ -24,7 +24,7 @@ extension NoteStore {
 
     public func notesLinking(to id: String) -> [Note] {
         guard let title = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: title)?.id == id else { return [] }
-        let linking = Set(notesToSearch().filter { note in
+        let linking = Set(notesToSearch(for: title).filter { note in
             note.id != id && !note.isTrashed && Self.links(in: note.text).contains { Self.isSame($0.title, title) }
         }.map(\.id))
         return notes.filter { linking.contains($0.id) }
@@ -35,7 +35,7 @@ extension NoteStore {
     public func titleChanged(of id: String, from old: String) {
         guard let new = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: old) == nil, note(titled: new)?.id == id,
               new.utf16.count <= MarkdownStyler.longestNoteLink, Self.links(in: "[[\(new)]]").map(\.title) == [new] else { return }
-        for note in notesToSearch() {
+        for note in notesToSearch(for: old) {
             // In one go: each change in a long text moves all that comes after it.
             let written = note.text as NSString, text = NSMutableString()
             var position = 0
@@ -47,21 +47,28 @@ extension NoteStore {
             guard position > 0 else { continue }
             text.append(written.substring(from: position))
             let result = text as String
-            // One that becomes too large could not be saved.
-            guard result.utf8.count <= NoteFile.maximumSize else { continue }
+            // One that becomes too long could not be changed any more, or not even be saved.
+            guard result.utf8.count <= NoteFile.maximumSize, LongText.shown(result) == nil || LongText.shown(note.text) != nil
+            else { continue }
             // It is not a change by the user, so the order in the library stays.
             setText(result, for: note.id, keepingDate: true)
         }
     }
 
-    /// The notes with links, the short ones first, up to 2 million characters in all. Reading more would stop the app for a while.
-    private func notesToSearch() -> [Note] {
-        var left = 2_000_000
-        return notes.filter { $0.text.contains("[[") }.map { ($0, $0.text.utf16.count) }.sorted { $0.1 < $1.1 }.prefix { _, length in
-            left -= length
-            return left >= 0
+    /// The notes that may link to the title. Up to 10 million characters of the user's own and 2 million of those from elsewhere, the
+    /// short ones first: reading more would stop the app for a while.
+    private func notesToSearch(for title: String) -> [Note] {
+        func search(_ notes: [Note], upTo most: Int) -> [Note] {
+            var left = most
+            return notes.map { ($0, $0.text.utf16.count) }.sorted { $0.1 < $1.1 }.prefix { _, length in
+                left -= length
+                return left >= 0
+            }
+            .map(\.0)
         }
-        .map(\.0)
+        let linking = notes.filter { $0.text.contains("[[") }
+        let own = linking.filter { !$0.isFromElsewhere && $0.text.range(of: title, options: .caseInsensitive) != nil }
+        return search(own, upTo: 10_000_000) + search(linking.filter(\.isFromElsewhere), upTo: 2_000_000)
     }
 
     private struct Link { let title: String, range: NSRange }

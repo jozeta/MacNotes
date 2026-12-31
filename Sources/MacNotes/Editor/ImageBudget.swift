@@ -24,7 +24,7 @@ struct ImageBudget {
     }
 
     /// If the images that may still come fit beside one of this size.
-    private func canBeSharp(_ size: CGFloat) -> Bool {
+    func canBeSharp(_ size: CGFloat) -> Bool {
         size <= Self.fewPixels || pixelsBefore + size <= Self.mostPixels / 2 && pixels - size >= CGFloat(images) * Self.fewPixels
     }
 
@@ -82,7 +82,7 @@ final class WaitingImage: NSObject {
 
 extension NoteTextView {
     func addImage(_ path: String, _ range: NSRange, to storage: NSTextStorage, _ budget: inout ImageBudget) {
-        if imagesMustWait(path) {
+        if imagesMustWait(path, budget.canBeSharp) {
             if budget.keepPlace() { storage.addAttribute(.waitingImage, value: WaitingImage(path: path), range: range) }
         } else if let image = budget.next({ loadImage(path, $0) }) {
             storage.addAttribute(.noteImage, value: InlineImage(image: image, label: "Image"), range: range)
@@ -106,8 +106,9 @@ extension NoteTextView {
 
     /// From the top, as many as there is time for now. The rest of the text is not touched.
     func loadWaitingImages() {
-        while let (waiting, range) = firstWaitingImage, let storage = textStorage, !imagesMustWait(waiting.path) {
+        while let (waiting, range) = firstWaitingImage, let storage = textStorage {
             var budget = ImageBudget(in: storage, from: range.location)
+            guard !imagesMustWait(waiting.path, budget.canBeSharp) else { break }
             storage.beginEditing()
             storage.removeAttribute(.waitingImage, range: range)
             addImage(waiting.path, range, to: storage, &budget)

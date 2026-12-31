@@ -124,7 +124,9 @@ extension NoteTextView {
     private func imageRange(at index: Int) -> NSRange? {
         var range = NSRange()
         let all = NSRange(location: 0, length: length)
-        return textStorage?.attribute(.noteImage, at: index, longestEffectiveRange: &range, in: all) == nil ? nil : range
+        for key in [NSAttributedString.Key.noteImage, .waitingImage]
+        where textStorage?.attribute(key, at: index, longestEffectiveRange: &range, in: all) != nil { return range }
+        return nil
     }
 
     func imageElements() -> [NSAccessibilityElement] {

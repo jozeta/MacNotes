@@ -10,21 +10,22 @@ struct StoreLimits {
 }
 
 extension NoteStore {
-    /// The files to read, and how many are left out. Files that no note belongs to yet only get half of the room, so that there is
-    /// always some for the user's own notes. Of each kind the smallest come first.
-    func readable(_ files: [TextFile], known: Set<String>) -> (files: [TextFile], leftOut: Int) {
+    /// The files to read, and how many are left out. `own` are those of the user's notes; nil if all are. Files from elsewhere only get
+    /// half of the room, so that they never push out a note of the user. Of each kind the smallest come first.
+    func readable(_ files: [TextFile], own: Set<String>?) -> (files: [TextFile], leftOut: Int) {
         var chosen: Set<String> = [], bytes = 0
         func choose(_ files: [TextFile], _ mostFiles: Int, _ mostBytes: Int) {
+            var (filesLeft, bytesLeft) = (min(mostFiles, limits.files - chosen.count), min(mostBytes, limits.bytes - bytes))
             for file in files.sorted(by: { $0.stamp.size < $1.stamp.size }) {
                 // One that is too large by itself is not read, but reported.
                 let size = file.stamp.size > NoteFile.maximumSize ? 0 : file.stamp.size
-                guard chosen.count < mostFiles, bytes + size <= mostBytes else { continue }
+                guard filesLeft > 0, size <= bytesLeft else { continue }
                 chosen.insert(file.id)
-                bytes += size
+                (filesLeft, bytesLeft, bytes) = (filesLeft - 1, bytesLeft - size, bytes + size)
             }
         }
-        choose(files.filter { known.contains($0.id) }, limits.files, limits.bytes)
-        choose(files.filter { !known.contains($0.id) }, limits.files / 2, limits.bytes / 2)
+        choose(files.filter { own?.contains($0.id) ?? true }, limits.files, limits.bytes)
+        if let own { choose(files.filter { !own.contains($0.id) }, limits.files / 2, limits.bytes / 2) }
         return (files.filter { chosen.contains($0.id) }, files.count - chosen.count)
     }
 

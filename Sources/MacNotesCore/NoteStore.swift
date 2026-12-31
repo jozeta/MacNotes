@@ -6,21 +6,21 @@ import Observation
 /// Changes are kept in memory until `flush()`.
 @MainActor @Observable
 public final class NoteStore {
-    public private(set) var notes: [Note] = []
-    public private(set) var notices: [StoreNotice] = []
+    public internal(set) var notes: [Note] = []
+    public internal(set) var notices: [StoreNotice] = []
 
     @ObservationIgnored let folder: URL
     @ObservationIgnored private let now: () -> Date
     /// Nothing is written before a successful load, so that a failed one cannot replace the library with an empty one.
     @ObservationIgnored public private(set) var isLoaded = false
-    @ObservationIgnored private var unsavedTexts: Set<String> = []
-    @ObservationIgnored private var libraryIsUnsaved = false
+    @ObservationIgnored var unsavedTexts: Set<String> = []
+    @ObservationIgnored var libraryIsUnsaved = false
     /// What each file held when it was last read or written. Anything else in it was put there by another app.
     /// Only a hash of it, or every note would be in memory twice.
     @ObservationIgnored var knownHashes: [String: String] = [:]
     @ObservationIgnored var limits = StoreLimits()
     /// What each file looked like when it was last read, so that one that did not change is not read again.
-    @ObservationIgnored private var readStamps: [String: FileStamp] = [:]
+    @ObservationIgnored var readStamps: [String: FileStamp] = [:]
     /// Entries without a readable file. They are kept, so that a note looks the same once its file is back.
     @ObservationIgnored var unreadableEntries: [LibraryFile.Entry] = []
     /// To the Trash of the Mac, because a note that is not here could still need the file.
@@ -54,18 +54,22 @@ public final class NoteStore {
         var loadedNotices: [StoreNotice] = []
         let (data, isTooLarge) = try readLibrary()
         if isTooLarge { loadedNotices.append(.libraryReset) }
+        var isReset = isTooLarge
         if let data {
             let library = try? LibraryFile(data: data)
             for entry in library?.entries ?? [] { entries[entry.id] = entry }
             if library?.isDamaged != false {
                 try copyLibraryAside(data)
                 loadedNotices.append(library == nil ? .libraryReset : .libraryDamaged)
+                isReset = true
             }
         }
         let folderIsMissing = !entries.isEmpty && notesFolder == nil
         unreadableEntries = folderIsMissing ? Array(entries.values) : []
         if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
-        let (files, leftOut) = readable(allFiles, known: Set(entries.keys))
+        // Without a library nobody knows whose they are, and most are the user's.
+        let own = isReset ? nil : Set(entries.values.filter { $0.isFromElsewhere != true }.map(\.id))
+        let (files, leftOut) = readable(allFiles, own: own)
         if leftOut > 0 {
             loadedNotices.append(.tooManyFiles(leftOut))
             let read = Set(files.map(\.id))
@@ -83,7 +87,7 @@ public final class NoteStore {
                 continue
             }
             let hash = LibraryFile.hash(data)
-            notes.append(self.note(entries[id], id: id, text: text, hash: hash, file: file))
+            notes.append(self.note(entries[id], id: id, text: text, hash: hash, file: file, isOwn: isReset))
             knownHashes[id] = hash
         }
         filesWereMissing = !Set(entries.keys).isSubset(of: allFiles.map(\.id))
@@ -93,81 +97,11 @@ public final class NoteStore {
     }
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
-    private func note(_ entry: LibraryFile.Entry?, id: String, text: String, hash: String, file: TextFile) -> Note {
+    func note(_ entry: LibraryFile.Entry?, id: String, text: String, hash: String, file: TextFile, isOwn: Bool = false) -> Note {
         if let entry { return entry.note(text: text, hash: hash, fileDate: file.stamp.modified) }
-        return Note(id: id, text: text, created: file.stamp.created, modified: file.stamp.modified, state: .hidden)
-    }
-
-    /// Takes over what other apps changed in the notes folder. A note with unsaved text is left to `flush()`, which
-    /// keeps both versions. A note whose file is gone is written again: notes are deleted in the app, not in Finder.
-    public func reloadChangedFiles() {
-        // Without a folder all files are gone. With a link in its place nothing is known.
-        guard isLoaded, case .success(let folder) = Result(catching: openNotesIfPresent),
-              let allFiles = try? textFiles(in: folder) else { return }
-        let (files, leftOut) = readable(allFiles, known: Set(notes.map(\.id) + unreadableEntries.map(\.id)))
-        notices.removeAll { if case .tooManyFiles = $0 { true } else { false } }
-        if leftOut > 0 { notices.append(.tooManyFiles(leftOut)) }
-        for id in followRenames(files, present: Set(allFiles.map(\.id)), in: folder) {
-            (knownHashes[id], readStamps[id]) = (nil, nil)
-            unsavedTexts.insert(id)
-        }
-        for file in files {
-            let id = file.id
-            guard !unsavedTexts.contains(id), readStamps[id] != file.stamp, let data = read(file, in: folder) else { continue }
-            readStamps[id] = file.stamp
-            let hash = LibraryFile.hash(data)
-            guard hash != knownHashes[id] else { continue }
-            guard let text = String(data: data, encoding: .utf8) else {
-                report(.unreadableFile(file.name))
-                continue
-            }
-            notices.removeAll { $0 == .unreadableFile(file.name) }
-            knownHashes[id] = hash
-            if let index = index(of: id) {
-                guard !notes[index].text.isWritten(like: text) else { continue }
-                changeText(at: index, to: text)
-                notes[index].modified = now()
-            } else {
-                let entry = unreadableEntries.first { $0.id == id }
-                unreadableEntries.removeAll { $0.id == id }
-                notes.append(self.note(entry, id: id, text: text, hash: hash, file: file))
-            }
-            libraryIsUnsaved = true
-        }
-    }
-
-    /// nil if it cannot be read. One that is too large is not tried again until it changes.
-    private func read(_ file: TextFile, in folder: OpenFolder?) -> Data? {
-        do {
-            return try folder?.read(file.name, limit: NoteFile.maximumSize)
-        } catch CocoaError.fileReadTooLarge {
-            readStamps[file.id] = file.stamp
-            report(.unreadableFile(file.name))
-        } catch {}
-        return nil
-    }
-
-    /// Finds notes whose file was renamed, and returns the ids of those whose file is really gone.
-    private func followRenames(_ files: [TextFile], present: Set<String>, in folder: OpenFolder?) -> [String] {
-        var missing = notes.map(\.id).filter { knownHashes[$0] != nil && !present.contains($0) }
-        for file in files where !missing.isEmpty {
-            let id = file.id
-            guard index(of: id) == nil, let data = try? folder?.read(file.name, limit: NoteFile.maximumSize),
-                  let old = missing.first(where: { [hash = LibraryFile.hash(data)] in
-                      knownHashes[$0] == hash || $0.lowercased() == id.lowercased()
-                  }),
-                  let index = index(of: old) else { continue }
-            notes[index].id = id
-            knownHashes[id] = knownHashes.removeValue(forKey: old)
-            if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
-            missing.removeAll { $0 == old }
-            libraryIsUnsaved = true
-        }
-        return missing
-    }
-
-    private func report(_ notice: StoreNotice) {
-        if !notices.contains(notice) { notices.append(notice) }
+        var note = Note(id: id, text: text, created: file.stamp.created, modified: file.stamp.modified, state: .hidden)
+        note.isFromElsewhere = !isOwn
+        return note
     }
 
     // MARK: Changing
@@ -186,12 +120,12 @@ public final class NoteStore {
     public func setText(_ text: String, for id: String, keepingDate: Bool = false) {
         guard let index = index(of: id), !notes[index].text.isWritten(like: text) else { return }
         changeText(at: index, to: text)
-        if !keepingDate { notes[index].modified = now() }
+        if !keepingDate { (notes[index].modified, notes[index].isFromElsewhere) = (now(), false) }
         unsavedTexts.insert(id)
         libraryIsUnsaved = true
     }
 
-    private func changeText(at index: Int, to text: String) {
+    func changeText(at index: Int, to text: String) {
         var note = notes[index]
         note.text = text
         let rules = labelRules()
@@ -212,7 +146,7 @@ public final class NoteStore {
         libraryIsUnsaved = true
     }
 
-    private func index(of id: String) -> Int? { notes.firstIndex { $0.id == id } }
+    func index(of id: String) -> Int? { notes.firstIndex { $0.id == id } }
 
     private func newID(_ date: Date) -> String {
         let day = Self.day(date), folder = try? openNotes()
@@ -289,8 +223,10 @@ public final class NoteStore {
             return
         }
         // It does not follow the app of the note.
-        notes.append(Note(
-            id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.chosenPosition, color: note.color))
+        var version = Note(
+            id: id, text: text, created: now(), modified: now(), state: .hidden, position: note.chosenPosition, color: note.color)
+        version.isFromElsewhere = true
+        notes.append(version)
         knownHashes[id] = outside.data.map(LibraryFile.hash)
         libraryIsUnsaved = true
     }
@@ -313,7 +249,10 @@ extension NoteStore {
         return self.index(of: copy.id).map { notes[$0] }
     }
 
-    public func show(_ id: String) { setState(.onScreen, of: id) { $0 == .hidden } }
+    public func show(_ id: String) {
+        setState(.onScreen, of: id) { $0 == .hidden }
+        update(id) { $0.isFromElsewhere = false }
+    }
 
     /// Hides a note. An empty one has nothing to keep, and is discarded.
     public func hide(_ id: String) {

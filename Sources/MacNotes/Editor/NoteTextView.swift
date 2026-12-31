@@ -21,7 +21,7 @@ final class NoteTextView: NSTextView {
     /// An image that belongs to the note, by its path.
     var loadImage: (_ path: String, _ canBeSharp: (CGFloat) -> Bool) -> NSImage? = { _, _ in nil }
     /// Whether images were loaded for so long that other things come first. Then `loadWaitingImages` is called later.
-    var imagesMustWait: (_ path: String) -> Bool = { _ in false }
+    var imagesMustWait: (_ path: String, _ canBeSharp: (CGFloat) -> Bool) -> Bool = { _, _ in false }
     /// Keeps an image with the notes, and returns its path. nil if that failed, which the user has been told.
     var saveImage: (Data) -> String? = { _ in nil }
     /// Off while the note is not in use, so that it looks clean.

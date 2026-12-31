@@ -71,6 +71,7 @@ struct LibraryEntry: Codable {
     let isLocked, isTransparent: Bool?
     // Since 0.6.
     let desktop: String?
+    let isFromElsewhere: Bool?
     /// Of the text as it was last saved, to notice changes made while the app was not running.
     let textHash: String?
     fileprivate var isDamaged = false
@@ -78,7 +79,7 @@ struct LibraryEntry: Codable {
     private enum CodingKeys: CodingKey {
         case id, created, modified, state, frame, displays, position, color, alarm, snoozedUntil, alarmRepeat, alarmMinutes
         case isFolded, isPinned, isOnTopForApp, app, group, label, labelChange, textHash
-        case ruleLabel, isLocked, isTransparent, desktop
+        case ruleLabel, isLocked, isTransparent, desktop, isFromElsewhere
     }
 
     /// Only the id is needed. One damaged value must not cost a note its others, or other notes theirs.
@@ -122,6 +123,7 @@ struct LibraryEntry: Codable {
         isLocked = read(.isLocked)
         isTransparent = read(.isTransparent)
         desktop = read(.desktop)
+        isFromElsewhere = read(.isFromElsewhere)
         textHash = read(.textHash)
         self.isDamaged = isDamaged
     }
@@ -150,6 +152,7 @@ struct LibraryEntry: Codable {
         isLocked = note.isLocked ? true : nil
         isTransparent = note.isTransparent ? true : nil
         desktop = note.desktop
+        isFromElsewhere = note.isFromElsewhere ? true : nil
         self.textHash = textHash
     }
 
@@ -176,6 +179,7 @@ struct LibraryEntry: Codable {
         note.isLocked = isLocked ?? false
         note.isTransparent = isTransparent ?? false
         note.desktop = desktop
+        note.isFromElsewhere = isFromElsewhere ?? false
         // One of them may have been damaged. A reminder still rings if its time is known from the others.
         if alarm == nil {
             note.alarm = snoozedUntil ?? note.alarmMinutes.flatMap { note.alarmRepeat?.next(after: .now, from: .now, minutes: $0) }

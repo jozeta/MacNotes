@@ -138,7 +138,7 @@ final class HostileNoteTests: XCTestCase {
             (loaded, mayLoad) = (loaded + [path], mayLoad - 1)
             return NSImage(size: NSSize(width: 10, height: 10))
         }
-        view.imagesMustWait = { _ in mayLoad <= 0 }
+        view.imagesMustWait = { _, _ in mayLoad <= 0 }
         let image = "![](Images/a.png)"
         view.replaceTextFromDisk(String(repeating: image, count: 5) + "\n" + String(repeating: image + "\n", count: 200))
         XCTAssertEqual(loaded.count, 3)
@@ -169,7 +169,7 @@ final class HostileNoteTests: XCTestCase {
             return nil
         }
         view.loadImage = { [unowned cache] in cache.image($0, canBeSharp: $1) }
-        view.imagesMustWait = { [unowned cache, unowned view] in cache.mustWait(for: $0, in: view) }
+        view.imagesMustWait = { [unowned cache, unowned view] in cache.mustWait(for: $0, canBeSharp: $1, in: view) }
         view.replaceTextFromDisk("![](Images/a.png)\n![](Images/b.png)")
         XCTAssertEqual(now, 1, "one image, and then the rest of the app")
         XCTAssertTrue(view.hasWaitingImages)
@@ -179,6 +179,7 @@ final class HostileNoteTests: XCTestCase {
         later.removeFirst().1()
         XCTAssertEqual(now, 2)
         XCTAssertFalse(view.hasWaitingImages)
+        XCTAssertTrue(cache.mustWait(for: "Images/c.png", canBeSharp: { _ in true }, in: view))
     }
 
     /// Each blink of the cursor draws again.
@@ -195,5 +196,14 @@ final class HostileNoteTests: XCTestCase {
         XCTAssertEqual(view.ruledLines(in: part), all.filter { $0 + 1 > part.minY && $0 < part.maxY })
         XCTAssertLessThan(view.ruledLines(in: NSRect(x: 0, y: 9_000_000, width: 1, height: 20)).count, 3)
         XCTAssertTrue(view.ruledLines(in: NSRect(x: 0, y: 10_000_100, width: 1, height: 20)).isEmpty)
+    }
+
+    func testAWaitingImageIsRemovedAsAWhole() {
+        let view = NoteTextView(size: CGSize(width: 300, height: 300))
+        view.imagesMustWait = { _, _ in true }
+        view.replaceTextFromDisk("a![](Images/a.png)")
+        view.setSelectedRange(NSRange(location: view.length, length: 0))
+        view.deleteBackward(nil)
+        XCTAssertEqual(view.string, "a")
     }
 }

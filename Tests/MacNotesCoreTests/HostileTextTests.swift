@@ -86,24 +86,37 @@ final class HostileTextTests: XCTestCase {
         let id = store.create(text: "Groceries\nmilk", color: .yellow, position: .desktop).id
         let near = store.create(text: "see [[groceries]]", color: .yellow, position: .desktop).id
         store.create(text: "List\n" + String(repeating: "[[a]]", count: 1_900_000), color: .yellow, position: .desktop)
-        let many = store.create(text: "Many\n" + String(repeating: "[[Groceries]]", count: 70_000), color: .yellow, position: .desktop).id
+        let many = store.create(text: "Many\n" + String(repeating: "[[Groceries]]", count: 12_000), color: .yellow, position: .desktop).id
         var linking: [String] = []
         XCTAssertLessThan(ContinuousClock().measure { linking = store.notesLinking(to: id).map(\.id) }, .seconds(3))
         XCTAssertEqual(linking, [near, many])
         store.setText("Shopping list\nmilk", for: id)
         XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(3))
         XCTAssertEqual(store.notes.first { $0.id == near }?.text, "see [[Shopping list]]")
-        XCTAssertEqual(store.notes.first { $0.id == many }?.text, "Many\n" + String(repeating: "[[Shopping list]]", count: 70_000))
+        XCTAssertEqual(store.notes.first { $0.id == many }?.text, "Many\n" + String(repeating: "[[Shopping list]]", count: 12_000))
     }
 
     func testANewTitleDoesNotMakeANoteTooLargeToSave() throws {
         let fixture = StoreFixture(self), store = try fixture.loadedStore()
         let id = store.create(text: "A", color: .yellow, position: .desktop).id
-        let text = "Many\n" + String(repeating: "[[A]]", count: 100_000)
+        let text = "Many\n" + String(repeating: "[[A]]", count: 12_000)
         let many = store.create(text: text, color: .yellow, position: .desktop).id
         let title = String(repeating: "long ", count: 60).trimmingCharacters(in: .whitespaces)
         store.setText(title, for: id)
         store.titleChanged(of: id, from: "A")
         XCTAssertEqual(store.notes.first { $0.id == many }?.text.utf8.count, text.utf8.count)
+    }
+
+    /// Notes of other apps come last, and those without the title cost nothing.
+    func testManyNotesDoNotKeepLinksFromFollowing() throws {
+        let fixture = StoreFixture(self)
+        for number in 0..<30 { try fixture.write(String(repeating: "[[Groceries]] ", count: 7000), "new-\(number)") }
+        let store = try fixture.loadedStore()
+        for _ in 0..<12 { store.create(text: String(repeating: "word [[other]] ", count: 60_000), color: .yellow, position: .desktop) }
+        let id = store.create(text: "Shopping", color: .yellow, position: .desktop).id
+        let long = String(repeating: "word ", count: 30_000)
+        let own = store.create(text: long + "[[Groceries]]", color: .yellow, position: .desktop).id
+        XCTAssertLessThan(ContinuousClock().measure { store.titleChanged(of: id, from: "Groceries") }, .seconds(4))
+        XCTAssertEqual(store.notes.first { $0.id == own }?.text.hasSuffix("[[Shopping]]"), true)
     }
 }

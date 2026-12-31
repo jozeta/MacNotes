@@ -88,6 +88,8 @@ public struct Note: Identifiable, Equatable, Sendable {
     public var isTransparent = false
     /// The desktop of Mission Control that it is only shown on, by the name that macOS gives it. It may have been removed since.
     public var desktop: String?
+    /// Another app put its file in the notes folder, and the user has not shown or changed it.
+    var isFromElsewhere = false
 
     public init(
         id: String, text: String, created: Date, modified: Date, state: NoteState = .onScreen,

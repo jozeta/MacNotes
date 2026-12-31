@@ -68,8 +68,8 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
         content.resizeHandle.onDoubleClick = { [weak self] in self?.fitToText() }
         connectExtras()
         textView.loadImage = { [weak controller] in controller?.images.image($0, canBeSharp: $1) }
-        textView.imagesMustWait = { [weak controller, weak textView] path in
-            textView.flatMap { controller?.images.mustWait(for: path, in: $0) } ?? false
+        textView.imagesMustWait = { [weak controller, weak textView] path, canBeSharp in
+            textView.flatMap { controller?.images.mustWait(for: path, canBeSharp: canBeSharp, in: $0) } ?? false
         }
         textView.onTooLong = { [weak self] in
             NSSound.beep()
