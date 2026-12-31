@@ -95,8 +95,8 @@ extension NoteStore {
         let present = Set(files.map(\.id))
         let gone = notes.filter { knownHashes[$0.id] != nil && !present.contains($0.id) }
         guard !gone.isEmpty else { return [] }
-        // Also those that come back after they could not be read.
-        let known = Set(notes.map(\.id) + unreadableEntries.map(\.id)), names = Set(gone.map { $0.id.lowercased() })
+        let entries = Dictionary(unreadableEntries.map { ($0.id, $0) }) { first, _ in first }
+        let known = Set(notes.map(\.id)), names = Set(gone.map { $0.id.lowercased() })
         // Also with the three bytes that some editors write before the text.
         let sizes = Set(gone.flatMap { [$0.text.utf8.count, $0.text.utf8.count + 3] })
         // While text is unsaved, the size of its file is not known.
@@ -114,7 +114,9 @@ extension NoteStore {
             let id = file.id
             let most = min(NoteFile.maximumSize, left), data = try? folder?.read(file.name, limit: most)
             left -= data?.count ?? file.sizeToRead
-            guard let hash = data.map(LibraryFile.hash) else { continue }
+            // Not one that comes back with its own text, after it could not be read.
+            guard let hash = data.map(LibraryFile.hash), entries[id].map({ $0.textHash != nil && $0.textHash != hash }) ?? true
+            else { continue }
             var found = byName[id.lowercased()].flatMap { missing.contains($0) ? $0 : nil }
             while found == nil, let old = byHash[hash]?.popLast() { found = missing.contains(old) ? old : nil }
             guard let old = found, let index = indices[old] else { continue }
@@ -122,6 +124,7 @@ extension NoteStore {
             knownHashes[id] = knownHashes.removeValue(forKey: old)
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.remove(old)
+            if entries[id] != nil { unreadableEntries.removeAll { $0.id == id } }
             libraryIsUnsaved = true
         }
         return gone.map(\.id).filter(missing.contains)

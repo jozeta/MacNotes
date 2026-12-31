@@ -149,4 +149,21 @@ final class NoteStoreStateTests: XCTestCase {
         XCTAssertEqual(again.notes.first { $0.id == other }?.color, RGB(red: 1, green: 0, blue: 0))
         XCTAssertEqual(again.notes.first { $0.id == one }?.color, .yellow)
     }
+
+    func testANoteWithTheNameOfAnUnreadableOneKeepsItsLook() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        let one = first.create(text: "one", color: .yellow, position: .desktop).id
+        let other = first.create(text: "other", color: RGB(red: 1, green: 0, blue: 0), position: .desktop).id
+        first.flush()
+        try fixture.write(Data([0xFF, 0xFE, 0xFF]), other)
+        let store = try fixture.loadedStore()
+        try FileManager.default.removeItem(at: fixture.file(other))
+        try FileManager.default.moveItem(at: fixture.file(one), to: fixture.file(other))
+        store.reloadChangedFiles()
+        store.flush()
+        let again = try fixture.loadedStore()
+        XCTAssertEqual(again.notes.map(\.id), [other])
+        XCTAssertEqual(again.notes.first?.text, "one")
+        XCTAssertEqual(again.notes.first?.color, .yellow)
+    }
 }

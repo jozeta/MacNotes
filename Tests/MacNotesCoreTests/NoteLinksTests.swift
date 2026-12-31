@@ -103,6 +103,8 @@ final class NoteLinksTests: XCTestCase {
         XCTAssertFalse(isTitle("Café au lait"))
         XCTAssertFalse(isTitle("more\nCafé"))
         XCTAssertFalse(isTitle(""))
+        XCTAssertFalse(isTitle("Café" + String(repeating: " ", count: 2500) + "other"))
+        XCTAssertTrue(isTitle("Café\n" + String(repeating: " ", count: 2500) + "other"))
     }
 
     func testLinksWithManySpacesOrAccentsAreFound() throws {
@@ -120,5 +122,11 @@ final class NoteLinksTests: XCTestCase {
         for note in notes {
             XCTAssertLessThan(ContinuousClock().measure { for _ in 0..<2000 { _ = note.plainlyHasTitle("A plan") } }, .seconds(1))
         }
+    }
+
+    func testAccentsOnBothSidesOfASymbolAreReadTheSameWay() throws {
+        let marks = String(repeating: "\u{301}", count: 40), title = "s\(marks)`\(marks)`"
+        let (store, ids) = try store([title])
+        XCTAssertEqual(store.note(titled: title)?.id, ids[0])
     }
 }

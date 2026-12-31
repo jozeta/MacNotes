@@ -118,8 +118,9 @@ public struct Note: Identifiable, Equatable, Sendable {
 
     /// Whether the first line is the title, without looking for anything but symbols around it. Quick for any text.
     func plainlyHasTitle(_ title: String) -> Bool {
-        let start = text.utf8.prefix(2000).drop { $0 <= 32 }.prefix { $0 != 10 && $0 != 13 }
-        guard let line = String(start) else { return false }
+        let head = text.utf8.prefix(2000), start = head.drop { $0 <= 32 }.prefix { $0 != 10 && $0 != 13 }
+        // A longer line is not only a title.
+        guard start.endIndex < head.endIndex || head.endIndex == text.utf8.endIndex, let line = String(start) else { return false }
         let around = CharacterSet(charactersIn: "#*_~=`>- \t")
         return line.withoutEndlessMarks.trimmingCharacters(in: around).compare(title, options: .caseInsensitive) == .orderedSame
     }
@@ -160,7 +161,7 @@ public struct Note: Identifiable, Equatable, Sendable {
         while !rest.isEmpty, result.count < limit, read < 200 {
             let line = rest.prefix { !$0.isNewline }
             // Long enough for a link with a very long address.
-            let written = String(line.prefix(10_000)).withoutEndlessMarks, plain = Self.plain(written)
+            let written = String(line.prefix(10_000)).withoutEndlessMarks, plain = Self.plain(written).withoutEndlessMarks
             // More than fits anywhere it is shown.
             if !plain.isEmpty { result.append((written, String(plain.prefix(400)))) }
             rest = rest[line.endIndex...].drop(while: \.isWhitespace)
