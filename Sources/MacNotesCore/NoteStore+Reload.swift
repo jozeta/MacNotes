@@ -106,8 +106,10 @@ extension NoteStore {
         var byHash = Dictionary(grouping: gone.reversed().map(\.id)) { knownHashes[$0] ?? "" }
         let byName = Dictionary(gone.map { ($0.id.lowercased(), $0.id) }) { first, _ in first }
         var missing = Set(gone.map(\.id)), left = limits.bytes
-        // Not all of them: there can be very many. Those with the same name in other letters come first.
-        let unknown = files.filter { !known.contains($0.id) }
+        // Not all of them: there can be very many. Those with the same name in other letters come first,
+        // and those of notes that were left out last.
+        let unread = files.filter { !known.contains($0.id) }
+        let unknown = unread.filter { entries[$0.id] == nil } + unread.filter { entries[$0.id] != nil }
         let named = unknown.filter { names.contains($0.id.lowercased()) }
         let others = unknown.filter { !names.contains($0.id.lowercased()) && (isAnySize || sizes.contains($0.stamp.size)) }
         for file in (named + others).prefix(limits.files) where !missing.isEmpty && file.stamp.size <= left {
@@ -125,6 +127,7 @@ extension NoteStore {
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.remove(old)
             if entries[id] != nil { unreadableEntries.removeAll { $0.id == id } }
+            notices.removeAll { $0 == .unreadableFile(file.name) }
             libraryIsUnsaved = true
         }
         return gone.map(\.id).filter(missing.contains)

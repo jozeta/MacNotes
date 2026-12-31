@@ -160,10 +160,28 @@ final class NoteStoreStateTests: XCTestCase {
         try FileManager.default.removeItem(at: fixture.file(other))
         try FileManager.default.moveItem(at: fixture.file(one), to: fixture.file(other))
         store.reloadChangedFiles()
+        XCTAssertEqual(store.notices, [], "the file can be read now")
         store.flush()
         let again = try fixture.loadedStore()
         XCTAssertEqual(again.notes.map(\.id), [other])
         XCTAssertEqual(again.notes.first?.text, "one")
         XCTAssertEqual(again.notes.first?.color, .yellow)
+    }
+
+    /// Those that were left out can be so many that nothing else is read.
+    func testARenamedNoteIsFoundBehindNotesThatWereLeftOut() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        for _ in 0..<5 { first.create(text: String(repeating: "a", count: 500), color: .yellow, position: .desktop) }
+        let id = first.create(text: "small", color: RGB(red: 1, green: 0, blue: 0), position: .desktop).id
+        first.flush()
+        let store = fixture.store()
+        store.limits = StoreLimits(files: 100, bytes: 1000, library: 1_000_000)
+        try store.load()
+        XCTAssertEqual(store.notes.count, 2)
+        store.setText("small and new", for: id)
+        try FileManager.default.moveItem(at: fixture.file(id), to: fixture.file("Shopping"))
+        store.reloadChangedFiles()
+        XCTAssertTrue(store.notes.contains { $0.id == "Shopping" && $0.text == "small and new" })
+        XCTAssertFalse(store.notes.contains { $0.id == id })
     }
 }
