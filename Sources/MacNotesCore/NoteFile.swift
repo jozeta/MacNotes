@@ -91,8 +91,11 @@ extension NoteStore {
     /// The .md files in the notes folder. Links are left out, because they could lead anywhere.
     func textFiles(in folder: OpenFolder?) throws -> [TextFile] {
         guard let folder else { return [] }
+        // Some disks can hold two names that Swift takes for the same.
+        var seen: Set<String> = []
         return try folder.names().sorted().compactMap { name in
-            guard name.hasSuffix(".md"), !name.hasPrefix("."), let stamp = try folder.stamp(name), stamp.isFile, !stamp.isHidden
+            guard name.hasSuffix(".md"), !name.hasPrefix("."), let stamp = try folder.stamp(name), stamp.isFile, !stamp.isHidden,
+                  seen.insert(name).inserted
             else { return nil }
             return TextFile(id: String(name.dropLast(3)), stamp: stamp)
         }

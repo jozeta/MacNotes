@@ -116,6 +116,14 @@ public struct Note: Identifiable, Equatable, Sendable {
         return (title, length)
     }
 
+    /// Whether the first line is the title, without looking for anything but symbols around it. Quick for any text.
+    func plainlyHasTitle(_ title: String) -> Bool {
+        let start = text.utf8.prefix(2000).drop { $0 <= 32 }.prefix { $0 != 10 && $0 != 13 }
+        guard let line = String(start) else { return false }
+        let around = CharacterSet(charactersIn: "#*_~=`>- \t")
+        return line.trimmingCharacters(in: around).compare(title, options: .caseInsensitive) == .orderedSame
+    }
+
     /// The line of the title, as written.
     var titleLine: String? { firstLines(1).first?.written }
 
@@ -146,15 +154,17 @@ public struct Note: Identifiable, Equatable, Sendable {
 
     private func firstLines(_ limit: Int, length: inout Int) -> [(written: String, plain: String)] {
         var result: [(written: String, plain: String)] = []
+        let beginning = beginning
         var rest = beginning.drop(while: \.isWhitespace), read = 0
+        length = beginning.utf8.distance(from: beginning.startIndex, to: rest.startIndex)
         while !rest.isEmpty, result.count < limit, read < 200 {
             let line = rest.prefix { !$0.isNewline }
             // Long enough for a link with a very long address.
             let written = String(line.prefix(10_000)), plain = Self.plain(written)
-            length += written.utf8.count
             // More than fits anywhere it is shown.
             if !plain.isEmpty { result.append((written, String(plain.prefix(400)))) }
             rest = rest[line.endIndex...].drop(while: \.isWhitespace)
+            length = beginning.utf8.distance(from: beginning.startIndex, to: rest.startIndex)
             read += 1
         }
         return result

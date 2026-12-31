@@ -8,7 +8,8 @@ extension NoteStore {
         // Many first lines of other apps can be made to take long to read.
         var left = 2_000_000
         return notes.first { note in
-            guard !note.isTrashed, !note.isFromElsewhere || left > 0 else { return false }
+            guard !note.isTrashed else { return false }
+            guard !note.isFromElsewhere || left > 0 else { return note.plainlyHasTitle(title) }
             let (written, length) = note.readTitle()
             if note.isFromElsewhere { left -= length }
             return written.map { Self.isSame($0, title) } ?? false && !Self.isOnlyALink(note, to: title)

@@ -39,7 +39,7 @@ public final class NoteStore {
     }
 
     var currentDate: Date { now() }
-    /// For tests: before a file is read.
+    /// For tests: before a file is read, once its size is known.
     var willRead: (TextFile) -> Void = { _ in }
 
     public var hasUnsavedChanges: Bool { !unsavedTexts.isEmpty || libraryIsUnsaved }
@@ -74,7 +74,8 @@ public final class NoteStore {
         var (files, leftOut) = readable(allFiles, own: own)
         if leftOut > 0 {
             let read = Set(files.map(\.id))
-            unreadableEntries += allFiles.compactMap { read.contains($0.id) ? nil : entries[$0.id] }
+            // Those from elsewhere hold nothing that the user chose, and could fill the library.
+            unreadableEntries += allFiles.compactMap { read.contains($0.id) ? nil : entries[$0.id] }.filter(\.isChosen)
         }
         let unreadable = readNotes(files, own: own, entries: entries, in: notesFolder, leftOut: &leftOut)
         loadedNotices += unreadable.prefix(Self.mostNotices).map { .unreadableFile($0) }
@@ -94,16 +95,18 @@ public final class NoteStore {
         for file in files {
             let id = file.id
             willRead(file)
-            let isOwn = own?.contains(id) ?? true, limit = room.limit(isOwn: isOwn)
-            let data = try? folder?.read(file.name, limit: limit)
-            // One that could not be read is tried again.
-            if data != nil { readStamps[id] = file.stamp }
+            let isOwn = own?.contains(id) ?? true, limit = room.limit(isOwn: isOwn), data: Data?, isWithoutRoom: Bool
+            do {
+                (data, isWithoutRoom) = (try folder?.read(file.name, limit: limit), false)
+                // One that could not be read is tried again.
+                readStamps[id] = file.stamp
+            } catch {
+                (data, isWithoutRoom) = (nil, file.lacksRoom(error, limit: limit))
+            }
             room.use(data?.count ?? 0, isOwn: isOwn)
             guard let data, let text = String(data: data, encoding: .utf8) else {
-                // Without enough room it has grown since its size was read.
-                let hasGrown = data == nil && limit < NoteFile.maximumSize && file.stamp.size <= limit
-                if hasGrown { leftOut += 1 } else { unreadable.append(file.name) }
-                if let entry = entries[id] { unreadableEntries.append(entry) }
+                if isWithoutRoom { leftOut += 1 } else { unreadable.append(file.name) }
+                if let entry = entries[id], entry.isChosen { unreadableEntries.append(entry) }
                 continue
             }
             let hash = LibraryFile.hash(data)

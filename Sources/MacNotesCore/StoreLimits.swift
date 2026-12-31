@@ -9,12 +9,30 @@ struct StoreLimits {
     var library = 100_000_000
 }
 
+extension NoteStore.TextFile {
+    /// One that is too large by itself is not read, but reported.
+    var sizeToRead: Int { stamp.size > NoteFile.maximumSize ? 0 : stamp.size }
+
+    /// It is not too large by itself, but has grown, or others have.
+    func lacksRoom(_ error: any Error, limit: Int) -> Bool {
+        (error as? CocoaError)?.code == .fileReadTooLarge && limit < NoteFile.maximumSize && stamp.size <= NoteFile.maximumSize
+    }
+}
+
+extension LibraryFile.Entry {
+    /// Whether the user did something with the note, so that its entry must be kept while the file cannot be read.
+    var isChosen: Bool {
+        if case .trashed = state { return true }
+        return isFromElsewhere != true
+    }
+}
+
 /// What may still be read while the notes are loaded. Files can grow after their sizes were read.
 struct ReadingRoom {
     private var all: Int, elsewhere: Int
 
     init(_ files: [NoteStore.TextFile], own: Set<String>?, limits: StoreLimits) {
-        let ownSize = files.reduce(0) { $0 + (own?.contains($1.id) ?? true ? min($1.stamp.size, NoteFile.maximumSize) : 0) }
+        let ownSize = files.reduce(0) { $0 + (own?.contains($1.id) ?? true ? $1.sizeToRead : 0) }
         (all, elsewhere) = (limits.bytes, min(limits.bytes / 2, max(0, limits.bytes - ownSize)))
     }
 
@@ -35,7 +53,7 @@ extension NoteStore {
             var (filesLeft, bytesLeft) = (min(mostFiles, limits.files - chosen.count), min(mostBytes, limits.bytes - bytes))
             for file in files.sorted(by: { $0.stamp.size < $1.stamp.size }) {
                 // One that is too large by itself is not read, but reported.
-                let size = file.stamp.size > NoteFile.maximumSize ? 0 : file.stamp.size
+                let size = file.sizeToRead
                 guard filesLeft > 0, size <= bytesLeft else { continue }
                 chosen.insert(file.id)
                 (filesLeft, bytesLeft, bytes) = (filesLeft - 1, bytesLeft - size, bytes + size)

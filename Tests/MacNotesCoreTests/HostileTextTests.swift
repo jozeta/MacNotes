@@ -151,4 +151,31 @@ final class HostileTextTests: XCTestCase {
         XCTAssertLessThan(fastest { _ = store.notes(in: .all, matching: "nothing") }, .milliseconds(100))
         XCTAssertEqual(store.notes(in: .all, matching: "rapa e plan").count, 1)
     }
+
+    /// Otherwise a click on the link would make a second note.
+    func testANoteBehindManyLongFilesIsStillFound() throws {
+        let fixture = StoreFixture(self), first = try fixture.loadedStore()
+        first.create(text: "own", color: .yellow, position: .desktop)
+        first.flush()
+        for number in 0..<250 { try fixture.write(String(repeating: "word ", count: 2000), "0-\(number)") }
+        for number in 0..<20 { try fixture.write(String(repeating: " ", count: 200_000), "0-blank-\(number)") }
+        try fixture.write("\n\n## Shopping\nmilk", "z")
+        let store = try fixture.loadedStore()
+        XCTAssertEqual(store.note(titled: "shopping")?.id, "z")
+        XCTAssertNil(store.note(titled: "milk"))
+    }
+
+    func testAllThatIsReadForATitleCounts() {
+        let blank = Note(id: "a", text: String(repeating: " ", count: 200_000), created: .now, modified: .now)
+        XCTAssertGreaterThanOrEqual(blank.readTitle().length, 100_000)
+        let long = Note(id: "a", text: String(repeating: "a", count: 50_000) + "\nb", created: .now, modified: .now)
+        XCTAssertGreaterThanOrEqual(long.readTitle().length, 50_000)
+        XCTAssertLessThan(Note(id: "a", text: "title\nmore text", created: .now, modified: .now).readTitle().length, 10)
+    }
+
+    func testMarksThatAreNotAccentsAreLimitedToo() {
+        XCTAssertEqual(("e" + String(repeating: "\u{302E}", count: 90)).withoutEndlessMarks.unicodeScalars.count, 51)
+        let word = "ไม่เป็นไร שָׁלוֹם é"
+        XCTAssertEqual(Array(word.withoutEndlessMarks.unicodeScalars), Array(word.unicodeScalars))
+    }
 }

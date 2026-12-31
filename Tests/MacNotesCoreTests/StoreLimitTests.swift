@@ -337,4 +337,56 @@ extension StoreLimitTests {
         store.reloadChangedFiles()
         XCTAssertEqual(Set(store.notes.map(\.id)), ["new-0", "new-1", "new-2"])
     }
+
+    /// Otherwise files that come and go fill library.json until nothing can be saved.
+    func testLeftOutFilesFromElsewhereDoNotStayInTheLibrary() throws {
+        let fixture = try usedFixture()
+        for round in 0..<4 {
+            for number in 0..<5 { try fixture.write(String(repeating: "a", count: 10 - round), "\(round)-\(number)") }
+            let store = store(fixture, files: 10)
+            try store.load()
+            store.create(text: "own \(round)", color: pink, position: .desktop)
+            store.flush()
+        }
+        let entries = try LibraryFile(data: Data(contentsOf: fixture.library)).entries
+        XCTAssertEqual(entries.filter { $0.isFromElsewhere == true }.count, 5)
+        XCTAssertEqual(entries.count, 9)
+    }
+
+    func testFilesThatAreTooLargeByThemselvesTakeNoRoom() throws {
+        let fixture = try usedFixture(), first = store(fixture)
+        try first.load()
+        let id = first.create(text: "own", color: pink, position: .desktop).id
+        first.flush()
+        try fixture.write(String(repeating: "a", count: NoteFile.maximumSize + 1), id)
+        try fixture.write("text", "new")
+        let second = store(fixture)
+        try second.load()
+        XCTAssertEqual(second.notes.map(\.id), ["new"])
+        XCTAssertEqual(second.notices, [.unreadableFile(id + ".md")])
+    }
+
+    func testAFileWithoutRoomIsNotCalledUnreadable() throws {
+        let fixture = try usedFixture()
+        try fixture.write("", "new-0")
+        try fixture.write(String(repeating: "a", count: 200), "new-1")
+        try fixture.write(String(repeating: "a", count: 200), "new-2")
+        let store = store(fixture, files: 100, bytes: 1000)
+        store.willRead = { file in
+            if file.id != "new-0" { try? fixture.write(String(repeating: "b", count: 400), file.id) }
+        }
+        try store.load()
+        XCTAssertEqual(store.notes.count, 2)
+        XCTAssertEqual(store.notices, [.tooManyFiles(1)])
+    }
+
+    func testAReloadCountsWhatItReallyReads() throws {
+        let fixture = try usedFixture(), store = store(fixture, files: 100, bytes: 1000)
+        try store.load()
+        for number in 0..<5 { try fixture.write("", "new-\(number)") }
+        store.willRead = { file in try? fixture.write(String(repeating: "a", count: 200), file.id) }
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notes.count, 2)
+        XCTAssertEqual(store.notices, [.tooManyFiles(3)])
+    }
 }

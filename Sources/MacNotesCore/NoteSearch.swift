@@ -39,19 +39,24 @@ extension Note {
     public var openTaskCount: Int { MarkdownStyler.checkboxes(in: text).filter { !$0.isDone }.count }
 }
 
+private extension Unicode.Scalar {
+    /// Only such marks make searching slow: the order of all that follow each other is compared.
+    var isSorted: Bool { value >= 0x300 && properties.canonicalCombiningClass != .notReordered }
+}
+
 extension String {
     /// A letter can have any number of accents and other marks, and searching takes hours with very many. No language has this many.
     var withoutEndlessMarks: String {
         let most = 50
         var run = 0, isEndless = false
         for scalar in unicodeScalars {
-            run = scalar.value >= 0x300 && scalar.properties.generalCategory == .nonspacingMark ? run + 1 : 0
+            run = scalar.isSorted ? run + 1 : 0
             if run > most { isEndless = true; break }
         }
         guard isEndless else { return self }
         run = 0
         return String(String.UnicodeScalarView(unicodeScalars.filter { scalar in
-            run = scalar.value >= 0x300 && scalar.properties.generalCategory == .nonspacingMark ? run + 1 : 0
+            run = scalar.isSorted ? run + 1 : 0
             return run <= most
         }))
     }
