@@ -2,6 +2,7 @@
 # Builds MacNotes as a real .app bundle. Used by run-app.sh and install-app.sh.
 # Usage: ./make-app.sh <debug|release> <bundle id> <path of the .app> [universal]
 # universal: for both Apple silicon and Intel, which needs Xcode. Otherwise only for this Mac.
+# SIGN_IDENTITY: the certificate to sign with, as make-release.sh does. Without it the app is only for this Mac.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -13,10 +14,11 @@ VERSION=$(cat VERSION)
 
 OPTIONS=(-c "$CONFIGURATION")
 if [ "${4:-}" = universal ]; then OPTIONS+=(--arch arm64 --arch x86_64); fi
-# Only for the installed app: macOS lists the services and Focus filters of every copy it finds.
+# Only for the installed app: macOS lists the services, actions and Focus filters of every copy it finds.
 SERVICE=""
 if [ "$BUNDLE_ID" = local.macnotes ]; then
-  # Makes the compiler write down the Focus filter (Sources/MacNotes/FocusFilter.swift), as Xcode does.
+  # Makes the compiler write down the Focus filter (FocusFilter.swift) and the actions for the Shortcuts app
+  # (NoteIntents.swift), as Xcode does.
   PROTOCOLS="$PWD/.build/intent-protocols.json"
   mkdir -p .build
   echo '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider",
@@ -61,13 +63,13 @@ cat > "$APP/Info.plist" <<PLIST
 PLIST
 plutil -lint -s "$APP/Info.plist"
 
-# Tells macOS about the Focus filter. Needs Xcode; without it everything else works.
+# Tells macOS about the Focus filter and the actions. Needs Xcode; without it everything else works.
 add_intents() {
   local tool values work
   tool=$(xcrun --find appintentsmetadataprocessor 2>/dev/null) || return 1
   work=$(mktemp -d)
-  # The newest file that describes the filter; where the compiler puts it differs between versions.
-  values=$(find "$PWD/.build" -name '*.swiftconstvalues' -exec grep -l NotesFocusFilter {} + | tr '\n' '\0' \
+  # The newest file that describes them; where the compiler puts it differs between versions.
+  values=$(find "$PWD/.build" -name '*.swiftconstvalues' -exec grep -l NewNoteIntent {} + | tr '\n' '\0' \
     | xargs -0 stat -f '%m %N' | sort -rn | head -1 | cut -d' ' -f2-)
   [ -n "$values" ] || return 1
   echo "$values" > "$work/values"
@@ -77,11 +79,18 @@ add_intents() {
     --xcode-version "$(xcodebuild -version | awk '/Build version/ { print $3 }')" --target-triple arm64-apple-macos14.0 \
     --source-file-list "$work/sources" --swift-const-vals-list "$work/values" --force > "$work/log" 2>&1 \
     || { cat "$work/log" >&2; return 1; }
-  grep -q FocusConfiguration "$APP/Resources/Metadata.appintents/extract.actionsdata"
+  for name in FocusConfiguration NewNoteIntent AddToNoteIntent ShowNoteIntent; do
+    grep -q "$name" "$APP/Resources/Metadata.appintents/extract.actionsdata" || return 1
+  done
 }
 if [ "$BUNDLE_ID" = local.macnotes ]; then
   rm -rf "$APP/Resources/Metadata.appintents"
-  add_intents || echo "The Focus filter was left out: it needs Xcode." >&2
+  add_intents || echo "The Focus filter and the actions for Shortcuts were left out: they need Xcode." >&2
 fi
-codesign --force --sign - "$3"
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  # The hardened runtime and a timestamp are what Apple asks for.
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$3"
+else
+  codesign --force --sign - "$3"
+fi
 codesign --verify --strict "$3"
