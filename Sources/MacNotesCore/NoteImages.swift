@@ -81,61 +81,60 @@ public enum NoteImages {
 extension NoteStore {
     private var imagesFolder: URL { notesFolder.appending(path: NoteImages.folderName, directoryHint: .isDirectory) }
 
-    /// Another app could have put a link in its place, which leads anywhere.
-    private var imagesFolderIsReal: Bool {
-        let type = try? FileManager.default.attributesOfItem(atPath: imagesFolder.path)[.type] as? FileAttributeType
-        return type == .typeDirectory
-    }
-
     /// Saves an image at once, and returns its path for the text.
     public func addImage(_ data: Data) throws -> String {
         let file = try NoteImages.file(for: data)
-        try FileManager.default.createDirectory(at: imagesFolder, withIntermediateDirectories: true)
-        guard imagesFolderIsReal else { throw CocoaError(.fileWriteNoPermission) }
         let name = "\(Self.day(currentDate))-\(Self.randomPart()).\(file.name)"
-        try file.data.write(to: imagesFolder.appending(path: name), options: .withoutOverwriting)
+        try openNotes(create: true).folder(NoteImages.folderName, create: true).add(file.data, as: name)
         return "\(NoteImages.folderName)/\(name)"
     }
 
+    /// The folder and the name of an image that a note may show.
+    private func place(of path: String) -> (folder: OpenFolder, name: String)? {
+        guard NoteImages.isValid(path), let folder = try? openNotes().folder(NoteImages.folderName) else { return nil }
+        return (folder, (path as NSString).lastPathComponent)
+    }
+
     public func imageData(_ path: String) -> Data? {
-        guard NoteImages.isValid(path), imagesFolderIsReal else { return nil }
-        return try? NoteFile.read(notesFolder.appending(path: path), limit: NoteImages.maximumSize)
+        place(of: path).flatMap { try? $0.folder.read($0.name, limit: NoteImages.maximumSize) }
     }
 
-    /// Otherwise one that could not be read may use an image that seems to be unused.
-    var allNotesAreReadable: Bool {
-        unreadableEntries.isEmpty && !notices.contains { if case .unreadableFile = $0 { true } else { false } }
+    /// The same for as long as the file is the same, and for every way to write its name. nil if there is no such file.
+    public func imageStamp(_ path: String) -> String? {
+        place(of: path).flatMap { try? $0.folder.stamp($0.name) }?.text
     }
 
-    /// Whether every note there could be was read. Files that are not downloaded yet have names like ".a.md.icloud".
-    private var allNotesAreHere: Bool {
-        guard notices.isEmpty, unreadableEntries.isEmpty, !filesWereMissing,
-              let names = try? FileManager.default.contentsOfDirectory(atPath: notesFolder.path) else { return false }
+    /// Whether every note there could be was read, or one that is missing may use an image that seems to be unused. Files that are
+    /// not downloaded yet have names like ".a.md.icloud".
+    var allNotesAreHere: Bool {
+        guard notices.isEmpty, unreadableEntries.isEmpty, !filesWereMissing, let names = try? openNotes().names() else { return false }
         return names.filter { $0.contains(".md") }.allSatisfy { name in knownContents[String(name.dropLast(3))] != nil }
     }
+
+    /// Whether a note has this path. Most disks do not tell capital letters apart.
+    private func isUsed(_ path: String) -> Bool { notes.contains { $0.text.range(of: path, options: [.caseInsensitive, .literal]) != nil } }
 
     /// Moves the images that were removed from their notes to the Trash. For the start, when nothing can be undone any more. New ones
     /// are kept for a day, and all if a note may be missing. Only files that this app named are its own to delete.
     public func removeUnusedImages() {
-        guard allNotesAreHere, imagesFolderIsReal else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: imagesFolder, includingPropertiesForKeys: nil)) ?? []
-        for file in files {
-            let path = "\(NoteImages.folderName)/\(file.lastPathComponent)"
+        guard allNotesAreHere, let folder = try? openNotes().folder(NoteImages.folderName), let names = try? folder.names() else { return }
+        for name in names {
+            let path = "\(NoteImages.folderName)/\(name)", file = imagesFolder.appending(path: name)
             // A copied or synced file keeps its old dates, but not the one of when it came into the folder.
             let values = try? file.resourceValues(forKeys: [.addedToDirectoryDateKey, .contentModificationDateKey])
             let dates = [values?.addedToDirectoryDate, values?.contentModificationDate].compactMap(\.self)
-            guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400,
-                  !notes.contains(where: { $0.text.contains(path) }) else { continue }
+            guard NoteImages.isOwn(path), let added = dates.max(), currentDate.timeIntervalSince(added) > 86400, !isUsed(path),
+                  // The Trash only takes a path. Nothing is lost if it leads elsewhere all the same: the file can be put back.
+                  (try? openNotes().folder(NoteImages.folderName).isStill(at: imagesFolder)) == true, folder.isStill(at: imagesFolder)
+            else { continue }
             try? discardFile(file)
         }
     }
 
-    /// Deletes the images of a deleted note that no other note uses.
+    /// Deletes the images of a deleted note that no other note uses. The user's own images stay.
     func removeImages(onlyIn text: String) {
-        let paths = Set(NoteImages.paths(in: text))
-        guard !paths.isEmpty, imagesFolderIsReal else { return }
-        for path in paths where !notes.contains(where: { $0.text.contains(path) }) {
-            try? FileManager.default.removeItem(at: notesFolder.appending(path: path))
-        }
+        let paths = Set(NoteImages.paths(in: text)).filter(NoteImages.isOwn)
+        guard !paths.isEmpty, let folder = try? openNotes().folder(NoteImages.folderName) else { return }
+        for path in paths where !isUsed(path) { try? folder.remove((path as NSString).lastPathComponent) }
     }
 }

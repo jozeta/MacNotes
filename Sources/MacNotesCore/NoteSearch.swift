@@ -30,7 +30,8 @@ extension Note {
         let string = text as NSString
         return MarkdownStyler.checkboxes(in: text).filter { !$0.isDone }.map { box in
             let start = NSMaxRange(box.range)
-            let words = string.substring(with: NSRange(location: start, length: NSMaxRange(box.line) - start))
+            // More than fits anywhere it is shown.
+            let words = string.substring(with: NSRange(location: start, length: min(NSMaxRange(box.line) - start, 10_000)))
             return NoteTask(location: box.range.location, text: Note.plain(words))
         }
     }

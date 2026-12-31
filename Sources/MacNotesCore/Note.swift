@@ -103,12 +103,15 @@ public struct Note: Identifiable, Equatable, Sendable {
     }
 
     /// nil if nothing is written that could be one.
-    public var writtenTitle: String? { plainLines(1).first }
+    public var writtenTitle: String? { firstLines(1).first?.plain }
 
-    public var title: String { writtenTitle ?? (NoteImages.paths(in: text).isEmpty ? "New note" : "Image") }
+    /// The line of the title, as written.
+    var titleLine: String? { firstLines(1).first?.written }
+
+    public var title: String { writtenTitle ?? (NoteImages.paths(in: String(beginning)).isEmpty ? "New note" : "Image") }
 
     /// The first few lines after the title, on one line.
-    public var excerpt: String { plainLines(6).dropFirst().joined(separator: " ") }
+    public var excerpt: String { firstLines(6).dropFirst().map(\.plain).joined(separator: " ") }
 
     public var progress: (done: Int, total: Int)? {
         let boxes = MarkdownStyler.checkboxes(in: text)
@@ -121,33 +124,40 @@ public struct Note: Identifiable, Equatable, Sendable {
         return group == active
     }
 
-    /// The first lines that say something, without Markdown symbols and list markers.
-    private func plainLines(_ limit: Int) -> [String] {
-        var result: [String] = []
-        var rest = text[...]
-        // Line by line, because the rest of the text can be very long.
-        while !rest.isEmpty {
+    /// Enough for every title. All of a very long text would take too long, each time that a title is shown.
+    private var beginning: Substring { Substring(text.utf8.prefix(100_000)) }
+
+    /// The first lines that say something, also without Markdown symbols and list markers.
+    private func firstLines(_ limit: Int) -> [(written: String, plain: String)] {
+        var result: [(written: String, plain: String)] = []
+        var rest = beginning.drop(while: \.isWhitespace), read = 0
+        while !rest.isEmpty, result.count < limit, read < 200 {
+            let line = rest.prefix { !$0.isNewline }
             // Long enough for a link with a very long address.
-            let line = rest.prefix(10_000).prefix { !$0.isNewline }
-            let trimmed = Self.plain(String(line))
+            let written = String(line.prefix(10_000)), plain = Self.plain(written)
             // More than fits anywhere it is shown.
-            if !trimmed.isEmpty { result.append(String(trimmed.prefix(400))) }
-            if result.count == limit { break }
-            rest = rest[line.endIndex...].drop { !$0.isNewline }.dropFirst()
+            if !plain.isEmpty { result.append((written, String(plain.prefix(400)))) }
+            rest = rest[line.endIndex...].drop(while: \.isWhitespace)
+            read += 1
         }
         return result
     }
 
     /// A line without Markdown symbols and list markers.
     static func plain(_ line: String) -> String {
-        let plain = NSMutableString(string: line)
+        let written = line as NSString, plain = NSMutableString()
         let marks = MarkdownStyler.spans(in: line).filter { span in
             switch span.kind {
             case .symbol, .bullet, .number, .checkbox, .image: true
             default: false
             }
         }
-        for mark in marks.sorted(by: { $0.range.location > $1.range.location }) { plain.deleteCharacters(in: mark.range) }
+        var position = 0
+        for mark in marks.map(\.range).sorted(by: { $0.location < $1.location }) where NSMaxRange(mark) > position {
+            if mark.location > position { plain.append(written.substring(with: NSRange(position..<mark.location))) }
+            position = NSMaxRange(mark)
+        }
+        plain.append(written.substring(from: position))
         return plain.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

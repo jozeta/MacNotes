@@ -12,8 +12,7 @@ extension NoteStore {
 
     /// The first line of such a note reads like the title of the other one.
     private static func isOnlyALink(_ note: Note, to title: String) -> Bool {
-        let line = note.text.split(whereSeparator: \.isNewline).first { !Note.plain(String($0)).isEmpty }
-        return line.map { links(in: String($0)).contains { isSame($0.title, title) } } ?? false
+        note.titleLine.map { links(in: $0).contains { isSame($0.title, title) } } ?? false
     }
 
     /// What links to the note are called. nil if it has no title of its own, or only a link to another note.

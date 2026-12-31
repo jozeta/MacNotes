@@ -1,0 +1,67 @@
+import XCTest
+@testable import MacNotesCore
+
+/// Text made to freeze the app or to fool another one. It can come from a web page, a file or another app.
+@MainActor
+final class HostileTextTests: XCTestCase {
+    private func note(_ text: String) -> Note { Note(id: "a", text: text, created: .now, modified: .now) }
+
+    private func fastest(_ work: () -> Void) -> Duration {
+        let clock = ContinuousClock()
+        return (1...3).map { _ in clock.measure(work) }.min() ?? .zero
+    }
+
+    /// Four times the text may take about four times as long, not sixteen.
+    private func assertLinear(_ message: String, _ work: (Int) -> Void, line: UInt = #line) {
+        let small = fastest { work(1) }, large = fastest { work(4) }
+        XCTAssertLessThan(large, small * 9, message, line: line)
+    }
+
+    func testBlankLinesBeforeTheTitleAreSkippedFast() {
+        let blank = note(String(repeating: "\n", count: 20_000) + "Title\nmore")
+        XCTAssertEqual(blank.title, "Title")
+        XCTAssertEqual(blank.excerpt, "more")
+        XCTAssertLessThan(fastest { _ = blank.title }, .milliseconds(500))
+    }
+
+    func testTheTitleIsNotLookedForInAMillionLines() {
+        for line in ["\n", "- \n", " \r\n", "![](Images/a.png)\n"] {
+            let short = note(String(repeating: line, count: 20_000)), long = note(String(repeating: line, count: 1_000_000))
+            let some = fastest { _ = (short.title, short.excerpt) }, all = fastest { _ = (long.title, long.excerpt) }
+            XCTAssertLessThan(all, some * 8 + .milliseconds(20), line.debugDescription)
+        }
+        XCTAssertEqual(note(String(repeating: "![](Images/a.png)\n", count: 1000)).title, "Image")
+    }
+
+    func testRemovingSymbolsFromALongLineIsLinear() {
+        XCTAssertEqual(Note.plain("- [ ] **a** *b* `c` ![](Images/a.png)d"), "a b c d")
+        let lines = [1, 4].map { String(repeating: "*a*b", count: 60_000 * $0) }
+        assertLinear("plain") { _ = Note.plain(lines[$0 / 4]) }
+    }
+
+    func testATaskOnALongLineIsCut() throws {
+        let task = try XCTUnwrap(note("- [ ] " + String(repeating: "word ", count: 100_000)).openTasks.first)
+        XCTAssertTrue(task.text.hasPrefix("word word"))
+        XCTAssertLessThan(task.text.count, 20_000)
+    }
+
+    /// A quote with an accent on it is one character in Swift, but a browser sees the quote.
+    func testNoCharacterEscapesTheEscaping() {
+        for mark in ["\u{301}", "\u{200D}", "\u{FE0F}", "\u{20DD}"] {
+            let address = "https://a.example/\"\(mark) onmouseover=\"alert(1)"
+            let html = RichText.html([RichLine(runs: [RichRun("<\(mark)b>&\(mark)", [], link: address)])])
+            let start = "<div><a href=\"https://a.example/&quot;\(mark) onmouseover=&quot;alert(1)\">"
+            let expected = start + "&lt;\(mark)b&gt;&amp;\(mark)</a></div>"
+            XCTAssertTrue(Data(html.utf8).suffix(expected.utf8.count).elementsEqual(expected.utf8), html)
+        }
+        let html = RichText.html([RichLine(runs: [RichRun("a & \"b\" <c>", [])])])
+        XCTAssertTrue(html.hasSuffix("<div>a &amp; &quot;b&quot; &lt;c&gt;</div>"))
+    }
+
+    func testALinkIsWrittenOnceForAllItsParts() {
+        let address = "https://a.example/" + String(repeating: "a", count: 1000)
+        let html = RichText.html(RichText.lines(markdown: "[**x**y*z*](\(address)) and [b](https://b.example)"))
+        XCTAssertEqual(html.components(separatedBy: address).count - 1, 1)
+        XCTAssertTrue(html.contains("\"><b>x</b>y<i>z</i></a> and <a href=\"https://b.example\">b</a>"), html)
+    }
+}

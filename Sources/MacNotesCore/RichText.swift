@@ -246,7 +246,7 @@ public enum RichText {
         var lists: [String] = []
         func close(to count: Int) { while lists.count > count { result += "</li></\(lists.removeLast())>" } }
         for line in lines {
-            let content = line.runs.map(html).joined()
+            let content = html(line.runs)
             switch line.style {
             case .plain:
                 close(to: 0)
@@ -278,15 +278,32 @@ public enum RichText {
         (.code, "code"), (.italic, "i"), (.bold, "b"), (.strikethrough, "s"), (.highlight, "mark"),
     ]
 
-    private static func html(_ run: RichRun) -> String {
-        var result = escapedHTML(run.text)
-        for (style, tag) in tags where run.style.contains(style) { result = "<\(tag)>\(result)</\(tag)>" }
-        if let link = run.link, LinkPolicy.openableURL(link) != nil { result = "<a href=\"\(escapedHTML(link))\">\(result)</a>" }
-        return result
+    /// A link is written once, around all its parts: its address can be very long.
+    private static func html(_ runs: [RichRun]) -> String {
+        groups(runs, by: \.link).map { group in
+            let text = group.map(html).joined()
+            guard let link = group[0].link, LinkPolicy.openableURL(link) != nil else { return text }
+            return "<a href=\"\(escapedHTML(link))\">\(text)</a>"
+        }
+        .joined()
     }
 
+    private static func html(_ run: RichRun) -> String {
+        tags.reduce(escapedHTML(run.text)) { run.style.contains($1.0) ? "<\($1.1)>\($0)</\($1.1)>" : $0 }
+    }
+
+    /// By scalar: a quote with an accent on it is one character here, but still a quote for a browser.
     private static func escapedHTML(_ text: String) -> String {
-        [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;")]
-            .reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        var result = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "&": result.append(contentsOf: "&amp;".unicodeScalars)
+            case "<": result.append(contentsOf: "&lt;".unicodeScalars)
+            case ">": result.append(contentsOf: "&gt;".unicodeScalars)
+            case "\"": result.append(contentsOf: "&quot;".unicodeScalars)
+            default: result.append(scalar)
+            }
+        }
+        return String(result)
     }
 }

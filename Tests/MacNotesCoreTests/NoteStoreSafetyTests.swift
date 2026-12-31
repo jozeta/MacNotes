@@ -113,9 +113,9 @@ final class NoteStoreSafetyTests: XCTestCase {
         try Data("å".utf8).write(to: note)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: note)
         XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
-        XCTAssertEqual(try NoteFile.read(note), Data("å".utf8))
-        for other in [link, pipe, folder] { XCTAssertThrowsError(try NoteFile.read(other), other.lastPathComponent) }
-        XCTAssertThrowsError(try NoteFile.read(folder.appending(path: "d.md"))) {
+        XCTAssertEqual(try NoteFile.read(note, limit: 10), Data("å".utf8))
+        for other in [link, pipe, folder] { XCTAssertThrowsError(try NoteFile.read(other, limit: 10), other.lastPathComponent) }
+        XCTAssertThrowsError(try NoteFile.read(folder.appending(path: "d.md"), limit: 10)) {
             XCTAssertEqual(($0 as? CocoaError)?.code, .fileReadNoSuchFile)
         }
     }
