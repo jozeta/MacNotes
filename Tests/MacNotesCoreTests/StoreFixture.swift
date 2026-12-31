@@ -4,7 +4,10 @@ import XCTest
 /// A data folder of its own for each test, removed afterwards.
 @MainActor
 final class StoreFixture {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "macnotes-\(UUID().uuidString)")
+    /// Another folder can be on a disk that tells capital letters apart.
+    private static let parent = ProcessInfo.processInfo.environment["MACNOTES_TEST_DIR"].map { URL(filePath: $0) }
+        ?? FileManager.default.temporaryDirectory
+    let folder = parent.appending(path: "macnotes-\(UUID().uuidString)")
     var now = Date(timeIntervalSince1970: 1_798_643_176)
     var files: URL { folder.appending(path: "Notes") }
     var library: URL { folder.appending(path: "library.json") }

@@ -117,7 +117,7 @@ extension NoteStore {
             let most = min(NoteFile.maximumSize, left), data = try? folder?.read(file.name, limit: most)
             left -= data?.count ?? file.sizeToRead
             // Not one that comes back with its own text, after it could not be read.
-            guard let hash = data.map(LibraryFile.hash), entries[id].map({ $0.textHash != nil && $0.textHash != hash }) ?? true
+            guard let data, case let hash = LibraryFile.hash(data), entries[id].map({ $0.textHash != nil && $0.textHash != hash }) ?? true
             else { continue }
             var found = byName[id.lowercased()].flatMap { missing.contains($0) ? $0 : nil }
             while found == nil, let old = byHash[hash]?.popLast() { found = missing.contains(old) ? old : nil }
@@ -127,7 +127,7 @@ extension NoteStore {
             if unsavedTexts.remove(old) != nil { unsavedTexts.insert(id) }
             missing.remove(old)
             if entries[id] != nil { unreadableEntries.removeAll { $0.id == id } }
-            notices.removeAll { $0 == .unreadableFile(file.name) }
+            if String(data: data, encoding: .utf8) != nil { notices.removeAll { $0 == .unreadableFile(file.name) } }
             libraryIsUnsaved = true
         }
         return gone.map(\.id).filter(missing.contains)

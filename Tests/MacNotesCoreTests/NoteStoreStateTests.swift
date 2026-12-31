@@ -184,4 +184,18 @@ final class NoteStoreStateTests: XCTestCase {
         XCTAssertTrue(store.notes.contains { $0.id == "Shopping" && $0.text == "small and new" })
         XCTAssertFalse(store.notes.contains { $0.id == id })
     }
+
+    /// Some disks tell capital letters apart. To run it, set MACNOTES_TEST_DIR to a folder on one.
+    func testAnUnreadableFileWithTheNameInOtherLettersIsStillReported() throws {
+        let fixture = StoreFixture(self)
+        try fixture.write("text", "Shopping")
+        try fixture.write(Data([0xFF, 0xFE, 0xFF]), "shopping")
+        guard try FileManager.default.contentsOfDirectory(atPath: fixture.files.path).count == 2 else {
+            throw XCTSkip("this disk does not")
+        }
+        let store = try fixture.loadedStore()
+        try FileManager.default.removeItem(at: fixture.file("Shopping"))
+        store.reloadChangedFiles()
+        XCTAssertEqual(store.notices, [.unreadableFile("shopping.md")])
+    }
 }
