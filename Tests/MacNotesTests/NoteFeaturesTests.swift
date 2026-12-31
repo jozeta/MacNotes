@@ -210,6 +210,9 @@ final class NoteFeaturesTests: XCTestCase {
         let labels = controller.preferences.labels
         defer { controller.preferences.labels = labels }
         controller.preferences.labels[0].traits = NoteTraits(position: .onTop, group: .work, isFolded: true)
+        let position = controller.preferences.newNotePosition
+        defer { controller.preferences.newNotePosition = position }
+        controller.preferences.newNotePosition = .normal
         let note = try note(), item = NSMenuItem()
         controller.visibility.group = .home
         item.representedObject = controller.preferences.labels[0]
@@ -219,10 +222,20 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertTrue(isVisible(note), "until the group is changed, to see what was chosen")
         item.representedObject = nil
         note.setLabel(item)
-        XCTAssertEqual(saved(note).position, .desktop)
+        XCTAssertEqual(saved(note).position, .normal, "as new notes")
         XCTAssertNotEqual(note.window?.level, .floating)
         XCTAssertFalse(note.content.isFolded)
         XCTAssertNil(saved(note).group)
+    }
+
+    func testANoteFromBeforeItsLabelHadPropertiesGetsTheDefaultsToo() throws {
+        let labels = controller.preferences.labels
+        defer { controller.preferences.labels = labels }
+        let note = try note(), item = NSMenuItem()
+        controller.change(note.id) { ($0.label, $0.position) = (labels[0].id, .onTop) }
+        controller.preferences.labels[0].traits.position = .onTop
+        note.setLabel(item)
+        XCTAssertEqual(saved(note).position, .desktop)
     }
 
     /// As when the settings could not be read, or are those of another Mac.
@@ -230,7 +243,7 @@ final class NoteFeaturesTests: XCTestCase {
         let note = try note()
         var missing = NoteLabel(name: "Client", color: .yellow)
         missing.traits.position = .onTop
-        controller.change(note.id) { $0.setLabel(missing, now: .now) }
+        controller.change(note.id) { $0.setLabel(missing, defaults: controller.preferences.noteDefaults, now: .now) }
         controller.takeBackDeletedLabels()
         XCTAssertEqual(saved(note).position, .onTop)
     }

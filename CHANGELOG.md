@@ -4,6 +4,12 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.4.1 (2026-12-31)
+
+- When a label is changed or removed, what it set on the note goes back to your default settings, instead of to how the note was before.
+  Also for notes that got the label before you chose its properties. What you changed yourself since stays.
+- An alarm that a label set is removed with the label, unless you have changed or snoozed it.
+
 ## 0.4.0 (2026-12-30)
 
 - Labels can set properties of a note: its position, colour, group and alarm, and whether it is pinned or folded. Choose them with the

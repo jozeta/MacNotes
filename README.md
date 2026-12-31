@@ -4,7 +4,7 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.4.0 · macOS 14 or later
+**Version:** 0.4.1 · macOS 14 or later
 
 <table>
   <tr>
@@ -30,6 +30,10 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.4.1
+
+- **Removing a label:** what the label set on a note goes back to your default settings, and its alarm is removed
 
 ### 0.4.0
 
@@ -137,8 +141,9 @@ Open them from the menu bar icon → **Settings…**
 - **Label a note:** **⋯ → Label**, or click the ribbon to choose another. **Edit Labels…** there opens the settings, where you
   change names and colours and add your own.
 - **Let a label do more:** in **Settings → Labels**, click the sliders next to a label. You can let it put a note on top, give it a
-  colour, group or alarm, pin it, or fold it. This happens when a note gets the label. When the label is changed or removed, the
-  note goes back to how it was, except for what you changed yourself. An alarm stays.
+  colour, group or alarm, pin it, or fold it. This happens when a note gets the label. When the label is changed or removed,
+  what it set goes back to your defaults: the position and colour of new notes from the settings, no group, and not pinned or folded.
+  Its alarm goes too. What you changed yourself since stays.
 - **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note
   comes to the front with a sound until you click **Dismiss**, or **Snooze** for ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
   due while MacNotes was closed rings the next time it starts.

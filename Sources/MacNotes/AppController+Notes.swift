@@ -69,11 +69,11 @@ extension AppController {
         updateWindows()
     }
 
-    /// Notes with a label that was deleted go back to how they were. Not only at that moment: a note may not have been
+    /// Notes with a label that was deleted go back to the defaults. Not only at that moment: a note may not have been
     /// readable then.
     func takeBackDeletedLabels() {
         for note in store.notes where note.label.map(preferences.deletedLabels.contains) == true {
-            store.update(note.id) { $0.takeBackLabelProperties() }
+            store.update(note.id) { $0.takeBackLabelProperties(defaults: preferences.noteDefaults) }
         }
     }
 

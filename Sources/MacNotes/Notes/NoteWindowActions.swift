@@ -93,7 +93,10 @@ extension NoteWindowController {
         // Still visible if the label puts it in a group that is not shown, to see what was chosen.
         controller.visibility.open(id)
         let old = note.position
-        controller.change(id) { $0.setLabel(sender.representedObject as? NoteLabel, now: .now) }
+        let label = sender.representedObject as? NoteLabel, preferences = controller.preferences
+        controller.change(id) {
+            $0.setLabel(label, replacing: preferences.label($0.label), defaults: preferences.noteDefaults, now: .now)
+        }
         if note.position == .desktop, old != .desktop { giveKeyboardBack() }
     }
 

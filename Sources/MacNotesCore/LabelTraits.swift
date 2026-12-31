@@ -18,12 +18,6 @@ public struct NoteTraits: Codable, Hashable, Sendable {
         self.isFolded = isFolded
     }
 
-    /// As the note is now.
-    init(_ note: Note) {
-        self.init(
-            position: note.chosenPosition, color: note.color, group: note.group, isPinned: note.isPinned, isFolded: note.isFolded)
-    }
-
     /// What it does not know, from a later version, is left out: it must not make all notes or labels unreadable.
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -35,11 +29,10 @@ public struct NoteTraits: Codable, Hashable, Sendable {
     }
 }
 
-/// What the label of a note has set, and what was there before.
+/// What the label of a note has set.
 struct LabelChange: Codable, Hashable, Sendable {
-    let set, before: NoteTraits
-    /// The app that the user had put the note behind.
-    let behind: FollowedApp?
+    var set = NoteTraits()
+    var alarm: Date?
 }
 
 extension Note {
@@ -58,40 +51,39 @@ extension Note {
         place(position)
     }
 
-    /// Gives the note a label with its properties. Those of the label before it are taken back, except what was changed
-    /// since. An alarm is only added, never removed or moved.
-    public mutating func setLabel(_ label: NoteLabel?, now: Date) {
-        takeBackLabelProperties()
+    /// Gives the note a label with its properties. What the label before it has set goes back to the defaults, except what was
+    /// changed since. `old` is that label as it is now, for a note that got it before it had properties.
+    public mutating func setLabel(_ label: NoteLabel?, replacing old: NoteLabel? = nil, defaults: NoteTraits, now: Date) {
+        if labelChange == nil, let old { labelChange = LabelChange(set: old.traits) }
+        takeBackLabelProperties(defaults: defaults)
         self.label = label?.id
         guard let label else { return }
         let set = label.traits
-        labelChange = set == NoteTraits() ? nil : LabelChange(
-            set: set, before: NoteTraits(self), behind: position == .desktop ? app : nil)
+        var change = LabelChange(set: set)
         if let position = set.position, position != chosenPosition { place(position) }
         if let color = set.color { self.color = color }
         if let group = set.group { self.group = group }
         if let isPinned = set.isPinned { self.isPinned = isPinned }
         if let isFolded = set.isFolded { self.isFolded = isFolded }
-        if alarm == nil, let preset = label.alarm { setAlarm(preset.date(after: now)) }
+        if alarm == nil, let preset = label.alarm {
+            setAlarm(preset.date(after: now))
+            change.alarm = alarm
+        }
+        labelChange = change == LabelChange() ? nil : change
     }
 
-    /// Its label was deleted. The note still knows which one it was, in case it is restored.
-    public mutating func takeBackLabelProperties() {
-        if let labelChange { takeBack(labelChange) }
+    /// Also when its label was deleted. The note still knows which one it was, in case it is restored.
+    public mutating func takeBackLabelProperties(defaults: NoteTraits) {
+        guard let change = labelChange else { return }
         labelChange = nil
-    }
-
-    private mutating func takeBack(_ change: LabelChange) {
-        let (set, before) = (change.set, change.before)
+        let set = change.set
         // Only the user puts a note behind its app, so that stays.
         let isBehindApp = app != nil && position == .desktop
-        if !isBehindApp, set.position == chosenPosition, let position = before.position {
-            place(position)
-            if isOnTopForApp, change.behind?.bundleID == app?.bundleID { (self.position, isOnTopForApp) = (.desktop, false) }
-        }
-        if set.color == color, let color = before.color { self.color = color }
-        if set.group != nil, set.group == group { group = before.group }
-        if set.isPinned == isPinned { isPinned = before.isPinned ?? false }
-        if set.isFolded == isFolded { isFolded = before.isFolded ?? false }
+        if !isBehindApp, set.position == chosenPosition { place(defaults.position ?? .desktop) }
+        if set.color == color { color = defaults.color ?? .yellow }
+        if set.group != nil, set.group == group { group = defaults.group }
+        if set.isPinned == isPinned { isPinned = defaults.isPinned ?? false }
+        if set.isFolded == isFolded { isFolded = defaults.isFolded ?? false }
+        if change.alarm != nil, change.alarm == alarm, snoozedUntil == nil, alarmRepeat == nil { setAlarm(nil) }
     }
 }

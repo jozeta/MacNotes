@@ -19,7 +19,7 @@ struct LabelSettings: View {
             } footer: {
                 Text("""
                     Choose a note’s label under Label in its ⋯ menu. A new name or colour changes all notes with that label. \
-                    Its properties are set when a note gets the label, and taken back when it loses it.
+                    Its properties are set when a note gets the label. When it loses the label, they go back to your defaults for new notes.
                     """)
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -153,4 +153,7 @@ extension Preferences {
     }
 
     func label(_ id: String?) -> NoteLabel? { labels.first { $0.id == id } }
+
+    /// What a note goes back to when it loses its label.
+    var noteDefaults: NoteTraits { NoteTraits(position: newNotePosition, color: newNoteColor) }
 }
