@@ -161,11 +161,13 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
 
     /// At a frame, or where it is now, but always where it can be reached.
     func place(at frame: CGRect?, on screens: [CGRect]) {
-        let whole = FramePlacement.visible(frame ?? wholeFrame, screens: screens)
+        let whole = FramePlacement.visible(frame ?? wholeFrame, screens: screens), old = panel.frame
         wholeHeight = whole.height
         panel.setFrame(content.isFolded ? FramePlacement.folded(whole) : whole, display: true)
         enlargedForNow = nil
         if isRinging { enlargeForFirstLine() }
+        // Not dragged by the user, but it may be on another desktop now.
+        if panel.frame.minX != old.minX || panel.frame.maxY != old.maxY { askForHome() }
     }
 
     // MARK: Actions

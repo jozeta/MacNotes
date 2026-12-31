@@ -167,9 +167,7 @@ extension NoteWindowController {
                 setVisible(false)
             }
             setVisible(true)
-            // The user may drag it before anything else changes, and macOS does not know at once where a new window is.
-            guard staysOnDesktop, !isAtHome else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + Desktops.answerTime) { [weak self] in self?.noticeHome() }
+            if staysOnDesktop, !isAtHome { askForHome() }
         case .onOtherDesktop:
             // It was here for a moment, or has just been given another desktop.
             // Between two desktops, while it is dragged, macOS names none.
@@ -186,6 +184,12 @@ extension NoteWindowController {
         // By the user, unless macOS is moving windows because a display comes or goes.
         if controller.places.isSettled(id) { belong(to: place) }
         return true
+    }
+
+    /// The user may drag it before anything else changes, and macOS does not know at once where a new window is.
+    func askForHome() {
+        isAtHome = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + Desktops.answerTime) { [weak self] in self?.noticeHome() }
     }
 
     private func noticeHome() {

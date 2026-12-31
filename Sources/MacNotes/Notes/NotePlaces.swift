@@ -101,16 +101,22 @@ final class NotePlaces {
             pendingMoves = [:]
             step += 1
             change = step
-            later { [weak self, step] in
-                guard self?.change == step else { return }
-                self?.change = nil
-                self?.onSettled?()
-            }
+            settle(step)
         }
         start()
         isPlacing = true
         place()
         isPlacing = false
+    }
+
+    private func settle(_ step: Int) {
+        later { [weak self] in
+            guard let self, change == step else { return }
+            // A note that is dragged at this moment must not be taken away.
+            if isMouseDown() { return settle(step) }
+            change = nil
+            onSettled?()
+        }
     }
 
     /// The display that most of a note is on.

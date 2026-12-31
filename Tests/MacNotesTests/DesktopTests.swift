@@ -219,6 +219,44 @@ extension DesktopTests {
         XCTAssertEqual(saved(note).desktop, "two")
     }
 
+    /// The display was gone so briefly that macOS did not tell, or the Dock now covers the note.
+    func testANoteThatTheAppPutElsewhereWasNotDragged() throws {
+        var displays = [screen]
+        controller.places.displays = { displays }
+        controller.places.screens = { [screen] in [screen] }
+        controller.places.start()
+        let note = try noteAtHome(), frame = try XCTUnwrap(saved(note).frame)
+        controller.places.moved(note.id, from: nil, to: frame, byUser: true)
+        displays = []
+        note.panel.setFrame(frame.offsetBy(dx: 300, dy: 0), display: false)
+        displays = [screen]
+        controller.screensChanged()
+        XCTAssertEqual(note.panel.frame.origin, frame.origin)
+        places[ObjectIdentifier(note.panel)] = "two"
+        controller.changed()
+        XCTAssertEqual(saved(note).desktop, "one")
+    }
+
+    func testTheWaitDoesNotEndDuringADrag() throws {
+        var displays = [screen], waiting: [@MainActor () -> Void] = [], isDown = true
+        controller.places.displays = { displays }
+        controller.places.later = { waiting.append($0) }
+        controller.places.isMouseDown = { isDown }
+        controller.places.start()
+        let note = try noteAtHome()
+        displays.append(screen.offsetBy(dx: 1440, dy: 0))
+        controller.screensChanged()
+        places[ObjectIdentifier(note.panel)] = nil
+        current = "two"
+        waiting.removeFirst()()
+        XCTAssertTrue(isShown(note), "it is under the mouse")
+        XCTAssertFalse(controller.places.isSettled(note.id))
+        isDown = false
+        XCTAssertEqual(waiting.count, 1)
+        waiting.removeFirst()()
+        XCTAssertTrue(controller.places.isSettled(note.id))
+    }
+
     func testADragAfterTheDockWasResizedCounts() throws {
         var area = screen
         controller.places.displays = { [screen] in [screen] }
