@@ -33,6 +33,8 @@ public struct NoteTraits: Codable, Hashable, Sendable {
 struct LabelChange: Codable, Hashable, Sendable {
     var set = NoteTraits()
     var alarm: Date?
+    /// Always empty. 0.4.0 cannot read the library without it.
+    private(set) var before = NoteTraits()
 }
 
 extension Note {
@@ -54,12 +56,15 @@ extension Note {
     /// Gives the note a label with its properties. What the label before it has set goes back to the defaults, except what was
     /// changed since. `old` is that label as it is now, for a note that got it before it had properties.
     public mutating func setLabel(_ label: NoteLabel?, replacing old: NoteLabel? = nil, defaults: NoteTraits, now: Date) {
-        if labelChange == nil, let old { labelChange = LabelChange(set: old.traits) }
-        takeBackLabelProperties(defaults: defaults)
+        // The same label again does not postpone its alarm.
+        let alarmToKeep = label?.id == self.label ? labelChange?.alarm : nil
+        if alarmToKeep != nil { labelChange?.alarm = nil }
+        takeBackLabelProperties(of: old, defaults: defaults)
+        labelChange = nil
         self.label = label?.id
         guard let label else { return }
         let set = label.traits
-        var change = LabelChange(set: set)
+        var change = LabelChange(set: set, alarm: alarmToKeep)
         if let position = set.position, position != chosenPosition { place(position) }
         if let color = set.color { self.color = color }
         if let group = set.group { self.group = group }
@@ -72,10 +77,10 @@ extension Note {
         labelChange = change == LabelChange() ? nil : change
     }
 
-    /// Also when its label was deleted. The note still knows which one it was, in case it is restored.
-    public mutating func takeBackLabelProperties(defaults: NoteTraits) {
-        guard let change = labelChange else { return }
-        labelChange = nil
+    /// Only once, also when its label was deleted. The note still knows which one it was, in case it is restored.
+    public mutating func takeBackLabelProperties(of label: NoteLabel?, defaults: NoteTraits) {
+        let change = labelChange ?? LabelChange(set: label?.traits ?? NoteTraits())
+        labelChange = LabelChange()
         let set = change.set
         // Only the user puts a note behind its app, so that stays.
         let isBehindApp = app != nil && position == .desktop

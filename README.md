@@ -143,7 +143,8 @@ Open them from the menu bar icon → **Settings…**
 - **Let a label do more:** in **Settings → Labels**, click the sliders next to a label. You can let it put a note on top, give it a
   colour, group or alarm, pin it, or fold it. This happens when a note gets the label. When the label is changed or removed,
   what it set goes back to your defaults: the position and colour of new notes from the settings, no group, and not pinned or folded.
-  Its alarm goes too. What you changed yourself since stays.
+  Its alarm goes too. What you changed yourself since stays, unless it is the same as
+  what the label sets.
 - **Set an alarm:** **⋯ → Label → Set Alarm**. The ribbon shows the time. When it rings, the ribbon turns red and the note
   comes to the front with a sound until you click **Dismiss**, or **Snooze** for ten minutes. Once it is set, the same menu lets it repeat every day, Monday to Friday, or every week. An alarm that was
   due while MacNotes was closed rings the next time it starts.

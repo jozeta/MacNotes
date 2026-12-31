@@ -19,13 +19,13 @@ final class Preferences {
     var newNoteColor: RGB { didSet { save(newNoteColor, "newNoteColor") } }
     var labels: [NoteLabel] {
         didSet {
-            let ids = Set(labels.map(\.id)), deleted = deletedLabels.union(oldValue.map(\.id)).subtracting(ids)
+            let deleted = Self.without(labels, in: deletedLabels + oldValue)
             if deleted != deletedLabels { deletedLabels = deleted }
             save(labels, "labels")
         }
     }
-    /// Ids. A label can also be missing because the settings could not be read, or are those of another Mac.
-    private(set) var deletedLabels: Set<String> { didSet { write(deletedLabels, "deletedLabels") } }
+    /// As they were. A label can also be missing because the settings could not be read, or are those of another Mac.
+    private(set) var deletedLabels: [NoteLabel] { didSet { write(deletedLabels, "deletedLabels") } }
     /// Only this group and the notes without one are shown; nil shows all.
     var shownGroup: NoteGroup? { didSet { save(shownGroup?.rawValue, "shownGroup") } }
     var newNotePosition: PositionMode { didSet { save(newNotePosition, "newNotePosition") } }
@@ -48,14 +48,18 @@ final class Preferences {
         newNoteColor = load("newNoteColor") ?? .yellow
         let known = NoteLabel.valid(load("labels") ?? NoteLabel.standard)
         labels = known
-        let deleted: Set<String> = load("deletedLabels") ?? []
+        let deleted: [NoteLabel] = load("deletedLabels") ?? []
         // An earlier version may have restored some of them.
-        deletedLabels = deleted.subtracting(known.map(\.id))
+        deletedLabels = Self.without(known, in: deleted)
         let group: String? = load("shownGroup")
         shownGroup = group.flatMap(NoteGroup.init)
         newNotePosition = load("newNotePosition") ?? .desktop
         let stored: [String: Shortcut]? = load("shortcuts")
         shortcuts = stored.flatMap(Self.valid) ?? ShortcutAction.defaults
+    }
+
+    private static func without(_ labels: [NoteLabel], in all: [NoteLabel]) -> [NoteLabel] {
+        all.filter { label in !labels.contains { $0.id == label.id } }
     }
 
     private static func valid(_ stored: [String: Shortcut]) -> [ShortcutAction: Shortcut]? {

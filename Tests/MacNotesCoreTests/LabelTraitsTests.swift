@@ -108,6 +108,32 @@ final class LabelTraitsTests: XCTestCase {
         XCTAssertEqual(note.color, defaults.color)
     }
 
+    func testChoosingTheSameLabelAgainDoesNotPostponeItsAlarm() {
+        var note = note()
+        note.setLabel(full, defaults: defaults, now: now)
+        note.setLabel(full, defaults: defaults, now: now + 3000)
+        XCTAssertEqual(note.alarm, now + 3600)
+        note.setLabel(nil, defaults: defaults, now: now + 3000)
+        XCTAssertNil(note.alarm)
+    }
+
+    func testAnAlarmTheUserSetsAtTheTimeOfTheLabelStays() {
+        var note = note()
+        note.setLabel(full, defaults: defaults, now: now)
+        note.setAlarm(nil)
+        note.setAlarm(now + 3600)
+        note.setLabel(nil, defaults: defaults, now: now)
+        XCTAssertEqual(note.alarm, now + 3600)
+    }
+
+    /// Without it 0.4.0 could not read any note.
+    func testWhatIsSavedCanBeReadByTheVersionBefore() throws {
+        struct Earlier: Decodable { let set, before: NoteTraits }
+        var note = note()
+        note.setLabel(full, defaults: defaults, now: now)
+        XCTAssertEqual(try JSONDecoder().decode(Earlier.self, from: JSONEncoder().encode(note.labelChange)).set, full.traits)
+    }
+
     func testAnAlarmThatIsSetStays() {
         var note = note()
         note.setAlarm(now + 60)

@@ -157,9 +157,11 @@ final class NoteFeaturesTests: XCTestCase {
         controller.focusChanged(to: nil)
         XCTAssertFalse(isVisible(work))
     }
+}
 
-    // MARK: Ribbon
+// MARK: Labels
 
+extension NoteFeaturesTests {
     func testTheRibbonShowsLabelAndAlarm() throws {
         let note = try note()
         XCTAssertNil(note.content.ribbon)
@@ -236,6 +238,20 @@ final class NoteFeaturesTests: XCTestCase {
         controller.preferences.labels[0].traits.position = .onTop
         note.setLabel(item)
         XCTAssertEqual(saved(note).position, .desktop)
+    }
+
+    func testThatIsAlsoSoWhenTheLabelIsDeletedButOnlyOnce() throws {
+        let labels = controller.preferences.labels
+        defer { controller.preferences.labels = labels }
+        let note = try note()
+        controller.change(note.id) { ($0.label, $0.position) = (labels[0].id, .onTop) }
+        controller.preferences.labels[0].traits.position = .onTop
+        controller.preferences.labels.removeFirst()
+        controller.takeBackDeletedLabels()
+        XCTAssertEqual(saved(note).position, .desktop)
+        controller.change(note.id) { $0.position = .onTop }
+        controller.takeBackDeletedLabels()
+        XCTAssertEqual(saved(note).position, .onTop, "chosen by the user since")
     }
 
     /// As when the settings could not be read, or are those of another Mac.

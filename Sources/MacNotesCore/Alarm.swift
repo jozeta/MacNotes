@@ -73,6 +73,8 @@ extension Note {
         let parts = date.map { calendar.dateComponents([.weekday, .hour, .minute], from: $0) }
         alarmMinutes = parts.map { (($0.weekday ?? 1) - 1) * 1440 + ($0.hour ?? 0) * 60 + ($0.minute ?? 0) }
         snoozedUntil = nil
+        // It is no longer the one of the label.
+        labelChange?.alarm = nil
         if date == nil { alarmRepeat = nil }
     }
 

@@ -58,10 +58,10 @@ final class PreferencesTests: XCTestCase {
         preferences.onChange = { changes += 1 }
         preferences.labels.removeAll { $0.id == "urgent" || $0.id == "done" }
         XCTAssertEqual(changes, 1)
-        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels, ["urgent", "done"])
+        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels.map(\.id), ["urgent", "done"])
         // As an earlier version does, which does not know about deleted ones.
         defaults.set(try JSONEncoder().encode([NoteLabel.standard[0]]), forKey: "labels")
-        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels, ["done"])
+        XCTAssertEqual(Preferences(defaults: defaults).deletedLabels.map(\.id), ["done"])
     }
 
     func testLabelsAreKeptAndCanBeRestored() {

@@ -72,8 +72,10 @@ extension AppController {
     /// Notes with a label that was deleted go back to the defaults. Not only at that moment: a note may not have been
     /// readable then.
     func takeBackDeletedLabels() {
-        for note in store.notes where note.label.map(preferences.deletedLabels.contains) == true {
-            store.update(note.id) { $0.takeBackLabelProperties(defaults: preferences.noteDefaults) }
+        for label in preferences.deletedLabels {
+            for note in store.notes where note.label == label.id {
+                store.update(note.id) { $0.takeBackLabelProperties(of: label, defaults: preferences.noteDefaults) }
+            }
         }
     }
 

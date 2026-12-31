@@ -19,7 +19,7 @@ struct LabelSettings: View {
             } footer: {
                 Text("""
                     Choose a note’s label under Label in its ⋯ menu. A new name or colour changes all notes with that label. \
-                    Its properties are set when a note gets the label. When it loses the label, they go back to your defaults for new notes.
+                    Its properties are set when a note gets the label, and go back to your defaults when it loses it.
                     """)
                     .font(.callout).foregroundStyle(.secondary)
             }
