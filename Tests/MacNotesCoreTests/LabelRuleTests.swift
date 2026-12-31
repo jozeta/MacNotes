@@ -137,6 +137,27 @@ final class LabelRuleTests: XCTestCase {
         }
     }
 
+    func testANoteThatFollowsAnotherAppSinceIsNotPutBehindIt() {
+        done.traits = NoteTraits(position: .onTop)
+        var note = note("- [ ] a")
+        note.follow(FollowedApp(bundleID: "com.apple.Safari", name: "Safari"))
+        (note.position, note.isOnTopForApp) = (.desktop, false)
+        write("- [x] a", in: &note)
+        note.follow(FollowedApp(bundleID: "com.apple.mail", name: "Mail"))
+        write("- [ ] a", in: &note)
+        XCTAssertEqual(note.position, .onTop)
+        XCTAssertTrue(note.isOnTopForApp)
+    }
+
+    func testABoxClearedInAnotherAppMakesTheNoteUnfinished() {
+        urgent.trigger = .alarmRings
+        var note = note("- [ ] a")
+        write("- [x] a", in: &note)
+        note.text = "- [ ] a" // read at start
+        note.alarmRang(labels: labels, defaults: defaults, now: now)
+        XCTAssertEqual(note.label, "urgent")
+    }
+
     func testTheAlarmStillBelongsToTheOldLabel() {
         var waiting = NoteLabel(id: "waiting", name: "Waiting", color: .yellow)
         waiting.alarm = .in15Minutes
