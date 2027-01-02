@@ -249,12 +249,13 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     /// Shows notes whose alarm is due, and waits for the next one.
     @objc private func checkAlarms() {
-        let due = Set(store.dueAlarms)
+        // One time for all of it, so that no alarm falls between two.
+        let now = Date.now, due = Set(store.dueAlarms(at: now))
         due.forEach(store.show)
-        let new = due.filter { (ringing[$0] ?? .distantPast) <= .now }
+        let new = due.filter { (ringing[$0] ?? .distantPast) <= now }
         // Not one that rang already when all notes were hidden.
         visibility.hiddenForNow.subtract(new)
-        ringing = Dictionary(uniqueKeysWithValues: due.map { ($0, store.nextRepeat(of: $0) ?? .distantFuture) })
+        ringing = Dictionary(uniqueKeysWithValues: due.map { ($0, store.nextRepeat(of: $0, after: now) ?? .distantFuture) })
         new.forEach(giveRingingLabel)
         updateWindows()
         if due.isEmpty {
@@ -269,12 +270,12 @@ final class AppController: NSObject, NSApplicationDelegate {
             RunLoop.main.add(timer, forMode: .common)
             soundTimer = timer
         }
-        setAlarmTimer()
+        setAlarmTimer(after: now)
     }
 
-    func setAlarmTimer() {
+    func setAlarmTimer(after now: Date) {
         alarmTimer?.invalidate()
-        alarmTimer = ([store.nextAlarm].compactMap { $0 } + ringing.values.filter { $0 < .distantFuture }).min().map { date in
+        alarmTimer = ([store.nextAlarm(after: now)].compactMap { $0 } + ringing.values.filter { $0 < .distantFuture }).min().map { date in
             let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkAlarms() }
             }
@@ -334,6 +335,7 @@ extension AppController {
     /// Temporary: the notes still count as on screen.
     @objc func toggleAllNotes(_ sender: Any?) {
         visibility.hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
+        if allNotesAreHidden { endSound() } // the button for that is hidden too
         updateWindows()
     }
 

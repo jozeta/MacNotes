@@ -135,9 +135,9 @@ extension NoteStore {
     }
 
     /// When the alarm rings again after the one that rings now, also if nobody dismisses that.
-    public func nextRepeat(of id: String) -> Date? {
+    public func nextRepeat(of id: String, after now: Date) -> Date? {
         guard var note = notes.first(where: { $0.id == id }), note.alarmRepeat != nil else { return nil }
-        note.setNextRepeat(after: currentDate)
+        note.setNextRepeat(after: now)
         return note.alarm
     }
 
@@ -150,10 +150,14 @@ extension NoteStore {
     }
 
     /// Notes whose alarm is ringing: the time has come, and nobody has dismissed it. Notes in the trash never ring.
-    public var dueAlarms: [String] { alarms.filter { $0.date <= currentDate }.map(\.id) }
+    public var dueAlarms: [String] { dueAlarms(at: currentDate) }
+
+    public func dueAlarms(at now: Date) -> [String] { alarms.filter { $0.date <= now }.map(\.id) }
 
     /// When the next alarm rings, apart from those that already do.
-    public var nextAlarm: Date? { alarms.map(\.date).filter { $0 > currentDate }.min() }
+    public var nextAlarm: Date? { nextAlarm(after: currentDate) }
+
+    public func nextAlarm(after now: Date) -> Date? { alarms.map(\.date).filter { $0 > now }.min() }
 
     private var alarms: [(id: String, date: Date)] {
         notes.compactMap { note in

@@ -90,7 +90,9 @@ final class HideAllTests: XCTestCase {
             $0.setRepeat(.daily, now: .now)
         }
         controller.changed()
+        XCTAssertNotNil(controller.soundTimer)
         controller.toggleAllNotes(nil)
+        XCTAssertNil(controller.soundTimer, "its button is hidden too")
         controller.changed()
         XCTAssertEqual(visible(), [])
         XCTAssertEqual(controller.store.dueAlarms, [ids[0]], "it still rings when all notes are shown again")
@@ -98,7 +100,7 @@ final class HideAllTests: XCTestCase {
         XCTAssertEqual(next.timeIntervalSinceNow, 86400, accuracy: 3700)
         // As if that time comes now.
         controller.ringing[ids[0]] = .now + 0.3
-        controller.setAlarmTimer()
+        controller.setAlarmTimer(after: .now)
         for _ in 0..<50 where visible().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(visible(), [ids[0]])
         XCTAssertGreaterThan(controller.ringing[ids[0]] ?? .distantPast, .now + 60)

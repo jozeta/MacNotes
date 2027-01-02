@@ -8,6 +8,9 @@ extension LibraryFile.Entry {
 
     fileprivate var isTrashed: Bool { if case .trashed = state { true } else { false } }
 
+    /// MacNotes did not exist before, so a clock that says so is wrong, such as after an empty battery.
+    private static let firstDay = Date(timeIntervalSince1970: 1_796_083_200) // 1 December 2026
+
     private static let longestWait: TimeInterval = 30 * 86400
 
     /// As it is kept while the file is gone. nil if it is not worth it, or after a month.
@@ -15,9 +18,8 @@ extension LibraryFile.Entry {
         // One of the trash would be deleted again, although someone has put the file back.
         if isTrashed { return nil }
         var entry = self
-        // A clock that is behind for a while must not make it too old: the file was there when it was last changed, and a day that is
-        // known stays.
-        let since = missingSince ?? max(now, modified ?? now)
+        // While the clock is wrong, a day that is known stays, and another one is found out later: a day in the future counts as today.
+        let since = now < Self.firstDay ? missingSince ?? .distantFuture : min(missingSince ?? now, now)
         entry.missingSince = since
         return isFromElsewhere != true && now.timeIntervalSince(since) < Self.longestWait ? entry : nil
     }
@@ -35,8 +37,9 @@ extension NoteStore {
         let most = max(0, min(limits.missing, limits.files - notes.count - unreadable.count))
         // Otherwise the days would start again each time, and the name would still count as the note's own. But if settings would be lost,
         // not before something else changes: the files can still be on their way.
-        let isFirst = unreadableEntries.contains { entries[$0.id]?.missingSince == nil }, losesSettings = gone.contains(where: \.isTrashed)
-        if isFirst, !losesSettings, unreadableEntries.count <= most { libraryIsUnsaved = true }
+        let isNew = unreadableEntries.contains { $0.missingSince != entries[$0.id]?.missingSince }
+        // One of the trash must be forgotten at once: when its file is put back later, it would be deleted.
+        if gone.contains(where: \.isTrashed) || (isNew && unreadableEntries.count <= most) { libraryIsUnsaved = true }
         unreadableEntries = unreadable + unreadableEntries.sorted { Self.isMissedLater($0, $1) }.prefix(most)
     }
 

@@ -211,14 +211,44 @@ final class MissingFileTests: XCTestCase {
 
     func testAClockThatIsBehindForAWhileDoesNotForgetMissingNotes() throws {
         for isKnown in [true, false] {
-            let fixture = StoreFixture(self), ids = try saved(["a"], fixture), today = fixture.now
+            let fixture = StoreFixture(self), ids = try saved(["a"], fixture), lastChange = fixture.now
             try FileManager.default.removeItem(at: fixture.file(ids[0]))
+            fixture.now += 100 * day
             if isKnown { try fixture.loadedStore().flush() }
             fixture.now = Date(timeIntervalSinceReferenceDate: 0)
             save(try fixture.loadedStore())
-            fixture.now = today + day
+            fixture.now = lastChange + 120 * day
+            save(try fixture.loadedStore())
             XCTAssertEqual(try fixture.loadedStore().unreadableEntries.map(\.id), [ids[0]], "known: \(isKnown)")
+            fixture.now += 31 * day
+            XCTAssertEqual(try fixture.loadedStore().unreadableEntries.count, 0)
         }
+    }
+
+    func testADayInTheFutureCountsAsToday() throws {
+        let fixture = StoreFixture(self), ids = try saved(["a"], fixture), today = fixture.now
+        try FileManager.default.removeItem(at: fixture.file(ids[0]))
+        fixture.now += 1000 * day
+        try fixture.loadedStore().flush()
+        fixture.now = today
+        try fixture.loadedStore().flush()
+        fixture.now += 31 * day
+        XCTAssertEqual(try fixture.loadedStore().unreadableEntries.count, 0)
+    }
+
+    func testAFileOfTheTrashThatIsPutBackMuchLaterIsNotDeleted() throws {
+        let fixture = StoreFixture(self), ids = try saved(["a"], fixture), store = try fixture.loadedStore()
+        store.trash(ids[0])
+        store.flush()
+        let away = fixture.folder.appending(path: "away.md")
+        try FileManager.default.moveItem(at: fixture.file(ids[0]), to: away)
+        try fixture.loadedStore().flush()
+        try FileManager.default.moveItem(at: away, to: fixture.file(ids[0]))
+        fixture.now += 40 * day
+        let again = try fixture.loadedStore()
+        again.purgeTrash(olderThanDays: 30)
+        XCTAssertEqual(again.notes.map(\.state), [.hidden])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.file(ids[0]).path))
     }
 
     /// The files can still be on their way, in a folder that is synced.
@@ -229,11 +259,5 @@ final class MissingFileTests: XCTestCase {
         small.limits.missing = 2
         try small.load()
         XCTAssertFalse(small.hasUnsavedChanges)
-
-        let other = StoreFixture(self), kept = try saved(["a", "b"], other), store = try other.loadedStore()
-        store.trash(kept[1])
-        store.flush()
-        for id in kept { try FileManager.default.removeItem(at: other.file(id)) }
-        XCTAssertFalse(try other.loadedStore().hasUnsavedChanges)
     }
 }
