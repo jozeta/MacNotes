@@ -30,6 +30,22 @@ final class LibraryFocusTests: ExtrasTestCase {
         return try XCTUnwrap(lists.min { $0.convert(NSPoint.zero, to: nil).x < $1.convert(NSPoint.zero, to: nil).x })
     }
 
+    func testSearchingAgainGoesBackToTheSearchField() async throws {
+        let (model, window) = try await library()
+        model.startSearching()
+        try await settle(window)
+        XCTAssertTrue(window.firstResponder is NSText, "\(String(describing: window.firstResponder))")
+        model.query = "note 1"
+        window.makeFirstResponder(try sidebar(of: window))
+        try await settle(window)
+        XCTAssertFalse(window.firstResponder is NSText)
+        model.startSearching()
+        try await settle(window)
+        XCTAssertTrue(window.firstResponder is NSText, "\(String(describing: window.firstResponder))")
+        XCTAssertEqual(model.query, "note 1")
+        XCTAssertTrue(model.isSearching)
+    }
+
     func testTheNotesGetTheKeyboardOnlyWhenTheLibraryOpens() async throws {
         for first in [NoteStore.Filter.all, .tasks, .trash] {
             let (model, window) = try await library(first)

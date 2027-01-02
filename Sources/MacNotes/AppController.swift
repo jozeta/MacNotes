@@ -164,7 +164,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     @objc func searchNotes(_ sender: Any?) {
         showLibrary(sender)
-        library.isSearching = true
+        library.startSearching()
     }
 
     /// A click on the Dock icon.

@@ -52,6 +52,14 @@ final class LibraryModel {
 
     var notes: [Note] { store.notes(in: filter, matching: query, where: condition) }
 
+    /// Puts the cursor in the search field. It stays on when the user clicks elsewhere, and turning on what is on does nothing.
+    func startSearching() {
+        guard isSearching else { return isSearching = true }
+        isSearching = false
+        // Once the window has noticed.
+        DispatchQueue.main.async { self.isSearching = true }
+    }
+
     // MARK: Selection
 
     func selectFirst() { selection = notes.first?.id }
