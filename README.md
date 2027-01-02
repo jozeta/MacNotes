@@ -43,7 +43,7 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 - **Effects for your notes:** choose how see-through the paper of Mac and Glass is, whether what is behind it is blurred, and how much
   Glass, Realistic and Slate shine
 - **Discreet notes:** let all notes fade when you are not using them, now also Extra Strong
-- **No late change of look:** without the blur, notes look the same at once when you change desktops
+- **Changing desktops:** if notes look solid for a moment, turn off the blur
 - **Notes keep their settings** when a file is renamed while MacNotes is closed, and for 30 days when it is missing
 - **Writing:** formatting a selection that is bold in part, images beside ⌥⌫, and characters that are still being composed when you quit
 - **Alarms** follow you to another time zone, and **⌘F** in the library always goes to the search field

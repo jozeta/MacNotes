@@ -8,7 +8,7 @@ All notable changes to MacNotes are listed here, newest first.
 
 - New effects in Settings → Note Style: how see-through the paper of Mac and Glass is, whether what is behind it is blurred, and how much
   Glass, Realistic and Slate shine.
-- Without the blur, notes no longer look solid for a moment when you change desktops. macOS draws the blur, and is late with it then.
+- If notes look solid for a moment when you change desktops, turn off the blur: macOS draws it, and seems to be late with it then.
 - "Make all notes transparent" is now "Fade all notes that are not in use", and "Transparent" in the ⋯ menu is "Fade When Not in Use".
   They work as before, and there is a new strength, Extra Strong.
 - The General and Note Style settings and Markdown Help scroll, so that they fit on a small screen.
@@ -23,7 +23,7 @@ All notable changes to MacNotes are listed here, newest first.
   Searching finds words that are only partly bold or italic, such as "fresh milk" in "**fresh** milk".
 - Alarms: a repeating one keeps its time of day in another time zone, rings once in the night when the clocks are set back, and does not
   start in the weekend when it repeats Monday to Friday.
-- Hide All also keeps a note hidden that is ringing, until it rings again.
+- Hide All also keeps a note hidden that is ringing, until it rings again. An alarm that repeats is set for its next time.
 - Tidy Up includes notes that are mostly off the screen, and can be chosen again when there are new notes.
 - Fit to Text while an alarm rings no longer leaves the note too high.
 - Undo takes back a tick in a locked note.
