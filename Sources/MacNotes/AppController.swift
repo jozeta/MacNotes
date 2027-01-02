@@ -249,8 +249,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func checkAlarms() {
         let due = Set(store.dueAlarms)
         due.forEach(store.show)
-        visibility.hiddenForNow.subtract(due)
         let new = due.subtracting(ringing)
+        // Not one that rang already when all notes were hidden.
+        visibility.hiddenForNow.subtract(new)
         ringing = due
         new.forEach(giveRingingLabel)
         updateWindows()

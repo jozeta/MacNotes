@@ -70,4 +70,17 @@ final class HideAllTests: XCTestCase {
         controller.changed()
         XCTAssertFalse(controller.allNotesAreHidden)
     }
+
+    func testARingingNoteStaysHiddenUntilItRingsAgain() {
+        controller.store.setAlarm(.now - 1, for: ids[0])
+        controller.changed()
+        controller.toggleAllNotes(nil)
+        controller.changed()
+        XCTAssertEqual(visible(), [], "a change must not show it")
+        controller.store.snoozeAlarm(ids[0])
+        controller.changed()
+        controller.store.update(ids[0]) { $0.snoozedUntil = .now - 1 }
+        controller.changed()
+        XCTAssertEqual(visible(), [ids[0]])
+    }
 }
