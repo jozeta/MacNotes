@@ -2,10 +2,12 @@
 # Builds MacNotes and installs it in /Applications, or in the folder given as argument. Your notes are kept: they are
 # in ~/Library/Application Support/MacNotes, not in the app.
 set -euo pipefail
+FOLDER="${1:-/Applications}"
+# Seen from where this was started, before the next line goes elsewhere.
+if [[ "$FOLDER" != /* ]]; then FOLDER="$PWD/$FOLDER"; fi
 cd "$(dirname "$0")"
 
 BUNDLE_ID="local.macnotes"
-FOLDER="${1:-/Applications}"
 TARGET="$FOLDER/MacNotes.app"
 BUILT="$PWD/.build/install/MacNotes.app"
 
