@@ -133,6 +133,54 @@ final class MarkdownEditingTests: XCTestCase {
         XCTAssertEqual(wrap("|**word**|", "**"), "|word|")
     }
 
+    /// The same command again takes the style away from all of it.
+    func testAStyleThatOnlyAPartHasGoesAroundAllOfIt() {
+        for (before, symbol, after, again) in [
+            ("|**a**\nb|", "**", "|**a**\n**b|**", "|a\nb|"),
+            ("|a\n**b**|", "**", "**|a**\n**b**|", "|a\nb|"),
+            ("|Hello **world** you|", "**", "**|Hello world you|**", "|Hello world you|"),
+            ("Hello **wo|rld** you|", "**", "Hello **|world you|**", "Hello |world you|"),
+            ("|a *b* c|", "*", "*|a b c|*", "|a b c|"),
+            ("|a _b_ c|", "*", "*|a b c|*", "|a b c|"),
+            ("|*a* b *c*|", "*", "*|a b c|*", "|a b c|"),
+            ("|**a** b **c**|", "**", "**|a b c|**", "|a b c|"),
+            ("|~~a~~\nb|", "~~", "|~~a~~\n~~b|~~", "|a\nb|"),
+            ("|a `b` c|", "`", "`|a b c|`", "|a b c|"),
+            ("|==a== b|", "==", "==|a b|==", "|a b|"),
+            ("**a**|b|", "**", "**|ab|**", "|ab|"),
+            ("|*a* b|", "**", "**|*a* b|**", "|*a* b|"),
+            ("|**a** b|", "*", "*|**a** b|*", "|**a** b|"),
+            ("|- **a**\n- [ ] b 😀\n\nc|", "**", "- |**a**\n- [ ] **b 😀**\n\n**c|**", "- |a\n- [ ] b 😀\n\nc|"),
+        ] {
+            XCTAssertEqual(wrap(before, symbol), after, before)
+            XCTAssertEqual(wrap(after, symbol), again, after)
+        }
+    }
+
+    func testAStyleIsTakenFromAllThatTheSelectionTouches() {
+        XCTAssertEqual(wrap("**one |two| three**", "**"), "one |two| three")
+        XCTAssertEqual(wrap("**|one** and **two|**", "**"), "**|one and two|**")
+        XCTAssertEqual(wrap("|**a** *b*|", "*"), "*|**a** b|*")
+        XCTAssertEqual(wrap("|__a__|", "**"), "|a|")
+        XCTAssertEqual(wrap("|***a* b**|", "**"), "|*a* b|")
+        XCTAssertEqual(wrap("|***a* b**|", "*"), "*|**a b**|*")
+        XCTAssertEqual(wrap("[|**a**|](https://e.org)", "**"), "[|a|](https://e.org)")
+    }
+
+    func testSymbolsThatAreNoStyleStay() {
+        XCTAssertEqual(wrap("|2 * 3|", "**"), "**|2 * 3|**")
+        XCTAssertEqual(wrap("|a*b|", "*"), "*|a*b|*")
+        XCTAssertEqual(wrap("*|a*b|*", "*"), "|a*b|")
+    }
+
+    func testStylingALongTextIsQuick() {
+        let start = Date()
+        for text in [String(repeating: "- **a** b\n", count: 20_000), String(repeating: "**a** b ", count: 20_000)] {
+            _ = MarkdownEditing.toggleWrap(in: text, selection: NSRange(location: 0, length: text.utf16.count), with: "**")
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3 * Double(slowness))
+    }
+
     func testALinkStaysOnItsLine() {
         func link(_ marked: String) -> String? {
             let (text, selection) = parse(marked)

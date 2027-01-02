@@ -48,35 +48,6 @@ public enum MarkdownEditing {
             range: selection, replacement: start, selection: NSRange(location: selection.location + (start as NSString).length, length: 0))
     }
 
-    /// Puts `symbol` around the selection, or takes it away if it is there. Several lines are wrapped one by one,
-    /// because no style crosses a line break.
-    public static func toggleWrap(in text: String, selection: NSRange, with symbol: String) -> TextEdit {
-        let string = text as NSString
-        let length = (symbol as NSString).length
-        var parts = wrappableParts(of: string, in: selection)
-        if parts.isEmpty { parts = [selection.length == 0 ? selection : NSRange(location: selection.location, length: 0)] }
-        let first = parts[0], last = parts[parts.count - 1]
-        let whole = NSRange(location: first.location, length: NSMaxRange(last) - first.location)
-
-        if parts.count == 1, isWrapped(string, inside: first, by: symbol) {
-            return TextEdit(
-                range: NSRange(location: first.location - length, length: first.length + 2 * length),
-                replacement: string.substring(with: first), selection: NSRange(location: first.location - length, length: first.length))
-        }
-
-        let bare = parts.map { NSRange(location: $0.location + length, length: $0.length - 2 * length) }
-        let unwrap = bare.allSatisfy { $0.length > 0 && isWrapped(string, inside: $0, by: symbol) }
-        let result = NSMutableString(string: string.substring(with: whole))
-        for (part, inner) in zip(parts, bare).reversed() {
-            let replacement = unwrap ? string.substring(with: inner) : symbol + string.substring(with: part) + symbol
-            result.replaceCharacters(in: NSRange(location: part.location - whole.location, length: part.length), with: replacement)
-        }
-        let outer = unwrap ? 0 : length
-        return TextEdit(
-            range: whole, replacement: result as String,
-            selection: NSRange(location: whole.location + outer, length: result.length - 2 * outer))
-    }
-
     /// Gives the selected lines a style in place of the one they have, or takes it away if all of them have it.
     public static func toggleLines(in text: String, selection: NSRange, style: LineStyle) -> TextEdit {
         let string = text as NSString
@@ -182,7 +153,7 @@ public enum MarkdownEditing {
     }
 
     /// The selected text on each line, without list markers and surrounding spaces.
-    private static func wrappableParts(of string: NSString, in selection: NSRange) -> [NSRange] {
+    static func wrappableParts(of string: NSString, in selection: NSRange) -> [NSRange] {
         var parts: [NSRange] = []
         var position = selection.location
         while position < NSMaxRange(selection) {
@@ -198,21 +169,5 @@ public enum MarkdownEditing {
         return parts
     }
 
-    private static func isBlank(_ unit: unichar) -> Bool { unit == 32 || unit == 9 }
-
-    /// Whether the symbol is directly around the range. `***` counts as both `*` and `**`, but `**` does not count as `*`.
-    /// Symbols at the ends inside the range count too: `**` that is half selected is not italic.
-    private static func isWrapped(_ string: NSString, inside range: NSRange, by symbol: String) -> Bool {
-        let unit = (symbol as NSString).character(at: 0)
-        var before = 0
-        while range.location - before > 0, string.character(at: range.location - before - 1) == unit { before += 1 }
-        var after = 0
-        while NSMaxRange(range) + after < string.length, string.character(at: NSMaxRange(range) + after) == unit { after += 1 }
-        guard min(before, after) >= (symbol as NSString).length else { return false }
-        var start = range.location, end = NSMaxRange(range)
-        while start < end, string.character(at: start) == unit { start += 1 }
-        while end > start, string.character(at: end - 1) == unit { end -= 1 }
-        let count = min(before + start - range.location, after + NSMaxRange(range) - end)
-        return (symbol as NSString).length == 1 ? count % 2 == 1 : count >= 2
-    }
+    static func isBlank(_ unit: unichar) -> Bool { unit == 32 || unit == 9 }
 }
