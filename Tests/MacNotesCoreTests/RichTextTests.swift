@@ -87,6 +87,16 @@ final class RichTextTests: XCTestCase {
         XCTAssertEqual(RichText.lines(html: RichText.html(lines)).map(RichText.markdown), markdown)
     }
 
+    /// ⌃Return and other apps end a line with other characters than Return does.
+    func testEveryKindOfLineBreakEndsALine() {
+        for end in ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"] {
+            let lines = RichText.lines(markdown: "Hello\(end)- item **x**\(end)\(end)b\(end)")
+            XCTAssertEqual(RichText.markdown(lines), "Hello\n- item **x**\n\nb\n", end.debugDescription)
+            XCTAssertTrue(RichText.html(lines).contains("<div>Hello</div><ul><li>item <b>x</b></li></ul>"))
+        }
+        XCTAssertEqual(RichText.markdown(RichText.lines(markdown: "")), "")
+    }
+
     func testHTMLIsEscaped() {
         let html = RichText.html(RichText.lines(markdown: "<img src=x onerror=1> & [a](https://e.org/\"x)"))
         XCTAssertFalse(html.contains("<img"))

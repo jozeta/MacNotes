@@ -179,9 +179,18 @@ public enum RichText {
 
     // MARK: From Markdown
 
+    /// With the line breaks that the parser knows, or a marker in the middle of a line would hide what is before it.
     public static func lines(markdown: String) -> [RichLine] {
-        markdown.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line(String($0)) }
+        let string = markdown as NSString
+        var lines: [RichLine] = [], position = 0, isEnded = true
+        while position < string.length {
+            var next = 0, end = 0
+            string.getLineStart(nil, end: &next, contentsEnd: &end, for: NSRange(location: position, length: 0))
+            lines.append(line(string.substring(with: NSRange(position..<end))))
+            (position, isEnded) = (next, end < next)
+        }
+        // After the last line break there is one more line, which is empty.
+        return isEnded ? lines + [line("")] : lines
     }
 
     /// What the parser found for each character of a line.
