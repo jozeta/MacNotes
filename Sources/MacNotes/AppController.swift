@@ -75,6 +75,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(desktopChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         followOwnWindows()
+        followTimeZone()
         places.start() // again: the displays may have changed while the notes were read
         changed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NotePanel.mayTakeFocus = true }

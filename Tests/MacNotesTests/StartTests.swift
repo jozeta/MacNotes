@@ -63,4 +63,23 @@ final class StartTests: XCTestCase {
         controller.changed()
         XCTAssertNil(controller.soundTimer)
     }
+
+    func testRepeatsFollowTheTimeZoneOfTheMac() throws {
+        try controller.store.load()
+        let zone = NSTimeZone.default
+        defer { NSTimeZone.default = zone }
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Europe/Stockholm"))
+        let id = controller.store.create(text: "a", color: .yellow, position: .desktop).id
+        let time = DateComponents(hour: 9, minute: 0)
+        let alarm = try XCTUnwrap(Calendar.current.nextDate(after: .now, matching: time, matchingPolicy: .nextTime))
+        controller.store.update(id) {
+            $0.setAlarm(alarm)
+            $0.alarmRepeat = .daily
+        }
+        controller.followTimeZone()
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        NotificationCenter.default.post(name: .NSSystemTimeZoneDidChange, object: nil)
+        let moved = try XCTUnwrap(controller.store.notes.first?.alarm)
+        XCTAssertEqual(Calendar.current.dateComponents([.hour, .minute], from: moved), time)
+    }
 }

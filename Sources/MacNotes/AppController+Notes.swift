@@ -166,6 +166,21 @@ extension AppController {
     }
 }
 
+// MARK: Time zone
+
+extension AppController {
+    /// It may also have changed while MacNotes was closed.
+    func followTimeZone() {
+        NotificationCenter.default.addObserver(self, selector: #selector(timeZoneChanged), name: .NSSystemTimeZoneDidChange, object: nil)
+        timeZoneChanged()
+    }
+
+    @objc private func timeZoneChanged() {
+        store.keepAlarmsAtTheirTime()
+        changed()
+    }
+}
+
 // MARK: Tidy up
 
 extension AppController {

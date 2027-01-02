@@ -92,6 +92,18 @@ extension Note {
         setNextRepeat(after: alarm, calendar: calendar)
     }
 
+    /// In another time zone, a repeat rings at the same time of day there. An alarm that rings once stays at its moment.
+    mutating func keepAlarmAtItsTime(now: Date, calendar: Calendar) {
+        guard alarmRepeat != nil, snoozedUntil == nil, let alarm, alarm > now, let minutes = alarmMinutes else { return }
+        let time = DateComponents(hour: minutes / 60 % 24, minute: minutes % 60, weekday: minutes / 1440 + 1)
+        // The same day of the week is at most a day away, so the one in the week around the alarm is meant.
+        guard calendar.dateComponents([.weekday, .hour, .minute], from: alarm) != time,
+              let moved = calendar.nextDate(after: alarm - 3.5 * 86400, matching: time, matchingPolicy: .nextTime) else { return }
+        self.alarm = moved
+        // That time may be over there.
+        if moved <= now { setNextRepeat(after: now, calendar: calendar) }
+    }
+
     /// Ends the alarm if it does not repeat.
     mutating func setNextRepeat(after now: Date, calendar: Calendar = .current) {
         let minutes = alarmMinutes
@@ -117,6 +129,14 @@ extension NoteStore {
     public func dismissAlarm(_ id: String) {
         let now = currentDate
         update(id) { $0.setNextRepeat(after: now) }
+    }
+
+    /// For when the Mac may be in another time zone.
+    public func keepAlarmsAtTheirTime(calendar: Calendar = .current) {
+        let now = currentDate
+        for note in notes where note.alarmRepeat != nil {
+            update(note.id, byUser: false) { $0.keepAlarmAtItsTime(now: now, calendar: calendar) }
+        }
     }
 
     /// Notes whose alarm is ringing: the time has come, and nobody has dismissed it. Notes in the trash never ring.

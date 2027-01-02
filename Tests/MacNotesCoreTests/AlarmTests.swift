@@ -95,4 +95,31 @@ final class AlarmTests: XCTestCase {
         XCTAssertEqual(first(saturday, .weekdays, now: saturday + 60), saturday, "it rings, and must go on")
         XCTAssertEqual(first(saturday, .weekdays, now: saturday + 60, snoozed: saturday + 600), saturday)
     }
+
+    func testARepeatKeepsItsTimeInAnotherTimeZone() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        let home = calendar("Europe/Stockholm"), west = calendar("America/New_York"), east = calendar("Asia/Tokyo")
+        fixture.now = january(1, 12, in: home)
+        func moved(_ alarm: Date, _ kind: AlarmRepeat?, to calendar: Calendar, snoozed: Date? = nil) -> Date? {
+            let id = store.create(text: "a", color: .yellow, position: .desktop).id
+            store.update(id) {
+                $0.setAlarm(alarm, calendar: home)
+                ($0.alarmRepeat, $0.snoozedUntil) = (kind, snoozed)
+            }
+            store.keepAlarmsAtTheirTime(calendar: calendar)
+            return store.notes.last?.alarm
+        }
+        let saturday = january(2, 9, in: home)
+        XCTAssertEqual(moved(saturday, .daily, to: west), january(2, 9, in: west))
+        XCTAssertEqual(moved(january(13, 9, in: home), .weekly, to: east), january(13, 9, in: east), "not before the day that was chosen")
+        XCTAssertEqual(moved(saturday + 30, .daily, to: home), saturday + 30, "nothing changes at home")
+        XCTAssertEqual(moved(saturday, nil, to: west), saturday, "once is at that moment")
+        XCTAssertEqual(moved(fixture.now - 60, .daily, to: west), fixture.now - 60, "it rings")
+        XCTAssertEqual(moved(saturday, .daily, to: west, snoozed: fixture.now + 60), saturday)
+        // 13:00 on Friday at home is 21:00 in Tokyo, where that time is over.
+        XCTAssertEqual(moved(january(1, 13, in: home), .daily, to: east), january(2, 13, in: east))
+        XCTAssertEqual(moved(january(1, 13, in: home), .weekdays, to: east), january(4, 13, in: east))
+        store.keepAlarmsAtTheirTime(calendar: home)
+        XCTAssertEqual(store.notes.last?.alarm, january(4, 13, in: home), "the time is not forgotten")
+    }
 }
