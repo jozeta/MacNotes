@@ -104,6 +104,7 @@ final class NoteTextView: NSTextView {
         setSelectedRange(NSRange(location: min(cursor, length), length: 0))
         shownLines = cursorLines
         restyle(NSRange(location: 0, length: length))
+        keepCursorOutOfImages()
         if minSize.width > 0 { fill(minSize) }
     }
 
@@ -235,13 +236,17 @@ final class NoteTextView: NSTextView {
             restyle(NSRange(location: changed.location, length: min(changed.length + 1, length - min(changed.location, length))))
         }
         restyleCursorLines()
+        keepCursorOutOfImages()
         typingAttributes = baseAttributes
         if !isCut { onTextChange?(string) }
         onLineChange?()
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
-        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        // Changed text may still be marked as an image that is no longer there.
+        let isStyled = changedText == nil && !hasMarkedText()
+        let outside = isStyled ? outsideImages(ranges.map(\.rangeValue), from: selectedRange()).map { NSValue(range: $0) } : ranges
+        super.setSelectedRanges(outside, affinity: affinity, stillSelecting: stillSelecting)
         guard !stillSelecting, changedText == nil, !hasMarkedText() else { return }
         restyleCursorLines()
         typingAttributes = baseAttributes

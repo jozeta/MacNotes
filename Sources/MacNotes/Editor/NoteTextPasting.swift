@@ -103,31 +103,7 @@ extension NoteTextView {
         super.concludeDragOperation(sender)
     }
 
-    // MARK: Images as one character
-
-    override func deleteBackward(_ sender: Any?) {
-        if !deleteImage(at: selectedRange().location - 1) { super.deleteBackward(sender) }
-    }
-
-    override func deleteForward(_ sender: Any?) {
-        if !deleteImage(at: selectedRange().location) { super.deleteForward(sender) }
-    }
-
-    /// Otherwise only a hidden bracket would go, and the image would turn into its Markdown.
-    private func deleteImage(at index: Int) -> Bool {
-        guard selectedRange().length == 0, !hasMarkedText(), index >= 0, index < length else { return false }
-        guard let range = imageRange(at: index) else { return false }
-        apply(TextEdit(range: range, replacement: "", selection: NSRange(location: range.location, length: 0)))
-        return true
-    }
-
-    private func imageRange(at index: Int) -> NSRange? {
-        var range = NSRange()
-        let all = NSRange(location: 0, length: length)
-        for key in [NSAttributedString.Key.noteImage, .waitingImage]
-        where textStorage?.attribute(key, at: index, longestEffectiveRange: &range, in: all) != nil { return range }
-        return nil
-    }
+    // MARK: Images for VoiceOver
 
     func imageElements() -> [NSAccessibilityElement] {
         guard let storage = textStorage else { return [] }
