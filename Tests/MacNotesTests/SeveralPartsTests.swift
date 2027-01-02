@@ -51,6 +51,13 @@ final class SeveralPartsTests: XCTestCase {
         XCTAssertEqual(view.string, "abc\nabc")
     }
 
+    /// The first part becomes shorter, although it gets the style.
+    func testAPartThatHasTheStyleHereAndThereGetsItTooWithoutExtraSymbols() {
+        let view = editor("**a** b **c**\nd", [part(0, 13), part(14, 1)])
+        view.toggleBold(nil)
+        XCTAssertEqual(view.string, "**a b c**\n**d**")
+    }
+
     func testPartsWithoutTextAndPartsThatShareASymbolAreLeftAlone() {
         let view = editor("a c\nb d", [part(0, 1), part(1, 1), part(4, 1)])
         view.toggleItalic(nil)

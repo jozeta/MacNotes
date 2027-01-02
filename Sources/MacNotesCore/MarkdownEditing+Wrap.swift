@@ -5,6 +5,11 @@ extension MarkdownEditing {
     /// Puts `symbol` around the selection, or takes the style away if all of it has it. Several lines are wrapped one by one,
     /// because no style crosses a line break.
     public static func toggleWrap(in text: String, selection: NSRange, with symbol: String) -> TextEdit {
+        wrapping(text, selection, with: symbol).edit
+    }
+
+    /// Also whether the style is taken away. The length does not tell: symbols inside the selection go in both cases.
+    public static func wrapping(_ text: String, _ selection: NSRange, with symbol: String) -> (edit: TextEdit, isRemoving: Bool) {
         let string = text as NSString, length = (symbol as NSString).length
         let parts = wrappableParts(of: string, in: selection).map { part in
             (range: part, styled: styledParts(of: text, near: part, by: symbol))
@@ -12,19 +17,21 @@ extension MarkdownEditing {
         let only = parts.count == 1 ? parts[0].range : NSRange(location: selection.location, length: 0)
         // Also when the symbols style nothing, such as those around a cursor.
         if parts.count <= 1, parts.allSatisfy({ $0.styled.all.count < 2 }), isWrapped(string, inside: only, by: symbol) {
-            return TextEdit(
+            return (TextEdit(
                 range: NSRange(location: only.location - length, length: only.length + 2 * length),
-                replacement: string.substring(with: only), selection: NSRange(location: only.location - length, length: only.length))
+                replacement: string.substring(with: only), selection: NSRange(location: only.location - length, length: only.length)), true)
         }
         guard let first = parts.first, let last = parts.last else {
-            return TextEdit(range: only, replacement: symbol + symbol, selection: NSRange(location: only.location + length, length: 0))
+            let cursor = NSRange(location: only.location + length, length: 0)
+            return (TextEdit(range: only, replacement: symbol + symbol, selection: cursor), false)
         }
 
         if parts.allSatisfy(\.styled.isComplete) {
             let symbols = parts.flatMap { part in
                 symbols(of: part.styled.all.filter { $0.whole.intersection(part.range) != nil })
             }
-            return edit(string, symbols.map { Change(range: $0, new: "") }, selecting: first.range.location..<NSMaxRange(last.range))
+            let selected = first.range.location..<NSMaxRange(last.range)
+            return (edit(string, symbols.map { Change(range: $0, new: "") }, selecting: selected), true)
         }
         var changes: [Change] = []
         var start = first.range.location, end = NSMaxRange(last.range)
@@ -37,7 +44,7 @@ extension MarkdownEditing {
             if index == 0 { start = whole.location }
             if index == parts.count - 1 { end = NSMaxRange(whole) }
         }
-        return edit(string, changes, selecting: start..<end)
+        return (edit(string, changes, selecting: start..<end), false)
     }
 
     /// A part of a line that has the style, with its own symbols.

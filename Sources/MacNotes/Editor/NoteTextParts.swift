@@ -11,26 +11,25 @@ extension NoteTextView {
             // A column can go past the end of a line, where there is nothing to style.
             parts.removeAll { text.substring(with: $0).allSatisfy(\.isWhitespace) }
         }
-        let edits = parts.map { MarkdownEditing.toggleWrap(in: all, selection: $0, with: symbol) }
-        toggle(edits) { ($0.replacement as NSString).length < $0.range.length }
+        toggle(parts.map { MarkdownEditing.wrapping(all, $0, with: symbol) })
     }
 
     func toggleLines(_ style: LineStyle) {
         let all = string
-        let edits = selectedBlocks.map { MarkdownEditing.toggleLines(in: all, selection: $0, style: style) }
-        toggle(edits) { edit in
+        toggle(selectedBlocks.map { block in
+            let edit = MarkdownEditing.toggleLines(in: all, selection: block, style: style)
             let plain = MarkdownEditing.toggleLines(in: all, selection: edit.range, style: .plain)
-            return style != .plain && plain.replacement == edit.replacement
-        }
+            return (edit, style != .plain && plain.replacement == edit.replacement)
+        })
     }
 
     /// A style is taken away only if all parts have it. Otherwise the parts without it get it.
-    private func toggle(_ edits: [TextEdit], isRemoving: (TextEdit) -> Bool) {
-        guard edits.count > 1 else { return apply(edits) }
-        let adding = edits.filter { !isRemoving($0) }
+    private func toggle(_ changes: [(edit: TextEdit, isRemoving: Bool)]) {
+        guard changes.count > 1 else { return apply(changes.map(\.edit)) }
+        let adding = changes.filter { !$0.isRemoving }
         var end = 0
         // Two parts can share a symbol, which can be taken away only once.
-        apply((adding.isEmpty ? edits : adding).filter { edit in
+        apply((adding.isEmpty ? changes : adding).map(\.edit).filter { edit in
             guard edit.range.location >= end else { return false }
             end = NSMaxRange(edit.range)
             return true
