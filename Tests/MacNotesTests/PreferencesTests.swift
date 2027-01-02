@@ -88,6 +88,19 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(Preferences(defaults: defaults).deletedLabels.map(\.id), ["done"])
     }
 
+    func testStandardGroupsAreRestoredAsFarAsThereIsRoom() {
+        let preferences = Preferences(defaults: ownDefaults()), own = (1...12).map { NoteGroup(name: "Own \($0)") }
+        for (count, restored) in [(10, ["work", "home"]), (11, ["work"]), (12, [])] {
+            preferences.groups = Array(own.prefix(count))
+            preferences.restoreGroups()
+            XCTAssertEqual(preferences.groups.map(\.id), restored + own.prefix(count).map(\.id))
+        }
+        // One that is there gets its name back, and needs no room.
+        preferences.groups = own.prefix(11) + [NoteGroup(id: "home", name: "Cottage")]
+        preferences.restoreGroups()
+        XCTAssertEqual(preferences.groups.map(\.name), ["Home"] + own.prefix(11).map(\.name))
+    }
+
     func testLabelsAreKeptAndCanBeRestored() {
         let defaults = defaults(), preferences = Preferences(defaults: defaults)
         XCTAssertEqual(preferences.labels, NoteLabel.standard)

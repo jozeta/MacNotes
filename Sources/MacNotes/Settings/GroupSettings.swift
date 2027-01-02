@@ -58,6 +58,12 @@ extension Preferences {
     /// Those that were deleted come back only as far as there is room.
     func restoreGroups() {
         let own = groups.filter { group in !NoteGroup.standard.contains { $0.id == group.id } }
-        groups = NoteGroup.valid(own.count + NoteGroup.standard.count > NoteGroup.maximumCount ? groups : NoteGroup.standard + own)
+        var room = NoteGroup.maximumCount - groups.count
+        let standard = NoteGroup.standard.filter { group in
+            if groups.contains(where: { $0.id == group.id }) { return true }
+            room -= 1
+            return room >= 0
+        }
+        groups = standard + own
     }
 }
