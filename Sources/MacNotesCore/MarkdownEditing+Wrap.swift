@@ -36,11 +36,11 @@ extension MarkdownEditing {
         }
 
         if parts.allSatisfy(\.styled.isComplete) {
-            let symbols = parts.flatMap { part in
+            let removed = parts.flatMap { part in
                 symbols(of: part.styled.all.filter { $0.whole.intersection(part.range) != nil })
             }
             let selected = first.range.location..<NSMaxRange(last.range)
-            return (edit(string, symbols.map { Change(range: $0, new: "") }, selecting: selected), true)
+            return (edit(string, removed.map { Change(range: $0, new: "") }, selecting: selected), true)
         }
         var changes: [Change] = []
         var start = first.range.location, end = NSMaxRange(last.range)
