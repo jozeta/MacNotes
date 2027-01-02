@@ -22,7 +22,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// Ends the sound of the newest alarm.
     var soundTimer: Timer?
     private var trashTimer: Timer?
-    private var ringing: Set<String> = []
+    /// Notes that ring, and when they ring again if nobody dismisses them: at their next repeat.
+    var ringing: [String: Date] = [:]
     var serviceLimit = ServiceLimit()
     var alarmSound = NSSound(named: "Glass")
     private let hotKeys = HotKeys()
@@ -242,7 +243,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 windows[note.id] = NoteWindowController(note: note, frame: frame, controller: self)
                 if frame == note.frame { places.opened(note.id) }
             }
-            windows[note.id]?.show(showing(note, isRinging: ringing.contains(note.id)))
+            windows[note.id]?.show(showing(note, isRinging: ringing[note.id] != nil))
         }
     }
 
@@ -250,10 +251,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func checkAlarms() {
         let due = Set(store.dueAlarms)
         due.forEach(store.show)
-        let new = due.subtracting(ringing)
+        let new = due.filter { (ringing[$0] ?? .distantPast) <= .now }
         // Not one that rang already when all notes were hidden.
         visibility.hiddenForNow.subtract(new)
-        ringing = due
+        ringing = Dictionary(uniqueKeysWithValues: due.map { ($0, store.nextRepeat(of: $0) ?? .distantFuture) })
         new.forEach(giveRingingLabel)
         updateWindows()
         if due.isEmpty {
@@ -268,8 +269,12 @@ final class AppController: NSObject, NSApplicationDelegate {
             RunLoop.main.add(timer, forMode: .common)
             soundTimer = timer
         }
+        setAlarmTimer()
+    }
+
+    func setAlarmTimer() {
         alarmTimer?.invalidate()
-        alarmTimer = store.nextAlarm.map { date in
+        alarmTimer = ([store.nextAlarm].compactMap { $0 } + ringing.values.filter { $0 < .distantFuture }).min().map { date in
             let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.checkAlarms() }
             }
@@ -328,15 +333,8 @@ extension AppController {
 
     /// Temporary: the notes still count as on screen.
     @objc func toggleAllNotes(_ sender: Any?) {
-        guard !allNotesAreHidden else {
-            visibility.hiddenForNow = []
-            return updateWindows()
-        }
-        visibility.hiddenForNow = Set(store.notes(in: .onScreen).map(\.id))
-        // Its next time would never come while it rings, and the button that ends that is hidden now. Another alarm rings on, so that
-        // it is not missed.
-        for note in store.notes where ringing.contains(note.id) && note.alarmRepeat != nil { store.dismissAlarm(note.id) }
-        changed()
+        visibility.hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
+        updateWindows()
     }
 
     private func run(_ action: ShortcutAction) {

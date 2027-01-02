@@ -339,6 +339,7 @@ private struct LineParser {
                 continue
             }
             let count = run(at: index, end: end), after = index + count
+            emphasisSteps -= count
             if count <= 3 {
                 let isEnd = !Unit.isBlank(units[index - 1])
                     && (unit != Unit.underscore || after >= units.count || !Unit.isWord(units[after]))

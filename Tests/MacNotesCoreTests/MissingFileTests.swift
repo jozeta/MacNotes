@@ -207,16 +207,33 @@ final class MissingFileTests: XCTestCase {
         fixture.now += 20 * day
         let third = try fixture.loadedStore()
         XCTAssertEqual(third.unreadableEntries.count, 0)
-        XCTAssertTrue(third.hasUnsavedChanges)
     }
 
-    func testADayInTheFutureCountsAsToday() throws {
-        let fixture = StoreFixture(self), ids = try saved(["a"], fixture)
-        try FileManager.default.removeItem(at: fixture.file(ids[0]))
-        try fixture.loadedStore().flush()
-        fixture.now -= 1000 * day
-        try fixture.loadedStore().flush()
-        fixture.now += 31 * day
-        XCTAssertEqual(try fixture.loadedStore().unreadableEntries.count, 0)
+    func testAClockThatIsBehindForAWhileDoesNotForgetMissingNotes() throws {
+        for isKnown in [true, false] {
+            let fixture = StoreFixture(self), ids = try saved(["a"], fixture), today = fixture.now
+            try FileManager.default.removeItem(at: fixture.file(ids[0]))
+            if isKnown { try fixture.loadedStore().flush() }
+            fixture.now = Date(timeIntervalSinceReferenceDate: 0)
+            save(try fixture.loadedStore())
+            fixture.now = today + day
+            XCTAssertEqual(try fixture.loadedStore().unreadableEntries.map(\.id), [ids[0]], "known: \(isKnown)")
+        }
+    }
+
+    /// The files can still be on their way, in a folder that is synced.
+    func testAStartWithoutTheFilesSavesNothingByItselfWhenThatWouldLoseSettings() throws {
+        let fixture = StoreFixture(self), ids = try saved(["a", "b", "c"], fixture)
+        for id in ids { try FileManager.default.removeItem(at: fixture.file(id)) }
+        let small = fixture.store()
+        small.limits.missing = 2
+        try small.load()
+        XCTAssertFalse(small.hasUnsavedChanges)
+
+        let other = StoreFixture(self), kept = try saved(["a", "b"], other), store = try other.loadedStore()
+        store.trash(kept[1])
+        store.flush()
+        for id in kept { try FileManager.default.removeItem(at: other.file(id)) }
+        XCTAssertFalse(try other.loadedStore().hasUnsavedChanges)
     }
 }

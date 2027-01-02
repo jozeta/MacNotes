@@ -84,17 +84,23 @@ final class HideAllTests: XCTestCase {
         XCTAssertEqual(visible(), [ids[0]])
     }
 
-    func testAnAlarmThatRepeatsRingsTheNextTimeAfterHideAll() {
+    func testAnAlarmThatRepeatsRingsTheNextTimeAfterHideAll() async throws {
         controller.store.update(ids[0]) {
             $0.setAlarm(.now - 1)
             $0.setRepeat(.daily, now: .now)
         }
         controller.changed()
         controller.toggleAllNotes(nil)
-        XCTAssertEqual(visible(), [])
-        XCTAssertGreaterThan(controller.store.note(titled: "a")?.alarm ?? .distantPast, .now)
-        controller.store.update(ids[0]) { $0.alarm = .now - 1 }
         controller.changed()
+        XCTAssertEqual(visible(), [])
+        XCTAssertEqual(controller.store.dueAlarms, [ids[0]], "it still rings when all notes are shown again")
+        let next = try XCTUnwrap(controller.ringing[ids[0]])
+        XCTAssertEqual(next.timeIntervalSinceNow, 86400, accuracy: 3700)
+        // As if that time comes now.
+        controller.ringing[ids[0]] = .now + 0.3
+        controller.setAlarmTimer()
+        for _ in 0..<50 where visible().isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(visible(), [ids[0]])
+        XCTAssertGreaterThan(controller.ringing[ids[0]] ?? .distantPast, .now + 60)
     }
 }

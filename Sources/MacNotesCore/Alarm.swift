@@ -134,6 +134,13 @@ extension NoteStore {
         update(id) { $0.setNextRepeat(after: now) }
     }
 
+    /// When the alarm rings again after the one that rings now, also if nobody dismisses that.
+    public func nextRepeat(of id: String) -> Date? {
+        guard var note = notes.first(where: { $0.id == id }), note.alarmRepeat != nil else { return nil }
+        note.setNextRepeat(after: currentDate)
+        return note.alarm
+    }
+
     /// For when the Mac may be in another time zone.
     public func keepAlarmsAtTheirTime(calendar: Calendar = .current) {
         let now = currentDate

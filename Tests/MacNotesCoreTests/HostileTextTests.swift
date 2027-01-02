@@ -213,5 +213,9 @@ final class HostileTextTests: XCTestCase {
             let texts = [1: 600, 4: 2400].mapValues { start + String(repeating: unit, count: $0) + end }
             assertLinear(unit) { _ = MarkdownStyler.spans(in: texts[$0] ?? "") }
         }
+        // Every start looks past the same long run.
+        let run = String(repeating: "*", count: 100_000) + " c*", starts = String(repeating: "***a ***b*** ", count: 300)
+        let alone = fastest { _ = MarkdownStyler.spans(in: run) }, all = fastest { _ = MarkdownStyler.spans(in: starts + run) }
+        XCTAssertLessThan(all, alone * 40)
     }
 }
