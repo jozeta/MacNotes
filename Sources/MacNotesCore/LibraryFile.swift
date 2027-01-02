@@ -74,12 +74,14 @@ struct LibraryEntry: Codable {
     let isFromElsewhere: Bool?
     /// Of the text as it was last saved, to notice changes made while the app was not running.
     let textHash: String?
+    /// When its file was first not there at a start. nil in older files.
+    var missingSince: Date?
     fileprivate var isDamaged = false
 
     private enum CodingKeys: CodingKey {
         case id, created, modified, state, frame, displays, position, color, alarm, snoozedUntil, alarmRepeat, alarmMinutes
         case isFolded, isPinned, isOnTopForApp, app, group, label, labelChange, textHash
-        case ruleLabel, isLocked, isTransparent, desktop, isFromElsewhere
+        case ruleLabel, isLocked, isTransparent, desktop, isFromElsewhere, missingSince
     }
 
     /// Only the id is needed. One damaged value must not cost a note its others, or other notes theirs.
@@ -125,6 +127,7 @@ struct LibraryEntry: Codable {
         desktop = read(.desktop)
         isFromElsewhere = read(.isFromElsewhere)
         textHash = read(.textHash)
+        missingSince = read(.missingSince)
         self.isDamaged = isDamaged
     }
 

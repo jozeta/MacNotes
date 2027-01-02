@@ -22,9 +22,10 @@ extension NoteStore {
         var leftOut = 0, returned: Set<String> = []
         func isElsewhere(_ id: String) -> Bool {
             if let index = indices[id] { return notes[index].isFromElsewhere }
-            return entries[id].map { $0.isFromElsewhere == true } ?? true
+            return entries[id].map { $0.isFromElsewhere == true || $0.missingSince != nil } ?? true
         }
         func rank(_ id: String) -> Int { (isElsewhere(id) ? 2 : 0) + (indices[id] == nil ? 1 : 0) }
+        let count = notes.count
         let changed = allFiles.filter { !unsavedTexts.contains($0.id) && readStamps[$0.id] != $0.stamp }
         for file in changed.map({ (rank($0.id), $0.stamp.size, $0) }).sorted(by: { ($0.0, $0.1) < ($1.0, $1.1) }).map(\.2) {
             let index = indices[file.id], isElsewhere = isElsewhere(file.id), old = index.map { notes[$0].text.utf8.count } ?? 0
@@ -43,6 +44,7 @@ extension NoteStore {
             if isElsewhere { places.elsewhere -= 1 }
         }
         unreadableEntries.removeAll { returned.contains($0.id) }
+        giveBackSettings(to: (count..<notes.count).filter { entries[notes[$0].id]?.isAbout(knownHashes[notes[$0].id]) != true })
         notices.removeAll { if case .tooManyFiles = $0 { true } else { false } }
         if leftOut > 0 { notices.append(.tooManyFiles(leftOut)) }
     }

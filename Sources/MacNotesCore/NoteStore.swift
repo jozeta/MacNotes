@@ -70,7 +70,8 @@ public final class NoteStore {
         unreadableEntries = folderIsMissing ? Array(entries.values) : []
         if folderIsMissing { loadedNotices.append(.notesFolderMissing) }
         // Without a library nobody knows whose they are, and most are the user's.
-        let own = isReset ? nil : Set(entries.values.filter { $0.isFromElsewhere != true }.map(\.id))
+        // Another app can use the name of a note that is gone.
+        let own = isReset ? nil : Set(entries.values.filter { $0.isFromElsewhere != true && $0.missingSince == nil }.map(\.id))
         var (files, leftOut) = readable(allFiles, own: own)
         if leftOut > 0 {
             let read = Set(files.map(\.id))
@@ -83,6 +84,7 @@ public final class NoteStore {
         filesWereMissing = !Set(entries.keys).isSubset(of: allFiles.map(\.id))
         notices = loadedNotices
         (unsavedTexts, libraryIsUnsaved) = ([], loadedNotices.contains(.libraryReset) || loadedNotices.contains(.libraryDamaged))
+        if !folderIsMissing { keepMissing(entries, files: allFiles) }
         isLoaded = true
     }
 
@@ -118,7 +120,7 @@ public final class NoteStore {
 
     /// The note for a file. Without an entry, the file came from elsewhere and starts out hidden.
     func note(_ entry: LibraryFile.Entry?, id: String, text: String, hash: String, file: TextFile, isOwn: Bool = false) -> Note {
-        if let entry { return entry.note(text: text, hash: hash, fileDate: file.stamp.modified) }
+        if let entry, entry.isAbout(hash) { return entry.note(text: text, hash: hash, fileDate: file.stamp.modified) }
         var note = Note(id: id, text: text, created: file.stamp.created, modified: file.stamp.modified, state: .hidden)
         note.isFromElsewhere = !isOwn
         return note

@@ -7,6 +7,8 @@ struct StoreLimits {
     var bytes = 200_000_000
     /// Of library.json. More than all the notes that are allowed need, with the longest names.
     var library = 100_000_000
+    /// Of the notes whose files are gone. Their settings are kept for a while, in case the files come back.
+    var missing = 1000
 }
 
 extension NoteStore.TextFile {
