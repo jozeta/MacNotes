@@ -86,6 +86,36 @@ final class NoteLinksTests: XCTestCase {
         XCTAssertEqual(store.notes[0].text, "Food\nsee [[Food]]")
     }
 
+    /// A link in a title is a part of that title, which changes with it.
+    func testLinksFollowATitleThatHoldsALink() throws {
+        let (store, ids) = try store(
+            ["Shopping", "Plan for [[Shopping]]\nx", "see [[Plan for Shopping]]", "[[Shopping]]", "[[shopping]] now"])
+        store.setText("Food", for: ids[0])
+        store.titleChanged(of: ids[0], from: "Shopping")
+        XCTAssertEqual(store.notes.map(\.text), ["Food", "Plan for [[Food]]\nx", "see [[Plan for Food]]", "[[Food]]", "[[Food]] now"])
+        XCTAssertEqual(store.notesLinking(to: ids[1]).map(\.id), [ids[2]])
+    }
+
+    func testTitlesThatLinkToEachOtherDoNotChangeForEver() throws {
+        let (store, ids) = try store(["One", "Two [[One]]", "Three [[Two One]]", "see [[Three Two One]]"])
+        store.setText("Zero [[Three Two One]]", for: ids[0])
+        store.titleChanged(of: ids[0], from: "One")
+        XCTAssertEqual(store.notes[1].text, "Two [[Zero Three Two One]]")
+        XCTAssertEqual(store.notes[2].text, "Three [[Two Zero Three Two One]]")
+        XCTAssertEqual(store.notes[3].text, "see [[Three Two Zero Three Two One]]")
+        XCTAssertEqual(store.notes[0].text, "Zero [[Three Two Zero Three Two One]]", "changed once more, and then left")
+    }
+
+    /// Each title needs a look at all notes.
+    func testOnlySoManyTitlesInAChainAreFollowed() throws {
+        let titles = (0..<50).map { String(repeating: "x ", count: $0) + "end" }
+        let (store, ids) = try store(titles.indices.map { $0 == 0 ? "end" : "x [[\(titles[$0 - 1])]]" })
+        store.setText("stop", for: ids[0])
+        store.titleChanged(of: ids[0], from: "end")
+        XCTAssertEqual(store.notes[10].text, "x [[" + String(repeating: "x ", count: 9) + "stop]]")
+        XCTAssertEqual(store.notes[11].text, "x [[" + titles[10] + "]]")
+    }
+
     func testLinksWithSymbolsInTheTitleAreFound() throws {
         let (store, ids) = try store(["My **big** plan", "see [[My **big** plan]]"])
         XCTAssertEqual(store.notesLinking(to: ids[0]).map(\.id), [ids[1]])

@@ -37,11 +37,26 @@ extension NoteStore {
         return notes.filter { linking.contains($0.id) }
     }
 
-    /// Lets the links to a note follow its new title. They stay as they are if they would lead to another note, or if the
-    /// title cannot be in a link.
+    /// Each needs a look at all notes.
+    private static let mostTitles = 10
+
+    /// Lets the links to a note follow its new title. A title can hold such a link itself, so the links to that note follow too. Only so
+    /// many, and each note once: titles can link to each other in a circle.
     public func titleChanged(of id: String, from old: String) {
+        var changed = [(id: id, old: old)], next = 0
+        while next < changed.count {
+            for note in linksFollow(changed[next].id, from: changed[next].old)
+            where changed.count < Self.mostTitles && !changed.contains(where: { $0.id == note.id }) { changed.append(note) }
+            next += 1
+        }
+    }
+
+    /// Returns the notes of the user that have another title now, with the old one. Links stay as they are if they would lead to another
+    /// note, or if the title cannot be in a link.
+    private func linksFollow(_ id: String, from old: String) -> [(id: String, old: String)] {
         guard let new = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: old) == nil, note(titled: new)?.id == id,
-              new.utf16.count <= MarkdownStyler.longestNoteLink, Self.links(in: "[[\(new)]]").map(\.title) == [new] else { return }
+              new.utf16.count <= MarkdownStyler.longestNoteLink, Self.links(in: "[[\(new)]]").map(\.title) == [new] else { return [] }
+        var changed: [(id: String, old: String)] = []
         for note in notesToSearch(for: old) {
             // In one go: each change in a long text moves all that comes after it.
             let written = note.text as NSString, text = NSMutableString()
@@ -59,7 +74,14 @@ extension NoteStore {
             else { continue }
             // It is not a change by the user, so the order in the library stays.
             setText(result, for: note.id, keepingDate: true)
+            // A very long title is cut, so no link holds it.
+            guard !note.isFromElsewhere, let title = note.writtenTitle, title.utf16.count < MarkdownStyler.longestNoteLink,
+                  !Self.isOnlyALink(note, to: title) else { continue }
+            var copy = note
+            copy.text = result
+            if copy.writtenTitle != title { changed.append((note.id, title)) }
         }
+        return changed
     }
 
     /// The notes that may link to the title. Up to 10 million characters of the user's own and 2 million of those from elsewhere, the
