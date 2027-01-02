@@ -61,6 +61,36 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertEqual([editor.string, saved(note).text], ["aé\nb", "aé\nb"])
     }
 
+    func testHalfComposedCharactersAreKeptWhenTheAppQuits() throws {
+        let note = try note("a")
+        compose("é", in: try editor(note))
+        controller.saveBeforeQuitting()
+        XCTAssertEqual(saved(note).text, "aé")
+        XCTAssertFalse(controller.store.hasUnsavedChanges)
+    }
+
+    func testHalfComposedCharactersAreKeptWhenTheNoteIsHiddenOrTrashed() throws {
+        let new = try note(""), old = try note("a"), trashed = try note("")
+        for note in [new, old, trashed] { compose("é", in: try editor(note)) }
+        controller.hide(new.id)
+        controller.hide(old.id)
+        controller.trash(trashed.id)
+        let texts = [new, old, trashed].map { note in controller.store.notes.first { $0.id == note.id }?.text }
+        XCTAssertEqual(texts, ["é", "aé", "é"], "a new note is not empty")
+    }
+
+    func testSavingDoesNotInterruptHalfComposedCharacters() throws {
+        let note = try note("a"), editor = try editor(note)
+        compose("é", in: editor)
+        controller.saveNow()
+        XCTAssertTrue(editor.hasMarkedText())
+    }
+
+    private func compose(_ text: String, in editor: NoteTextView) {
+        editor.setMarkedText(
+            text, selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: editor.length, length: 0))
+    }
+
     // MARK: Transparent
 
     func testATransparentNoteIsSolidWhileItIsUsed() throws {

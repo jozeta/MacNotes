@@ -4,7 +4,16 @@ import MacNotesCore
 // MARK: What the library does
 
 extension AppController {
+    func hide(_ id: String) {
+        // A new note would seem to be empty, and be discarded.
+        windows[id]?.textView.finishComposing()
+        store.hide(id)
+        changed()
+        saveNow()
+    }
+
     func trash(_ id: String) {
+        windows[id]?.textView.finishComposing()
         store.trash(id)
         changed()
     }

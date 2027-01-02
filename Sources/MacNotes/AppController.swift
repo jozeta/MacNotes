@@ -194,12 +194,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         windows[id]?.focus()
     }
 
-    func hide(_ id: String) {
-        store.hide(id)
-        changed()
-        saveNow()
-    }
-
     /// For colour, position and alarm.
     func change(_ id: String, _ change: (inout Note) -> Void) {
         store.update(id, change)
@@ -308,6 +302,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 extension AppController {
     func saveBeforeQuitting() {
         places.commitMoves()
+        windows.values.forEach { $0.textView.finishComposing() }
         windows.values.forEach { $0.linksFollowTitle() }
         // May notice that a note was dragged to another desktop, which has to be saved too.
         updateWindows()
