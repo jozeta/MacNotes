@@ -21,6 +21,7 @@ enum LibraryWindow {
 /// All notes: a sidebar with places, and a grid of tiles.
 struct LibraryView: View {
     @Bindable var model: LibraryModel
+    @State private var isOpen = false
 
     var body: some View {
         NavigationSplitView {
@@ -45,7 +46,7 @@ struct LibraryView: View {
                 } else if model.filter == .tasks {
                     TaskList(model: model)
                 } else {
-                    NoteGrid(model: model)
+                    NoteGrid(model: model, takesKeyboard: !isOpen)
                 }
             }
             .navigationTitle(model.filter.title)
@@ -57,6 +58,7 @@ struct LibraryView: View {
         .searchable(text: $model.query, isPresented: $model.isSearching, prompt: "Search")
         .onSubmit(of: .search) { model.selectFirst() }
         .frame(minWidth: 520, minHeight: 320)
+        .onAppear { isOpen = true }
         .confirmationDialog(
             "Delete “\(model.noteToDelete?.title ?? "")” permanently?",
             isPresented: Binding { model.noteToDelete != nil } set: { if !$0 { model.noteToDelete = nil } }
@@ -70,6 +72,8 @@ struct LibraryView: View {
 
 private struct NoteGrid: View {
     let model: LibraryModel
+    /// Only when the library opens: the grid is made anew for other places, while the user goes through the sidebar.
+    let takesKeyboard: Bool
     @FocusState private var isFocused: Bool
 
     private static let spacing: CGFloat = 8, padding: CGFloat = 12, tileWidth: CGFloat = 170
@@ -99,7 +103,7 @@ private struct NoteGrid: View {
             }
             .onChange(of: columns, initial: true) { model.columns = columns }
         }
-        .onAppear { isFocused = !model.isSearching }
+        .onAppear { if takesKeyboard { isFocused = !model.isSearching } }
     }
 
     private func tile(_ note: Note) -> some View {
