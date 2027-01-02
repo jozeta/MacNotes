@@ -37,6 +37,64 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertFalse(editor.undoManager?.canUndo ?? false)
     }
 
+    /// Each event of the user is a step of its own for undo.
+    private func nextEvent() { RunLoop.main.run(until: Date() + 0.02) }
+
+    func testOnlyTicksCanBeUndoneInALockedNote() throws {
+        let note = try note("- [ ] a\n- [ ] b"), editor = try editor(note)
+        editor.setSelectedRange(NSRange(location: 6, length: 1))
+        editor.toggleBold(nil)
+        nextEvent()
+        note.toggleLock()
+        nextEvent()
+        editor.toggleCheckbox(at: 0)
+        nextEvent()
+        editor.toggleCheckbox(at: 12)
+        nextEvent()
+        let steps = ["- [ ] **a**\n- [ ] b", "- [x] **a**\n- [ ] b", "- [x] **a**\n- [x] b"]
+        XCTAssertEqual(saved(note).text, steps[2])
+        let undo = try XCTUnwrap(editor.undoManager)
+        for _ in 0..<2 {
+            for step in [1, 0] {
+                undo.undo()
+                nextEvent()
+                XCTAssertEqual([editor.string, saved(note).text], [steps[step], steps[step]])
+            }
+            XCTAssertFalse(undo.canUndo, "what was written before the note was locked stays")
+            for step in [1, 2] {
+                undo.redo()
+                nextEvent()
+                XCTAssertEqual([editor.string, saved(note).text], [steps[step], steps[step]])
+            }
+            XCTAssertFalse(undo.canRedo)
+        }
+        XCTAssertFalse(editor.isEditable)
+        // And together with what is written once the note is open again.
+        note.toggleLock()
+        editor.insertText("c", replacementRange: NSRange(location: editor.length, length: 0))
+        nextEvent()
+        undo.undo()
+        nextEvent()
+        XCTAssertEqual(editor.string, steps[2])
+        undo.undo()
+        XCTAssertEqual(editor.string, steps[1])
+    }
+
+    func testATickInALockedNoteIsUndoneWithTheLabelItGave() throws {
+        preferences.setTrigger(.allTicked, of: "done")
+        let note = try note("- [ ] a") { $0.isLocked = true }, editor = try editor(note)
+        editor.toggleCheckbox(at: 0)
+        XCTAssertEqual(saved(note).label, "done")
+        nextEvent()
+        editor.undoManager?.undo()
+        XCTAssertEqual(saved(note).text, "- [ ] a")
+        XCTAssertNil(saved(note).label)
+        nextEvent()
+        editor.undoManager?.redo()
+        XCTAssertEqual(saved(note).text, "- [x] a")
+        XCTAssertEqual(saved(note).label, "done")
+    }
+
     func testHalfComposedCharactersAreKeptWhenTheNoteIsLocked() throws {
         let note = try note("a"), editor = try editor(note)
         editor.setMarkedText("é", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: 1, length: 0))

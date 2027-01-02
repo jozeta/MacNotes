@@ -4,17 +4,11 @@ import MacNotesCore
 // MARK: Commands
 
 extension NoteTextView {
-    /// Only ticking a box is possible in a locked note.
-    func apply(_ edit: TextEdit, alsoIfLocked: Bool = false) { apply([edit], alsoIfLocked: alsoIfLocked) }
+    func apply(_ edit: TextEdit) { apply([edit]) }
 
     /// All in one step for undo. Each edit is as if it were the only one, in order and without overlaps.
-    func apply(_ edits: [TextEdit], alsoIfLocked: Bool = false) {
-        let isLocked = !isEditable
-        guard !isCut, !isLocked || alsoIfLocked else { return }
-        // The system refuses every change otherwise.
-        if isLocked { isEditable = true }
-        defer { if isLocked { isEditable = false } }
-        guard !edits.isEmpty,
+    func apply(_ edits: [TextEdit]) {
+        guard !isCut, isEditable, !edits.isEmpty,
               shouldChangeText(inRanges: edits.map { NSValue(range: $0.range) }, replacementStrings: edits.map(\.replacement))
         else { return }
         breakUndoCoalescing()
@@ -36,6 +30,20 @@ extension NoteTextView {
         selectedRanges = (parts.isEmpty ? [selections[0]] : parts).map { NSValue(range: $0) }
     }
 
+    /// Ticking a box is possible in a locked note too, as the only change. The system refuses it there and cannot undo it,
+    /// so this does both.
+    private func tick(_ edit: TextEdit) {
+        guard !isCut else { return }
+        guard !isEditable else { return apply(edit) }
+        let old = TextEdit(range: edit.range, replacement: (string as NSString).substring(with: edit.range), selection: selectedRange())
+        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
+        didChangeText()
+        setSelectedRange(edit.selection)
+        undoManager?.registerUndo(withTarget: self) { view in
+            MainActor.assumeIsolated { view.tick(old) }
+        }
+    }
+
     @objc func toggleBold(_ sender: Any?) { toggleWrap("**") }
     @objc func toggleItalic(_ sender: Any?) { toggleWrap("*") }
     @objc func toggleStrikethrough(_ sender: Any?) { toggleWrap("~~") }
@@ -55,7 +63,7 @@ extension NoteTextView {
 
     func toggleCheckbox(at index: Int) {
         if let edit = MarkdownEditing.toggleCheckbox(in: string, at: index, selection: selectedRange()) {
-            apply(edit, alsoIfLocked: true)
+            tick(edit)
         }
     }
 
