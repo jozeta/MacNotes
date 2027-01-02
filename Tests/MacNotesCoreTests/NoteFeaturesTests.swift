@@ -46,6 +46,18 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(note.alarm, night(29, 2, 30))
     }
 
+    func testARepeatRingsOnceInTheNightWithTheSameHourTwice() {
+        // 25 October 2026 is a Sunday, and has 02:30 twice in Stockholm.
+        func night(_ day: Int) -> Date { calendar.date(from: DateComponents(year: 2026, month: 10, day: day, hour: 2, minute: 30))! }
+        let first = night(25), second = first + 3600
+        XCTAssertEqual(calendar.component(.hour, from: second), 2)
+        XCTAssertEqual(AlarmRepeat.daily.next(after: night(24) + 60, from: night(24), calendar: calendar), first)
+        XCTAssertEqual(AlarmRepeat.daily.next(after: first + 60, from: first, calendar: calendar), night(26))
+        XCTAssertEqual(AlarmRepeat.weekly.next(after: first + 60, from: first, calendar: calendar), night(32))
+        XCTAssertEqual(AlarmRepeat.weekdays.next(after: night(23) + 60, from: night(23), calendar: calendar), night(26))
+        XCTAssertEqual(AlarmRepeat.daily.next(after: second + 60, from: second, calendar: calendar), night(26), "set for the second one")
+    }
+
     func testAWeeklyAlarmKeepsItsDayInAnotherTimeZone() {
         var note = Note(id: "a", text: "a", created: .now, modified: .now)
         let monday = calendar.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 1))!

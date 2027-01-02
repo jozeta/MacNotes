@@ -40,11 +40,14 @@ public enum AlarmRepeat: String, CaseIterable, Sendable {
         if let minutes { (parts.hour, parts.minute) = (minutes / 60 % 24, minutes % 60) }
         if self == .weekly { parts.weekday = minutes.map { $0 / 1440 + 1 } ?? calendar.component(.weekday, from: alarm) }
         var date = max(now, alarm)
-        // Two days of the weekend at most, so this always ends.
-        for _ in 0..<3 {
+        // Two days of the weekend at most, and one time that comes twice, so this always ends.
+        for _ in 0..<4 {
             guard let next = calendar.nextDate(after: date, matching: parts, matchingPolicy: .nextTime) else { return nil }
+            // In the night when the clocks are set back, an hour comes twice. The alarm has had its time then.
+            let isSecond = calendar.nextDate(after: calendar.startOfDay(for: next) - 1, matching: parts, matchingPolicy: .nextTime)
+                .map { $0 < next } ?? false
             // Not isDateInWeekend, which differs between regions.
-            if self != .weekdays || ![1, 7].contains(calendar.component(.weekday, from: next)) { return next }
+            if !isSecond, self != .weekdays || ![1, 7].contains(calendar.component(.weekday, from: next)) { return next }
             date = next
         }
         return nil
