@@ -16,7 +16,7 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
     <td><img src="docs/tasks.png" alt="The list of open tasks in the library" width="400"><br>Every open checkbox in one list</td>
   </tr>
   <tr>
-    <td><img src="docs/extras.png" alt="A note that offers an alarm for a date, a locked note with a link, and a transparent note" width="400"><br>A date that offers an alarm, a locked note with a link to another note, and a transparent note</td>
+    <td><img src="docs/extras.png" alt="A note that offers an alarm for a date, a locked note with a link, and a faded note" width="400"><br>A date that offers an alarm, a locked note with a link to another note, and a note that fades when it is not in use</td>
     <td><img src="docs/groups.png" alt="The Groups settings with three groups" width="400"><br>Your own groups, to show only some notes</td>
   </tr>
   <tr>
@@ -24,11 +24,14 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
     <td><img src="docs/shortcuts.png" alt="The Shortcuts settings" width="400"><br>Shortcuts that work in every app</td>
   </tr>
   <tr>
-    <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding, transparency and colour</td>
-    <td><img src="docs/help.png" alt="The Markdown Help window" width="400"><br>Markdown Help shows what you can write, and the keys</td>
+    <td><img src="docs/style.png" alt="The Note Style settings" width="400"><br>Theme, font, shadow, padding and more</td>
+    <td><img src="docs/effects.png" alt="The effects in the Note Style settings" width="400"><br>How clear and shiny the paper is, and notes that fade when you do not use them</td>
   </tr>
   <tr>
+    <td><img src="docs/help.png" alt="The Markdown Help window" width="400"><br>Markdown Help shows what you can write, and the keys</td>
     <td><img src="docs/general.png" alt="The General settings" width="400"><br>General settings</td>
+  </tr>
+  <tr>
     <td><img src="docs/update.png" alt="The update window, offering a new version" width="400"><br>MacNotes asks before it installs a new version (example)</td>
   </tr>
 </table>
@@ -213,7 +216,7 @@ Open them from the menu bar icon → **Settings…**
 - **Fold a note** to its title: double-click its top, or press ⌥⌘F. The same unfolds it.
 - **Fit a note to its text:** double-click its bottom right corner, or press ⌥⌘T.
 - **Tidy up:** choose **Tidy Up Notes** from the menu bar icon to put the visible notes in columns. **Undo Tidy Up** is
-  there until you move a note.
+  there until you move a note. Both are there when you have new notes that are not tidied yet.
 - **Change one note:** move the pointer over it and click **⋯** (or press ⌥⌘M) for its position, label, alarm, background
   and more.
 - **Label a note:** **⋯ → Label**, or click the ribbon to choose another. **Edit Labels…** there opens the settings, where you
