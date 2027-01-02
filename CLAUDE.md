@@ -61,6 +61,9 @@ swiftlint           # if installed (brew install swiftlint)
 - Limits against files and text made to stop the app: `StoreLimits` (the folder), `LongText` (what a note shows), `ImageBudget` and
   `NoteImageCache.mustWait` (images), `ServiceLimit`. A note that is cut (`isCut`) must never save what it shows.
 - `Note.isFromElsewhere`: another app made the file, and the user has not shown or changed the note. Such notes only get half of `StoreLimits`.
+- `PaperEffects` (see-through, shine, blur) changes only the drawing of the paper. macOS draws the blur, and is late with it after a
+  change of desktop. Without it `NotePaper.worstPaper` keeps the text readable.
+- The settings of a note whose file is missing are kept for 30 days (`NoteStore+Missing.swift`), and go to a file with the same text.
 - Never search whole texts with `range(of:)` and `.caseInsensitive` or an open-ended regular expression: both can take hours in text made
   for that. Read them once (`mayLink`), or use `withoutEndlessMarks` first.
 - Compare texts of notes with `isWritten(like:)`, not `==`, which can take minutes.
@@ -86,7 +89,7 @@ system. Only the notes have themes (`ThemeID`; five of them follow the light or 
   sanitizer, never `innerHTML`; no `eval`; no third-party requests (self-host libraries in `vendor/`).
 - Keep CI (`.github/workflows/ci.yml`) green; record user-visible changes under "Unreleased" in
   `CHANGELOG.md`.
-- Version 0.6.1 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
+- Version 0.7.0 (in `VERSION`). Show it in the app (an About page, `--version` or a footer, read
   from that file). Bump it on every push that changes the app (patch: fixes, minor: features, major:
   breaking changes), and in the same commit move "Unreleased" under the new version and update the
   README's version and "What's new".

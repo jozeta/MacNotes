@@ -4,12 +4,35 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+## 0.7.0 (2027-01-02)
+
 - New effects in Settings → Note Style: how see-through the paper of Mac and Glass is, whether what is behind it is blurred, and how much
   Glass, Realistic and Slate shine.
 - Without the blur, notes no longer look solid for a moment when you change desktops. macOS draws the blur, and is late with it then.
 - "Make all notes transparent" is now "Fade all notes that are not in use", and "Transparent" in the ⋯ menu is "Fade When Not in Use".
   They work as before, and there is a new strength, Extra Strong.
-- The Note Style settings scroll, so that they fit on a small screen.
+- The General and Note Style settings and Markdown Help scroll, so that they fit on a small screen.
+- A note keeps its colour, label, alarm and position when its file is renamed while MacNotes is closed. When a file is gone, they are kept
+  for 30 days in case it comes back.
+- Characters that are still being composed, such as an accent or Japanese text, are kept when you quit, hide the note or put it in the trash.
+- Bold, italic, strikethrough, highlight and code work on a selection that has the style in part, without extra symbols.
+- Bold text that starts or ends with an italic word is shown as it should be, also when it is pasted from a web page.
+- An image in a note is one character for all keys, so ⌥⌫ no longer deletes a part of its hidden address.
+- Choosing a group, or a Focus that starts, also hides notes of other groups that you had opened just before.
+- The library: ⌘F always goes to the search field, and the sidebar keeps the keyboard when you go through it with the arrow keys.
+  Searching finds words that are only partly bold or italic, such as "fresh milk" in "**fresh** milk".
+- Alarms: a repeating one keeps its time of day in another time zone, rings once in the night when the clocks are set back, and does not
+  start in the weekend when it repeats Monday to Friday.
+- Hide All also keeps a note hidden that is ringing, until it rings again.
+- Tidy Up includes notes that are mostly off the screen, and can be chosen again when there are new notes.
+- Fit to Text while an alarm rings no longer leaves the note too high.
+- Undo takes back a tick in a locked note.
+- With several parts selected, formatting and Paste as Plain Text change all of them.
+- Check for Updates… always shows the window, also while an update is being installed.
+- Restore Standard Groups brings back as many as there is room for.
+- Links follow when a title changes because it holds a link itself.
+- Copying to other apps: lists keep their levels with any indentation, and no text is lost at a soft line break.
+- `install-app.sh` takes a relative folder from where you start it.
 
 ## 0.6.1 (2026-12-31)
 

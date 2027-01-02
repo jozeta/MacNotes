@@ -4,7 +4,7 @@ Sticky notes for the Mac that live in the menu bar. Notes stick to the desktop o
 Markdown is formatted as you type. For quick reminders and small to-do lists. Your notes stay on your Mac: the only
 thing MacNotes uses the network for is asking GitHub for a new version, which you can turn off.
 
-**Version:** 0.6.1 · macOS 14 or later
+**Version:** 0.7.0 · macOS 14 or later
 
 <table>
   <tr>
@@ -34,6 +34,16 @@ thing MacNotes uses the network for is asking GitHub for a new version, which yo
 </table>
 
 ## What's new
+
+### 0.7.0
+
+- **Effects for your notes:** choose how see-through the paper of Mac and Glass is, whether what is behind it is blurred, and how much
+  Glass, Realistic and Slate shine
+- **Discreet notes:** let all notes fade when you are not using them, now also Extra Strong
+- **No late change of look:** without the blur, notes look the same at once when you change desktops
+- **Notes keep their settings** when a file is renamed while MacNotes is closed, and for 30 days when it is missing
+- **Writing:** formatting a selection that is bold in part, images beside ⌥⌫, and characters that are still being composed when you quit
+- **Alarms** follow you to another time zone, and **⌘F** in the library always goes to the search field
 
 ### 0.6.1
 
