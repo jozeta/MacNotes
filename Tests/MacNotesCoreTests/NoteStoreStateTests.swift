@@ -115,6 +115,18 @@ final class NoteStoreStateTests: XCTestCase {
         XCTAssertEqual(store.notes(in: .hidden, matching: "rapa"), [])
     }
 
+    /// Words are found as the note shows them.
+    func testSearchFindsWordsWithSymbolsBetweenThem() throws {
+        let store = try StoreFixture(self).loadedStore()
+        _ = add("# Lista\n- [ ] Köp **färsk** mjölk i [butiken](https://e.org/shop) nu, se [[Recept]] `a*b`\n2 * 3", to: store)
+        for query in ["köp färsk mjölk", "FARSK MJOLK I", "butiken nu", "se recept", "recept a*b", "**färsk** mjölk", "shop) nu", "2 * 3"] {
+            XCTAssertEqual(store.notes(in: .all, matching: query).count, 1, query)
+        }
+        for query in ["färsk i", "lista köp", "färsk, mjölk", "butiken https"] {
+            XCTAssertEqual(store.notes(in: .all, matching: query).count, 0, query)
+        }
+    }
+
     /// Files from elsewhere may be left out when there are too many, but not what the user chose to keep.
     func testOnlyWhatTheUserDoesMakesANoteTheirs() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()

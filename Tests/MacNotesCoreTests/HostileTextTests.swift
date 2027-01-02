@@ -152,6 +152,21 @@ final class HostileTextTests: XCTestCase {
         XCTAssertEqual(store.notes(in: .all, matching: "rapa e plan").count, 1)
     }
 
+    /// The symbols are only looked at where a word of the search is, and not for ever.
+    func testSearchingBetweenSymbolsDoesNotStopTheApp() throws {
+        let fixture = StoreFixture(self), store = try fixture.loadedStore()
+        for text in ["*a* b ", "a\n", "a *b*\n", "**a **b ***c ", "[a](x "] {
+            store.create(text: String(repeating: text, count: 1_000_000 / text.utf8.count), color: .yellow, position: .desktop)
+        }
+        for number in 0..<1000 {
+            store.create(text: String(repeating: "\(number) some **bold** words\n", count: 50), color: .yellow, position: .desktop)
+        }
+        for query in ["a nothing", "bold nothing", "nothing at all", "nothing"] {
+            let time = fastest { XCTAssertEqual(store.notes(in: .all, matching: query).count, 0) }
+            XCTAssertLessThan(time, .seconds(2) * slowness, query)
+        }
+    }
+
     /// Otherwise a click on the link would make a second note.
     func testANoteBehindManyLongFilesIsStillFound() throws {
         let fixture = StoreFixture(self), first = try fixture.loadedStore()

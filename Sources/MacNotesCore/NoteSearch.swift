@@ -62,6 +62,52 @@ extension String {
     }
 }
 
+/// Looks for text as it is written, and then as a note shows it: "fresh milk" is also in "**fresh** milk".
+private struct TextSearch {
+    private static let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+    private let query: String
+    /// The longest word, if there is more than that. Only lines with it are read without their symbols, which takes longer.
+    private let word: String?
+    /// How many characters of such lines are read at most, in the user's own notes and in those from elsewhere.
+    private var left = (own: 2_000_000, elsewhere: 500_000)
+
+    init(_ query: String) {
+        self.query = query
+        let words = query.split { !$0.isLetter && !$0.isNumber }
+        word = words.max { $0.count < $1.count }.flatMap { $0.count < query.count ? String($0) : nil }
+    }
+
+    mutating func finds(_ note: Note) -> Bool {
+        if query.isEmpty { return true }
+        let text = note.text.withoutEndlessMarks
+        if text.range(of: query, options: Self.options) != nil { return true }
+        guard let word, text.utf8.contains(where: Self.isSymbol) else { return false }
+        return note.isFromElsewhere ? finds(word, in: text, &left.elsewhere) : finds(word, in: text, &left.own)
+    }
+
+    private func finds(_ word: String, in text: String, _ left: inout Int) -> Bool {
+        let string = text as NSString
+        var position = 0
+        while left > 0 {
+            let rest = NSRange(location: position, length: string.length - position)
+            let match = string.range(of: word, options: Self.options, range: rest)
+            guard match.location != NSNotFound else { return false }
+            let line = string.lineRange(for: match)
+            position = NSMaxRange(line)
+            // Finding a short line takes time too.
+            left -= max(line.length, 50)
+            guard left > 0 else { return false }
+            let written = string.substring(with: line)
+            guard written.utf8.contains(where: Self.isSymbol) else { continue }
+            if Note.plain(written).withoutEndlessMarks.range(of: query, options: Self.options) != nil { return true }
+        }
+        return false
+    }
+
+    /// One that a note can hide: * [ ] _ ` ~ =
+    private static func isSymbol(_ byte: UInt8) -> Bool { [42, 61, 91, 93, 95, 96, 126].contains(byte) }
+}
+
 extension NoteStore {
     public enum Filter: CaseIterable, Sendable {
         case all, onScreen, hidden, tasks, trash
@@ -78,13 +124,11 @@ extension NoteStore {
     /// Pinned notes first, then the newest change. Searching ignores case and accents in every language, so "rapa"
     /// finds "Räpa".
     public func notes(in filter: Filter, matching query: String = "", where condition: NoteCondition = NoteCondition()) -> [Note] {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        var search = TextSearch(query.trimmingCharacters(in: .whitespacesAndNewlines))
         func isPinned(_ note: Note) -> Bool { note.isPinned && filter != .trash }
         return notes
             .filter { note in
-                filter.includes(note) && condition.includes(note)
-                    && (query.isEmpty || note.text.withoutEndlessMarks.range(of: query, options: options) != nil)
+                filter.includes(note) && condition.includes(note) && search.finds(note)
             }
             .sorted { isPinned($0) != isPinned($1) ? isPinned($0) : ($0.modified, $0.id) > ($1.modified, $1.id) }
     }
