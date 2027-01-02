@@ -198,6 +198,14 @@ final class NoteContentView: NSView {
         return bounds.height - scrollView.frame.height + ((scrollView.documentView as? NoteTextView)?.textHeight ?? 0)
     }
 
+    /// What it will be once a ringing alarm is dismissed.
+    var fittingHeightWithoutAlarm: CGFloat {
+        let wasRinging = isRinging
+        isRinging = false
+        defer { isRinging = wasRinging }
+        return fittingHeight
+    }
+
     /// The height at which the first line is visible. Less for one that is itself very high, such as a picture.
     var heightForFirstLine: CGFloat {
         layoutSubtreeIfNeeded()

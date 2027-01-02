@@ -110,6 +110,22 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(saved(note).frame, frame(note))
     }
 
+    func testFitToTextLeavesNoRoomForTheButtonsOfAnAlarm() throws {
+        let note = try note((0..<12).map { "line \($0)" }.joined(separator: "\n"))
+        note.fitToText()
+        let whole = frame(note)
+        note.window?.setFrame(CGRect(x: 100, y: 200, width: 260, height: 340), display: false)
+        controller.store.setAlarm(.now - 1, for: note.id)
+        controller.changed()
+        note.fitToText()
+        XCTAssertEqual(frame(note).height, note.content.fittingHeight, accuracy: 1, "all of it is visible while it rings")
+        XCTAssertGreaterThan(frame(note).height, whole.height)
+        controller.places.commitMoves()
+        XCTAssertEqual(saved(note).frame, whole)
+        note.dismissAlarm()
+        XCTAssertEqual(frame(note), whole)
+    }
+
     // MARK: Alarms
 
     func testSnoozeAndRepeat() throws {

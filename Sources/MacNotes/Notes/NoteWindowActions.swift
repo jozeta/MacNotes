@@ -87,12 +87,11 @@ extension NoteWindowController {
 
     @objc func fitToText() {
         guard !content.isFolded else { return }
-        resize(to: FramePlacement.resized(panel.frame, height: content.fittingHeight, on: screen))
-    }
-
-    private func resize(to frame: CGRect) {
-        enlargedForNow = nil
-        setSize(frame)
+        let frame = FramePlacement.resized(wholeFrame, height: content.fittingHeightWithoutAlarm, on: screen)
+        // The buttons of an alarm have room only while it rings.
+        let withButtons = FramePlacement.resized(frame, height: content.fittingHeight, on: screen)
+        setSize(withButtons)
+        enlargedForNow = withButtons == frame ? nil : (frame, withButtons)
         wholeHeight = frame.height
         controller.windowMoved(to: frame, for: id, byUser: true)
     }
