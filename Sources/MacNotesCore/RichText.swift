@@ -265,8 +265,9 @@ public enum RichText {
 
     public static func html(_ lines: [RichLine]) -> String {
         var result = ""
-        var lists: [String] = []
-        func close(to count: Int) { while lists.count > count { result += "</li></\(lists.removeLast())>" } }
+        // The level of a line says how far it is indented, not in how many lists it is.
+        var lists: [(tag: String, level: Int)] = []
+        func close(to count: Int) { while lists.count > count { result += "</li></\(lists.removeLast().tag)>" } }
         for line in lines {
             let content = html(line.runs)
             switch line.style {
@@ -278,13 +279,11 @@ public enum RichText {
                 result += "<h\(level)>\(content)</h\(level)>"
             case .bullet, .numbered, .checkbox:
                 let tag = line.style == .numbered ? "ol" : "ul"
-                let depth = min(line.level, lists.count) + 1
-                close(to: depth)
-                if lists.count == depth, lists[depth - 1] != tag { close(to: depth - 1) }
-                if lists.count == depth {
+                close(to: lists.prefix { $0.level < line.level || $0 == (tag, line.level) }.count)
+                if lists.last?.level == line.level {
                     result += "</li><li>"
                 } else {
-                    lists.append(tag)
+                    lists.append((tag, line.level))
                     let start = line.number.map { $0 == 1 || tag == "ul" ? "" : " start=\"\($0)\"" } ?? ""
                     result += "<\(tag)\(start)><li>"
                 }

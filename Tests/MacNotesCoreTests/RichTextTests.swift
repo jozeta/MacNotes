@@ -87,6 +87,22 @@ final class RichTextTests: XCTestCase {
         XCTAssertEqual(RichText.lines(html: RichText.html(lines)).map(RichText.markdown), markdown)
     }
 
+    /// Each level of a list can be indented by any number of spaces.
+    func testItemsWithTheSameIndentationAreInTheSameList() {
+        func html(_ markdown: String) -> String {
+            RichText.html(RichText.lines(markdown: markdown)).replacingOccurrences(of: "<meta charset=\"utf-8\">", with: "")
+        }
+        let nested = "<ul><li>a<ul><li>b</li><li>c</li></ul></li><li>d</li></ul>"
+        for indent in ["  ", "   ", "    ", "        ", "\t"] {
+            XCTAssertEqual(html("- a\n\(indent)- b\n\(indent)- c\n- d"), nested, indent.debugDescription)
+        }
+        XCTAssertEqual(html("    - a\n    - b"), "<ul><li>a</li><li>b</li></ul>")
+        XCTAssertEqual(
+            html("- a\n    - b\n        - c\n    - d"), "<ul><li>a<ul><li>b<ul><li>c</li></ul></li><li>d</li></ul></li></ul>")
+        XCTAssertEqual(html("- a\n        - b\n    - c"), "<ul><li>a<ul><li>b</li></ul><ul><li>c</li></ul></li></ul>")
+        XCTAssertEqual(html("- a\n    1. b\n    - c"), "<ul><li>a<ol><li>b</li></ol><ul><li>c</li></ul></li></ul>")
+    }
+
     /// ⌃Return and other apps end a line with other characters than Return does.
     func testEveryKindOfLineBreakEndsALine() {
         for end in ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"] {
