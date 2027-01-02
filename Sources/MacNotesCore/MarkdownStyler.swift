@@ -200,7 +200,7 @@ private struct LineParser {
     }
 
     private mutating func parseInline(_ range: Range<Int>) {
-        var failed: Set<Delimiter> = []
+        var failed: [Delimiter: Int] = [:]
         var closeBracket = -1
         var linksFailed = false
         var index = range.lowerBound
@@ -288,18 +288,30 @@ private struct LineParser {
     }
 
     /// Returns where to go on: after the styled part, or after the symbols if they style nothing.
-    private mutating func parseEmphasis(at index: Int, in range: Range<Int>, failed: inout Set<Delimiter>) -> Int {
+    private mutating func parseEmphasis(at index: Int, in range: Range<Int>, failed: inout [Delimiter: Int]) -> Int {
         let unit = units[index]
-        let count = run(at: index, end: range.upperBound)
-        let start = index + count
-        let delimiter = Delimiter(unit: unit, count: count)
+        var count = run(at: index, end: range.upperBound)
+        var start = index + count
         let isDouble = unit == Unit.tilde || unit == Unit.equals
         guard count <= 3, !isDouble || count == 2, start < range.upperBound, !Unit.isBlank(units[start]),
-              unit != Unit.underscore || index == 0 || !Unit.isWord(units[index - 1]), !failed.contains(delimiter) else { return start }
-        guard let close = closing(delimiter, from: start, to: range.upperBound) else {
-            failed.insert(delimiter)
-            return start
+              unit != Unit.underscore || index == 0 || !Unit.isWord(units[index - 1]) else { return start }
+        /// Where a search has failed, one that starts later does too.
+        func find(_ count: Int, from place: Int, with search: (Delimiter) -> Int?) -> Int? {
+            let delimiter = Delimiter(unit: unit, count: count)
+            if let last = failed[delimiter], last <= place { return nil }
+            let found = search(delimiter)
+            if found == nil { failed[delimiter] = place }
+            return found
         }
+        var searchStart = start
+        if count == 3 {
+            guard let end = find(3, from: start, with: { firstClosing($0.unit, from: start, to: range.upperBound) }) else { return start }
+            let inner = run(at: end, end: range.upperBound)
+            // In `***a* b**` one of the three ends first, and the other two are around it.
+            if inner < 3 { (count, start, searchStart) = (3 - inner, index + 3 - inner, end + inner) }
+        }
+        guard let close = find(count, from: searchStart, with: { closing($0, from: searchStart, to: range.upperBound) })
+        else { return start }
         if unit == Unit.tilde {
             add(.strikethrough, start..<close)
         } else if unit == Unit.equals {
@@ -313,9 +325,30 @@ private struct LineParser {
         return close + count
     }
 
-    /// Where the closing symbols start. In a longer run they are its last ones, so that `**a *b***` works.
+    /// Where the first symbols are that can end a part of what started with three. Those that end something inside it do not.
+    private func firstClosing(_ unit: unichar, from start: Int, to end: Int) -> Int? {
+        var index = start + 1, open = [1: 0, 2: 0]
+        while index < end {
+            guard units[index] == unit, !literal[index] else {
+                index += 1
+                continue
+            }
+            let count = run(at: index, end: end), after = index + count
+            if count <= 3 {
+                let isEnd = !Unit.isBlank(units[index - 1])
+                    && (unit != Unit.underscore || after >= units.count || !Unit.isWord(units[after]))
+                if isEnd, open[count, default: 0] == 0 { return index }
+                open[count, default: 0] += isEnd ? -1 : after < end && !Unit.isBlank(units[after]) ? 1 : 0
+            }
+            index = after
+        }
+        return nil
+    }
+
+    /// Where the closing symbols start. In a run of three they are the last ones if the other kind is open, so that `**a *b***` works, and
+    /// otherwise the first ones, as in `**a***b*`.
     private func closing(_ delimiter: Delimiter, from start: Int, to end: Int) -> Int? {
-        var index = start + 1
+        var index = start + 1, isOtherOpen = false
         while index < end {
             guard units[index] == delimiter.unit, !literal[index] else {
                 index += 1
@@ -326,7 +359,10 @@ private struct LineParser {
             let fits = count == delimiter.count || (count == 3 && [Unit.star, Unit.underscore].contains(delimiter.unit))
             if fits, !Unit.isBlank(units[index - 1]),
                delimiter.unit != Unit.underscore || after >= units.count || !Unit.isWord(units[after]) {
-                return after - delimiter.count
+                return isOtherOpen ? after - delimiter.count : index
+            }
+            if count + delimiter.count == 3 {
+                isOtherOpen = (!isOtherOpen || Unit.isBlank(units[index - 1])) && after < end && !Unit.isBlank(units[after])
             }
             index = after
         }

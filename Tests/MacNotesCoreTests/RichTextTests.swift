@@ -17,6 +17,9 @@ final class RichTextTests: XCTestCase {
             ("<b>all <i>both</i></b>", "**all *both***"),
             ("<b>word </b>next", "**word** next"),
             ("<ul><li><input type=\"checkbox\" checked> done</li></ul>", "- [x] done"),
+            ("<strong><em>Note</em>: be careful</strong> here", "***Note*: be careful** here"),
+            ("<i><b>Note</b>: be careful</i> here", "***Note**: be careful* here"),
+            ("<b>bold</b><i>italic</i><b>bold</b>", "**bold***italic***bold**"),
             ("a<br>b", "a\nb"),
             ("<div>a</div><div><br></div><div>b</div>", "a\n\nb"),
             ("<b style=\"font-weight:normal\"><span style=\"font-weight:700\">bold</span> not</b>", "**bold** not"),
@@ -66,6 +69,23 @@ final class RichTextTests: XCTestCase {
         for text in ["*not italic*", "# not a heading", "- not a list", "1. not a number", "a [b](https://c.org) d", "`x`"] {
             let markdown = RichText.markdown([RichLine(runs: [RichRun(text)])])
             XCTAssertEqual(MarkdownStyler.spans(in: markdown), [], markdown)
+        }
+    }
+
+    /// Every way to style three words, with and without spaces between them.
+    func testStyledTextLooksTheSameAsMarkdown() {
+        let styles: [RichStyle] = [[], .bold, .italic, [.bold, .italic]]
+        for first in styles {
+            for second in styles {
+                for third in styles {
+                    let runs = [RichRun("one ", first), RichRun("two", second), RichRun(" three", third)]
+                    let markdown = RichText.markdown([RichLine(runs: runs)])
+                    let look = { (runs: [RichRun]) in
+                        runs.flatMap { run in run.text.filter { $0 != " " }.map { RichRun(String($0), run.style) } }
+                    }
+                    XCTAssertEqual(look(RichText.lines(markdown: markdown)[0].runs), look(runs), markdown)
+                }
+            }
         }
     }
 

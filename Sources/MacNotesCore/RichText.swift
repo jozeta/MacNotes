@@ -100,9 +100,12 @@ public enum RichText {
         // Text that only looks like Markdown gets backslashes, as few as possible, because a note shows them.
         var result = ""
         for escaped in ["", "*", "_", "`", "~", "=", "[]", "\\*_`~=[]"] {
-            result = start + links(line.runs, escaping: escaped)
-            if marker.isEmpty { result = escapedStart(result) }
-            if looks(self.line(result)) == wanted { break }
+            // Bold within italic is not the same as italic within bold when only a part of it is both.
+            for symbols in [symbols, italicFirst] {
+                result = start + links(line.runs, symbols, escaping: escaped)
+                if marker.isEmpty { result = escapedStart(result) }
+                if looks(self.line(result)) == wanted { return result }
+            }
         }
         return result
     }
@@ -127,7 +130,7 @@ public enum RichText {
         return result
     }
 
-    private static func links(_ runs: [RichRun], escaping: String) -> String {
+    private static func links(_ runs: [RichRun], _ symbols: [(RichStyle, String)], escaping: String) -> String {
         groups(runs, by: \.link).map { group in
             let text = styled(group[...], symbols[...], escaping: escaping)
             guard let link = group[0].link, LinkPolicy.openableURL(link) != nil, !text.allSatisfy(\.isWhitespace) else { return text }
@@ -139,6 +142,7 @@ public enum RichText {
     private static let symbols: [(RichStyle, String)] = [
         (.highlight, "=="), (.strikethrough, "~~"), (.bold, "**"), (.italic, "*"), (.code, "`"),
     ]
+    private static let italicFirst = [symbols[0], symbols[1], symbols[3], symbols[2], symbols[4]]
 
     /// One style after the other, so that parts with several styles are nested and never overlap.
     private static func styled(_ runs: ArraySlice<RichRun>, _ rest: ArraySlice<(RichStyle, String)>, escaping: String) -> String {

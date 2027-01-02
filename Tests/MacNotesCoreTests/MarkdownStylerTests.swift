@@ -45,6 +45,42 @@ final class MarkdownStylerTests: XCTestCase {
         XCTAssertEqual(styled("- *a*"), ["bullet: -", "italic: a", "symbol: *", "symbol: *"])
     }
 
+    /// As other apps read it: the system has a parser for CommonMark.
+    func testBoldAndItalicTogetherAreReadLikeInOtherApps() throws {
+        for text in [
+            "***a* b**", "***a** b*", "***a* b** c", "***a** b* c", "**a *b***", "*a **b***", "***a***", "**a***b*", "*a***b**",
+            "***a**", "***a*", "**a***", "*a***", "***a", "***a* b *c***", "***a** b **c***",
+            "x ***a* b** y *c* **d**", "___a_ b__", "___a__ b_", "***Note*: text**", "***a* b", "***a** b", "**un*b***", "***å* 😀**",
+        ] {
+            var expected: [String] = []
+            let parsed = try AttributedString(markdown: text)
+            for run in parsed.runs {
+                let intent = run.inlinePresentationIntent ?? []
+                let look = (intent.contains(.stronglyEmphasized) ? "b" : "") + (intent.contains(.emphasized) ? "i" : "")
+                expected += parsed[run.range].characters.map { "\($0)\(look)" }
+            }
+            let found = RichText.lines(markdown: text)[0].runs.flatMap { run in
+                run.text.map { "\($0)" + (run.style.contains(.bold) ? "b" : "") + (run.style.contains(.italic) ? "i" : "") }
+            }
+            XCTAssertEqual(found, expected, text)
+        }
+        for text in ["***a **b** c***", "***a *b* c***"] {
+            let runs = RichText.lines(markdown: text)[0].runs
+            XCTAssertEqual(runs.map(\.text).joined(), "a b c", text)
+            XCTAssertTrue(runs.allSatisfy { $0.style == [.bold, .italic] }, text)
+        }
+    }
+
+    func testThreeSymbolsAreReadQuickly() {
+        let start = Date()
+        for part in ["***a* ", "***a** ", "***a *b* ", "***a **b ", "***a* **b ", "**a***", "***a", "___a_ ", "***a* b ***c** "] {
+            for end in ["", "x**", "x***", String(repeating: "x** ", count: 10_000)] {
+                _ = MarkdownStyler.spans(in: String(repeating: part, count: 20_000) + end)
+            }
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20)
+    }
+
     func testCodeAndEscapesAreLiteral() {
         XCTAssertEqual(styled("`*a*`"), ["code: *a*", "symbol: `", "symbol: `"])
         XCTAssertEqual(styled("*a `*` b*"), ["italic: a `*` b", "symbol: *", "symbol: *", "code: *", "symbol: `", "symbol: `"])
