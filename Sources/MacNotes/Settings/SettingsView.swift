@@ -49,7 +49,7 @@ enum SettingsWindow {
     }
 }
 
-private struct GeneralSettings: View {
+struct GeneralSettings: View {
     @Bindable var preferences: Preferences
     let loginItem: LoginItem
     let notesFolder: URL
@@ -104,6 +104,7 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
+        .frame(maxHeight: 620) // the window must fit on a small screen
         // It may have been changed in System Settings.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in loginItem.refresh() }
     }

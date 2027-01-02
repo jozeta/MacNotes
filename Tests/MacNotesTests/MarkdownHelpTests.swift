@@ -40,4 +40,28 @@ final class MarkdownHelpTests: XCTestCase {
     func testKeysForTheNoteItselfAreExplained() {
         XCTAssertTrue(["⌥⌘M", "⌘W"].allSatisfy(MarkdownHelp.keys.map(\.0).contains))
     }
+
+    func testTheHelpFitsOnASmallScreenAndScrollsWithTheKeyboard() throws {
+        let window = MarkdownHelp.makeWindow()
+        let scroll = try XCTUnwrap(window.contentView as? NSScrollView), content = try XCTUnwrap(scroll.documentView)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(scroll.contentSize.height, 620)
+        XCTAssertEqual(scroll.contentSize.width, content.frame.width, "nothing is cut off at the side")
+        XCTAssertGreaterThanOrEqual(content.frame.height, content.fittingSize.height)
+        let hidden = content.frame.height - 620
+        XCTAssertGreaterThan(hidden, 0)
+        XCTAssertTrue(window.makeFirstResponder(window.initialFirstResponder))
+        XCTAssertTrue(window.firstResponder === scroll)
+        let keys: [(NSEvent.SpecialKey, CGFloat)] = [
+            (.downArrow, 40), (.upArrow, 0), (.upArrow, 0), (.end, hidden), (.home, 0), (.pageDown, hidden),
+        ]
+        for (key, top) in keys {
+            let character = String(key.unicodeScalar)
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .function, timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: 0))
+            window.firstResponder?.keyDown(with: event)
+            XCTAssertEqual(scroll.contentView.bounds.minY, top, "\(key)")
+        }
+    }
 }

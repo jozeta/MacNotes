@@ -1,4 +1,5 @@
 import MacNotesCore
+import ServiceManagement
 import SwiftUI
 import XCTest
 @testable import MacNotes
@@ -39,6 +40,21 @@ final class PreferencesTests: XCTestCase {
 
     func testTheStyleSettingsFitOnASmallScreen() {
         let view = StyleSettings(preferences: Preferences(defaults: defaults()), chooseColor: {})
+        let host = NSHostingController(rootView: view.frame(width: 480).fixedSize(horizontal: false, vertical: true))
+        host.view.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(host.view.fittingSize.height, 400)
+        XCTAssertLessThanOrEqual(host.view.fittingSize.height, 640)
+    }
+
+    func testTheGeneralSettingsFitOnASmallScreen() {
+        struct Login: LoginService {
+            let status = SMAppService.Status.requiresApproval // with the longest message
+            func register() {}
+            func unregister() {}
+        }
+        let view = GeneralSettings(
+            preferences: Preferences(defaults: ownDefaults()), loginItem: LoginItem(service: Login(), isInstalled: true),
+            notesFolder: URL(filePath: "/"))
         let host = NSHostingController(rootView: view.frame(width: 480).fixedSize(horizontal: false, vertical: true))
         host.view.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(host.view.fittingSize.height, 400)

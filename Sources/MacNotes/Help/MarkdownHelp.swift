@@ -41,12 +41,41 @@ enum MarkdownHelp {
     ]
 
     static func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: MarkdownHelpView()))
+        // Not the scroll view of SwiftUI: that one does not scroll with the keyboard.
+        let text = NSHostingView(rootView: MarkdownHelpView()), scroll = KeyboardScrollView()
+        text.frame.size = text.fittingSize
+        scroll.documentView = text
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        // The window must fit on a small screen.
+        let size = NSScrollView.frameSize(
+            forContentSize: NSSize(width: text.frame.width, height: min(text.frame.height, 620)), horizontalScrollerClass: nil,
+            verticalScrollerClass: NSScroller.self, borderType: .noBorder, controlSize: .regular, scrollerStyle: scroll.scrollerStyle)
+        let frame = NSRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window.contentView = scroll
         window.title = "Markdown Help"
-        window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()
+        window.initialFirstResponder = scroll
         return window
+    }
+}
+
+private final class KeyboardScrollView: NSScrollView {
+    override var acceptsFirstResponder: Bool { true }
+    /// The system would pass it on to the text, which does not take it.
+    override func becomeFirstResponder() -> Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        let all = documentView?.frame.height ?? 0, page = contentSize.height - verticalPageScroll
+        let distances: [NSEvent.SpecialKey: CGFloat] = [
+            .downArrow: 40, .upArrow: -40, .pageDown: page, .pageUp: -page, .end: all, .home: -all,
+        ]
+        guard let distance = event.specialKey.flatMap({ distances[$0] }) else { return super.keyDown(with: event) }
+        let top = min(max(0, contentView.bounds.minY + distance), max(0, all - contentSize.height))
+        contentView.scroll(to: NSPoint(x: 0, y: top))
+        reflectScrolledClipView(contentView)
     }
 }
 
