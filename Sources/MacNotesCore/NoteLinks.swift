@@ -37,7 +37,7 @@ extension NoteStore {
         return notes.filter { linking.contains($0.id) }
     }
 
-    /// Each needs a look at all notes.
+    /// After the first, each needs a look at a million characters, which is more than most people write.
     private static let mostTitles = 10
 
     /// Lets the links to a note follow its new title. A title can hold such a link itself, so the links to that note follow too. Only so
@@ -45,7 +45,7 @@ extension NoteStore {
     public func titleChanged(of id: String, from old: String) {
         var changed = [(id: id, old: old)], next = 0
         while next < changed.count {
-            for note in linksFollow(changed[next].id, from: changed[next].old)
+            for note in linksFollow(changed[next].id, from: changed[next].old, isFirst: next == 0)
             where changed.count < Self.mostTitles && !changed.contains(where: { $0.id == note.id }) { changed.append(note) }
             next += 1
         }
@@ -53,11 +53,11 @@ extension NoteStore {
 
     /// Returns the notes of the user that have another title now, with the old one. Links stay as they are if they would lead to another
     /// note, or if the title cannot be in a link.
-    private func linksFollow(_ id: String, from old: String) -> [(id: String, old: String)] {
+    private func linksFollow(_ id: String, from old: String, isFirst: Bool) -> [(id: String, old: String)] {
         guard let new = notes.first(where: { $0.id == id })?.writtenTitle, note(titled: old) == nil, note(titled: new)?.id == id,
               new.utf16.count <= MarkdownStyler.longestNoteLink, Self.links(in: "[[\(new)]]").map(\.title) == [new] else { return [] }
         var changed: [(id: String, old: String)] = []
-        for note in notesToSearch(for: old) {
+        for note in notesToSearch(for: old, in: isFirst ? notes : Self.shortest(of: notes, upTo: 1_000_000)) {
             // In one go: each change in a long text moves all that comes after it.
             let written = note.text as NSString, text = NSMutableString()
             var position = 0
@@ -86,17 +86,20 @@ extension NoteStore {
 
     /// The notes that may link to the title. Up to 10 million characters of the user's own and 2 million of those from elsewhere, the
     /// short ones first: reading more would stop the app for a while.
-    private func notesToSearch(for title: String) -> [Note] {
-        func search(_ notes: [Note], upTo most: Int) -> [Note] {
-            var left = most
-            return notes.map { ($0, $0.text.utf16.count) }.sorted { $0.1 < $1.1 }.prefix { _, length in
-                left -= length
-                return left >= 0
-            }
-            .map(\.0)
+    private func notesToSearch(for title: String, in some: [Note]? = nil) -> [Note] {
+        let notes = some ?? notes
+        return Self.shortest(of: notes.filter { !$0.isFromElsewhere && Self.mayLink($0.text, to: title) }, upTo: 10_000_000)
+            + Self.shortest(of: notes.filter { $0.isFromElsewhere && $0.text.contains("[[") }, upTo: 2_000_000)
+    }
+
+    /// As many notes as fit in so many characters.
+    private static func shortest(of notes: [Note], upTo most: Int) -> [Note] {
+        var left = most
+        return notes.map { ($0, $0.text.utf16.count) }.sorted { $0.1 < $1.1 }.prefix { _, length in
+            left -= length
+            return left >= 0
         }
-        return search(notes.filter { !$0.isFromElsewhere && Self.mayLink($0.text, to: title) }, upTo: 10_000_000)
-            + search(notes.filter { $0.isFromElsewhere && $0.text.contains("[[") }, upTo: 2_000_000)
+        .map(\.0)
     }
 
     /// Reads the text once. Searching for the title in it can take hours in text that was made for that.
