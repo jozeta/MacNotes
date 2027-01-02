@@ -331,10 +331,27 @@ extension NoteFeaturesTests {
         }
         XCTAssertEqual(notes.map { saved($0).frame }, notes.map { Optional(frame($0)) })
         controller.hide(notes[0].id)
-        controller.tidyNotes(nil)
+        controller.undoTidy(nil)
         XCTAssertEqual(notes.dropFirst().map(frame), Array(before.dropFirst()))
         controller.places.commitMoves()
         XCTAssertEqual(saved(notes[0]).frame, before[0], "a note that was hidden since goes back too")
         XCTAssertTrue(controller.places.beforeTidy.isEmpty)
+    }
+
+    func testNotesMadeAfterTidyUpCanBeTidiedToo() throws {
+        func menu() -> [String] { StatusMenu.tidyItems(for: controller).map { ($0.isEnabled ? "" : "-") + $0.title } }
+        XCTAssertEqual(menu(), ["-Tidy Up Notes"])
+        let old = try note(), place = frame(old)
+        XCTAssertEqual(menu(), ["Tidy Up Notes"])
+        controller.tidyNotes(nil)
+        XCTAssertEqual(menu(), ["Undo Tidy Up"])
+        let new = try note(at: CGRect(x: 20, y: 500, width: 260, height: 240)), newPlace = frame(new)
+        XCTAssertEqual(menu(), ["Tidy Up Notes", "Undo Tidy Up"])
+        controller.tidyNotes(nil)
+        XCTAssertFalse(frame(old).intersects(frame(new)))
+        XCTAssertEqual(menu(), ["Undo Tidy Up"])
+        controller.undoTidy(nil)
+        XCTAssertEqual([frame(old), frame(new)], [place, newPlace], "both where the user had them")
+        XCTAssertEqual(menu(), ["Tidy Up Notes"])
     }
 }

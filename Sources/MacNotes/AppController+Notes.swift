@@ -169,14 +169,17 @@ extension AppController {
 // MARK: Tidy up
 
 extension AppController {
-    /// Puts the visible notes of each display in columns, or back.
-    @objc func tidyNotes(_ sender: Any?) {
-        if places.beforeTidy.isEmpty { tidy() } else { undoTidy() }
+    private var notesToTidy: [String] {
+        store.notes(in: .onScreen).filter { showing($0, isRinging: false) == .here }.map(\.id)
+            .filter { windows[$0]?.window?.isVisible == true }
     }
 
-    private func tidy() {
-        let shown = store.notes(in: .onScreen).filter { showing($0, isRinging: false) == .here }.map(\.id)
-            .filter { windows[$0]?.window?.isVisible == true }
+    /// Whether there are visible notes that Tidy Up has not put in their place yet.
+    var canTidy: Bool { notesToTidy.contains { places.beforeTidy[$0] == nil } }
+
+    /// Puts the visible notes of each display in columns.
+    @objc func tidyNotes(_ sender: Any?) {
+        let shown = notesToTidy
         var before: [String: CGRect] = [:], after: [String: CGRect] = [:]
         for screen in places.screens() {
             let ids = shown.filter { id in
@@ -189,11 +192,12 @@ extension AppController {
                 after[id] = windows[id]?.tidy(to: frame)
             }
         }
-        places.tidied(after, before: before)
+        // Undo brings all notes back to where the user had them, also after notes were added and tidied too.
+        places.tidied(after, before: before.merging(places.beforeTidy) { _, first in first })
         changed()
     }
 
-    private func undoTidy() {
+    @objc func undoTidy(_ sender: Any?) {
         for (id, frame) in places.beforeTidy { windows[id]?.place(at: frame, on: places.screens()) }
         // Also those that were hidden since, for when they are shown again.
         let ids = Set(store.notes.map(\.id))

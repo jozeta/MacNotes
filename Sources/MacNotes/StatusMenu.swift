@@ -36,10 +36,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         toggle.isEnabled = !shown.isEmpty
         menu.addItem(toggle)
         if let groups = groupsItem() { menu.addItem(groups) }
-        let undo = !controller.places.beforeTidy.isEmpty
-        let tidy = item(undo ? "Undo Tidy Up" : "Tidy Up Notes", #selector(AppController.tidyNotes(_:)))
-        tidy.isEnabled = !shown.isEmpty
-        menu.addItem(tidy)
+        Self.tidyItems(for: controller).forEach(menu.addItem)
         menu.addItem(item("Notes Library…", #selector(AppController.showLibrary(_:)), shortcut: .library))
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(AppController.showSettings(_:)), key: ","))
@@ -55,6 +52,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = controller
         return item
+    }
+
+    /// Both when notes were made or shown since.
+    static func tidyItems(for controller: AppController) -> [NSMenuItem] {
+        let tidy = NSMenuItem(title: "Tidy Up Notes", action: #selector(AppController.tidyNotes(_:)), keyEquivalent: "")
+        let undo = NSMenuItem(title: "Undo Tidy Up", action: #selector(AppController.undoTidy(_:)), keyEquivalent: "")
+        for item in [tidy, undo] { item.target = controller }
+        tidy.isEnabled = controller.canTidy
+        if controller.places.beforeTidy.isEmpty { return [tidy] }
+        return controller.canTidy ? [tidy, undo] : [undo]
     }
 
     /// Shows the global shortcut beside the item.
