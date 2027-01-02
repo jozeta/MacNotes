@@ -64,11 +64,14 @@ extension NoteTextView {
     private func replaceSelection(with text: String) {
         // Half-composed characters are finished first.
         if hasMarkedText() { unmarkText() }
-        let range = selectedRange()
         // Files on the clipboard can have other line breaks, which would look the same and work differently.
         let text = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        let end = NSRange(location: range.location + (text as NSString).length, length: 0)
-        apply(TextEdit(range: range, replacement: text, selection: end))
+        // The first of several parts is replaced, and the others are deleted, as the system does.
+        apply(selectedRanges.map(\.rangeValue).enumerated().map { index, range in
+            let new = index == 0 ? text : ""
+            let end = NSRange(location: range.location + (new as NSString).length, length: 0)
+            return TextEdit(range: range, replacement: new, selection: end)
+        })
         scrollRangeToVisible(selectedRange())
     }
 

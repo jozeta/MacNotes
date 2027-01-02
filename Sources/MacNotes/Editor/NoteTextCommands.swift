@@ -5,28 +5,42 @@ import MacNotesCore
 
 extension NoteTextView {
     /// Only ticking a box is possible in a locked note.
-    func apply(_ edit: TextEdit, alsoIfLocked: Bool = false) {
+    func apply(_ edit: TextEdit, alsoIfLocked: Bool = false) { apply([edit], alsoIfLocked: alsoIfLocked) }
+
+    /// All in one step for undo. Each edit is as if it were the only one, in order and without overlaps.
+    func apply(_ edits: [TextEdit], alsoIfLocked: Bool = false) {
         let isLocked = !isEditable
         guard !isCut, !isLocked || alsoIfLocked else { return }
         // The system refuses every change otherwise.
         if isLocked { isEditable = true }
         defer { if isLocked { isEditable = false } }
-        guard shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return }
+        guard !edits.isEmpty,
+              shouldChangeText(inRanges: edits.map { NSValue(range: $0.range) }, replacementStrings: edits.map(\.replacement))
+        else { return }
         breakUndoCoalescing()
-        textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
+        // From the end, so that the other ranges stay right, and styled and laid out only once.
+        textStorage?.beginEditing()
+        for edit in edits.reversed() {
+            textStorage?.replaceCharacters(in: edit.range, with: NSAttributedString(string: edit.replacement, attributes: baseAttributes))
+        }
+        textStorage?.endEditing()
         didChangeText()
         breakUndoCoalescing()
-        setSelectedRange(edit.selection)
+        var moved = 0
+        let selections = edits.map { edit in
+            defer { moved += (edit.replacement as NSString).length - edit.range.length }
+            return NSRange(location: edit.selection.location + moved, length: edit.selection.length)
+        }
+        // There can be several selected parts, but only one cursor.
+        let parts = selections.filter { $0.length > 0 }
+        selectedRanges = (parts.isEmpty ? [selections[0]] : parts).map { NSValue(range: $0) }
     }
 
-    @objc func toggleBold(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "**")) }
-    @objc func toggleItalic(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "*")) }
-    @objc func toggleStrikethrough(_ sender: Any?) {
-        apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "~~"))
-    }
-
-    @objc func toggleHighlight(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "==")) }
-    @objc func toggleCode(_ sender: Any?) { apply(MarkdownEditing.toggleWrap(in: string, selection: selectedRange(), with: "`")) }
+    @objc func toggleBold(_ sender: Any?) { toggleWrap("**") }
+    @objc func toggleItalic(_ sender: Any?) { toggleWrap("*") }
+    @objc func toggleStrikethrough(_ sender: Any?) { toggleWrap("~~") }
+    @objc func toggleHighlight(_ sender: Any?) { toggleWrap("==") }
+    @objc func toggleCode(_ sender: Any?) { toggleWrap("`") }
     @objc func makeLink(_ sender: Any?) { apply(MarkdownEditing.link(in: string, selection: selectedRange())) }
 
     @objc func makeNoteLink(_ sender: Any?) { apply(MarkdownEditing.noteLink(in: string, selection: selectedRange())) }
@@ -34,7 +48,7 @@ extension NoteTextView {
     /// The menu item says which style.
     @objc func toggleLineStyle(_ sender: NSMenuItem) {
         guard let style = sender.representedObject as? LineStyle else { return }
-        apply(MarkdownEditing.toggleLines(in: string, selection: selectedRange(), style: style))
+        toggleLines(style)
     }
 
     @objc func toggleCheckbox(_ sender: Any?) { toggleCheckbox(at: selectedRange().location) }
