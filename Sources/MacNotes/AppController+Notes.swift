@@ -182,10 +182,8 @@ extension AppController {
         let shown = notesToTidy
         var before: [String: CGRect] = [:], after: [String: CGRect] = [:]
         for screen in places.screens() {
-            let ids = shown.filter { id in
-                guard let frame = windows[id]?.window?.frame else { return false }
-                return screen.contains(CGPoint(x: frame.midX, y: frame.maxY - FramePlacement.stripHeight / 2))
-            }
+            // Also those that are mostly out of sight.
+            let ids = shown.filter { windows[$0]?.screen == screen }
             let frames = FramePlacement.tidied(ids.compactMap { windows[$0]?.window?.frame }, on: screen)
             for (id, frame) in zip(ids, frames) {
                 before[id] = windows[id]?.wholeFrame

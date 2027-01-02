@@ -364,6 +364,13 @@ extension NoteFeaturesTests {
         XCTAssertTrue(controller.places.beforeTidy.isEmpty)
     }
 
+    func testTidyUpTakesNotesThatAreHalfOutOfSight() throws {
+        let note = try note(at: CGRect(x: -150, y: 300, width: 260, height: 240))
+        XCTAssertEqual(frame(note).minX, -150)
+        controller.tidyNotes(nil)
+        XCTAssertTrue(screen.contains(frame(note)))
+    }
+
     func testNotesMadeAfterTidyUpCanBeTidiedToo() throws {
         func menu() -> [String] { StatusMenu.tidyItems(for: controller).map { ($0.isEnabled ? "" : "-") + $0.title } }
         XCTAssertEqual(menu(), ["-Tidy Up Notes"])

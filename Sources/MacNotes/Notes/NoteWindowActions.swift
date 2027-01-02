@@ -43,7 +43,8 @@ extension NoteWindowController {
         isChangingSize = false
     }
 
-    private var screen: CGRect {
+    /// The one that most of the note is on.
+    var screen: CGRect {
         let screens = controller.places.screens()
         func area(_ screen: CGRect) -> CGFloat {
             let part = screen.intersection(panel.frame)
