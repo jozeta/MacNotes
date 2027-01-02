@@ -138,7 +138,10 @@ extension NoteWindowController {
         menu.popUp(positioning: nil, at: NSPoint(x: 24, y: 36), in: content.ribbonView)
     }
 
-    @objc func setRepeat(_ sender: NSMenuItem) { controller.change(id) { $0.alarmRepeat = sender.representedObject as? AlarmRepeat } }
+    @objc func setRepeat(_ sender: NSMenuItem) {
+        controller.change(id) { $0.setRepeat(sender.representedObject as? AlarmRepeat, now: .now) }
+    }
+
     @objc func togglePin() { controller.change(id) { $0.isPinned.toggle() } }
 
     @objc func dismissAlarm() {

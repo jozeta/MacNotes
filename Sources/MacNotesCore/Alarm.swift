@@ -85,6 +85,13 @@ extension Note {
         if date == nil { alarmRepeat = nil }
     }
 
+    /// "Monday to Friday" does not start in the weekend. An alarm that rings goes on until it is dismissed.
+    public mutating func setRepeat(_ kind: AlarmRepeat?, now: Date, calendar: Calendar = .current) {
+        alarmRepeat = kind
+        guard kind == .weekdays, let alarm, alarm > now, [1, 7].contains(calendar.component(.weekday, from: alarm)) else { return }
+        setNextRepeat(after: alarm, calendar: calendar)
+    }
+
     /// Ends the alarm if it does not repeat.
     mutating func setNextRepeat(after now: Date, calendar: Calendar = .current) {
         let minutes = alarmMinutes

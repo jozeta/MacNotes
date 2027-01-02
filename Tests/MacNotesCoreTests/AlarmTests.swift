@@ -62,4 +62,37 @@ final class AlarmTests: XCTestCase {
         XCTAssertEqual(AlarmPreset.allCases.map(\.title), ["In 15 Minutes", "In 1 Hour", "Tomorrow at 09:00"])
         XCTAssertEqual(AlarmPreset.allCases.map(text), ["16:21", "17:06", "Thu 31 Dec 09:00"])
     }
+
+    // MARK: Repeats
+
+    private func calendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone)!
+        return calendar
+    }
+
+    /// In January 2027. The first is a Friday.
+    private func january(_ day: Int, _ hour: Int, in calendar: Calendar) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))!
+    }
+
+    func testMondayToFridayStartsOnAWeekday() {
+        let calendar = calendar("Europe/Stockholm"), friday = january(1, 12, in: calendar)
+        func first(_ alarm: Date, _ kind: AlarmRepeat?, now: Date? = nil, snoozed: Date? = nil) -> Date? {
+            var note = Note(id: "a", text: "a", created: friday, modified: friday)
+            note.setAlarm(alarm, calendar: calendar)
+            note.snoozedUntil = snoozed
+            note.setRepeat(kind, now: now ?? friday, calendar: calendar)
+            XCTAssertEqual(note.alarmRepeat, kind)
+            return note.alarm
+        }
+        let saturday = january(2, 9, in: calendar), monday = january(4, 9, in: calendar)
+        XCTAssertEqual(first(saturday, .weekdays), monday)
+        XCTAssertEqual(first(january(3, 9, in: calendar), .weekdays), monday)
+        XCTAssertEqual(first(monday, .weekdays), monday)
+        XCTAssertEqual(first(monday + 30, .weekdays), monday + 30)
+        for kind in [.daily, .weekly, nil] as [AlarmRepeat?] { XCTAssertEqual(first(saturday, kind), saturday) }
+        XCTAssertEqual(first(saturday, .weekdays, now: saturday + 60), saturday, "it rings, and must go on")
+        XCTAssertEqual(first(saturday, .weekdays, now: saturday + 60, snoozed: saturday + 600), saturday)
+    }
 }

@@ -140,6 +140,16 @@ final class NoteFeaturesTests: XCTestCase {
         XCTAssertEqual(saved(note).alarmRepeat, .daily)
     }
 
+    func testMondayToFridayMovesAnAlarmOutOfTheWeekend() throws {
+        let note = try note(), item = NSMenuItem()
+        let saturday = try XCTUnwrap(Calendar.current.nextDate(
+            after: .now, matching: DateComponents(hour: 9, minute: 0, weekday: 7), matchingPolicy: .nextTime))
+        controller.store.setAlarm(saturday, for: note.id)
+        item.representedObject = AlarmRepeat.weekdays
+        note.setRepeat(item)
+        XCTAssertEqual(Calendar.current.component(.weekday, from: try XCTUnwrap(saved(note).alarm)), 2)
+    }
+
     // MARK: Which notes are visible
 
     func testANoteFollowsItsApp() throws {
