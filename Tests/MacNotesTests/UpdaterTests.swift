@@ -118,25 +118,6 @@ final class UpdaterTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path), ["MacNotes.app"])
     }
 
-    func testTheUpdateWindowIsInFrontOnlyUntilAnotherWindowIsUsed() async throws {
-        try XCTSkipIf(NSApp?.isActive ?? false)
-        try publish("0.2.0")
-        let updater = updater(), shown = UpdateWindow(updater: updater)
-        await updater.check(byUser: false)
-        let window = try XCTUnwrap(shown.window)
-        defer { window.close() }
-        XCTAssertEqual(window.level, .floating)
-        let settings = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
-        settings.isReleasedWhenClosed = false
-        defer { settings.close() }
-        let popover = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
-        popover.isReleasedWhenClosed = false
-        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: popover)
-        XCTAssertEqual(window.level, .floating, "the alarm of a note is chosen")
-        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settings)
-        XCTAssertEqual(window.level, .normal)
-    }
-
     func testNothingUnexpectedIsInstalled() async throws {
         let attempts: [(String, () throws -> Void)] = [
             ("another key", { try self.publish("0.2.0", key: Curve25519.Signing.PrivateKey()) }),
@@ -295,5 +276,56 @@ final class UpdaterTests: XCTestCase {
         server.error = URLError(.networkConnectionLost)
         await updater.install()
         guard case .failed(_, true) = updater.state else { return XCTFail("\(updater.state)") }
+    }
+}
+
+// MARK: The window
+
+extension UpdaterTests {
+    func testTheUpdateWindowIsInFrontOnlyUntilAnotherWindowIsUsed() async throws {
+        try XCTSkipIf(NSApp?.isActive ?? false)
+        try publish("0.2.0")
+        let updater = updater(), shown = UpdateWindow(updater: updater)
+        await updater.check(byUser: false)
+        let window = try XCTUnwrap(shown.window)
+        defer { window.close() }
+        XCTAssertEqual(window.level, .floating)
+        let settings = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        settings.isReleasedWhenClosed = false
+        defer { settings.close() }
+        let popover = NSWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: true)
+        popover.isReleasedWhenClosed = false
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: popover)
+        XCTAssertEqual(window.level, .floating, "the alarm of a note is chosen")
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settings)
+        XCTAssertEqual(window.level, .normal)
+    }
+
+    func testTheWindowComesToTheFrontWheneverTheUserAsks() async throws {
+        try publish("0.2.0")
+        let updater = updater()
+        await updater.check(byUser: true)
+        let isDownloading = expectation(description: "the download started")
+        var finish: CheckedContinuation<Void, Never>?
+        server.meanwhile = {
+            await withCheckedContinuation { finish = $0; isDownloading.fulfill() }
+        }
+        let installing = Task { await updater.install() }
+        await fulfillment(of: [isDownloading], timeout: 5)
+        // The progress was closed, and the user wants to see it again.
+        let shown = UpdateWindow(updater: updater)
+        var inFront: [NSWindow] = []
+        shown.bringToFront = { inFront.append($0) }
+        XCTAssertNil(shown.window)
+        shown.checkNow()
+        let window = try XCTUnwrap(shown.window)
+        XCTAssertEqual(inFront, [window])
+        XCTAssertEqual(window.level, .normal, "only the one at the start stays above other apps")
+        shown.checkNow()
+        XCTAssertEqual(inFront, [window, window], "it can be behind another window")
+        guard case .installing = updater.state else { return XCTFail("\(updater.state)") }
+        updater.onChange = nil // so that no window is shown by the test
+        finish?.resume()
+        await installing.value
     }
 }

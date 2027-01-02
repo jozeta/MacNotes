@@ -66,6 +66,11 @@ struct UpdateView: View {
 final class UpdateWindow: NSObject, NSWindowDelegate {
     private let updater: Updater
     private(set) var window: NSWindow?
+    /// When the user asks for it.
+    var bringToFront: (NSWindow) -> Void = { window in
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
 
     init(updater: Updater) {
         self.updater = updater
@@ -75,29 +80,35 @@ final class UpdateWindow: NSObject, NSWindowDelegate {
             self, selector: #selector(ownWindowIsUsed(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
     }
 
+    /// Also when nothing changes, because an update is being installed: its window may be closed, or behind another.
     func checkNow() {
-        NSApp.activate()
+        bringToFront(window ?? makeWindow())
         Task { await updater.check(byUser: true) }
     }
 
     private func update() {
         guard updater.state != .idle else { return window?.close() ?? () }
         if window == nil {
-            let host = NSHostingController(rootView: UpdateView(updater: updater))
-            host.sizingOptions = .preferredContentSize
-            let new = NSWindow(contentViewController: host)
-            new.title = "Software Update"
-            new.styleMask = [.titled, .closable]
-            new.isReleasedWhenClosed = false
-            new.delegate = self
+            let new = makeWindow()
             // Shown at the start, when another app is used: notes on top must not hide it.
             if !NSApp.isActive { new.level = .floating }
-            new.center()
-            window = new
         }
         guard window?.isVisible == false else { return }
         // At the start it must not take the keyboard from what the user is doing.
         if NSApp.isActive { window?.makeKeyAndOrderFront(nil) } else { window?.orderFrontRegardless() }
+    }
+
+    private func makeWindow() -> NSWindow {
+        let host = NSHostingController(rootView: UpdateView(updater: updater))
+        host.sizingOptions = .preferredContentSize
+        let new = NSWindow(contentViewController: host)
+        new.title = "Software Update"
+        new.styleMask = [.titled, .closable]
+        new.isReleasedWhenClosed = false
+        new.delegate = self
+        new.center()
+        window = new
+        return new
     }
 
     /// From then on it is a window like the others, and must not cover the one that is used.
