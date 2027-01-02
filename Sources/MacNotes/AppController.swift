@@ -328,8 +328,15 @@ extension AppController {
 
     /// Temporary: the notes still count as on screen.
     @objc func toggleAllNotes(_ sender: Any?) {
-        visibility.hiddenForNow = allNotesAreHidden ? [] : Set(store.notes(in: .onScreen).map(\.id))
-        updateWindows()
+        guard !allNotesAreHidden else {
+            visibility.hiddenForNow = []
+            return updateWindows()
+        }
+        visibility.hiddenForNow = Set(store.notes(in: .onScreen).map(\.id))
+        // Its next time would never come while it rings, and the button that ends that is hidden now. Another alarm rings on, so that
+        // it is not missed.
+        for note in store.notes where ringing.contains(note.id) && note.alarmRepeat != nil { store.dismissAlarm(note.id) }
+        changed()
     }
 
     private func run(_ action: ShortcutAction) {

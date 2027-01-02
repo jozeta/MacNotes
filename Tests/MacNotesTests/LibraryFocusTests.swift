@@ -59,4 +59,21 @@ final class LibraryFocusTests: ExtrasTestCase {
             }
         }
     }
+
+    func testTheNotesGetTheKeyboardBackAfterAnEmptyList() async throws {
+        let (model, window) = try await library()
+        let sidebar = try sidebar(of: window)
+        for hasSidebar in [false, true] {
+            if hasSidebar { window.makeFirstResponder(sidebar) }
+            try await settle(window)
+            model.condition.hasAlarm = true
+            try await settle(window)
+            XCTAssertNotNil(model.emptyState)
+            model.condition.hasAlarm = false
+            try await settle(window)
+            let first = window.firstResponder
+            XCTAssertEqual(first === sidebar, hasSidebar, "\(String(describing: first))")
+            XCTAssertFalse(first === window, "nothing has the keyboard")
+        }
+    }
 }

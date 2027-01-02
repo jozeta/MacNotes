@@ -194,4 +194,29 @@ final class MissingFileTests: XCTestCase {
         let store = try fixture.loadedStore()
         XCTAssertEqual(store.notes.filter { $0.color == pink }.count, 1000)
     }
+
+    func testTheDayANoteWasFirstMissedIsSavedByItself() throws {
+        let fixture = StoreFixture(self), ids = try saved(["a"], fixture)
+        try FileManager.default.removeItem(at: fixture.file(ids[0]))
+        let first = try fixture.loadedStore()
+        XCTAssertTrue(first.hasUnsavedChanges)
+        first.flush()
+        fixture.now += 20 * day
+        let second = try fixture.loadedStore()
+        XCTAssertFalse(second.hasUnsavedChanges, "nothing is new")
+        fixture.now += 20 * day
+        let third = try fixture.loadedStore()
+        XCTAssertEqual(third.unreadableEntries.count, 0)
+        XCTAssertTrue(third.hasUnsavedChanges)
+    }
+
+    func testADayInTheFutureCountsAsToday() throws {
+        let fixture = StoreFixture(self), ids = try saved(["a"], fixture)
+        try FileManager.default.removeItem(at: fixture.file(ids[0]))
+        try fixture.loadedStore().flush()
+        fixture.now -= 1000 * day
+        try fixture.loadedStore().flush()
+        fixture.now += 31 * day
+        XCTAssertEqual(try fixture.loadedStore().unreadableEntries.count, 0)
+    }
 }

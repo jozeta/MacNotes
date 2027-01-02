@@ -120,4 +120,27 @@ final class SeveralPartsTests: XCTestCase {
         XCTAssertEqual(view.string, String(repeating: "**a**bcd\n", count: count))
         XCTAssertEqual(view.selectedRanges.count, count)
     }
+
+    func testPartsThatHadTheStyleStaySelected() {
+        let view = editor("**a**bc\nabc", [part(2, 1), part(8, 1)])
+        view.toggleBold(nil)
+        XCTAssertEqual(view.selectedRanges, [part(2, 1), part(10, 1)].map { NSValue(range: $0) })
+        view.toggleBold(nil)
+        XCTAssertEqual(view.string, "abc\nabc")
+
+        let lines = editor("one\ntwo\n# three", [part(0, 3), part(10, 5)])
+        choose(.heading(1), in: lines)
+        XCTAssertEqual(lines.string, "# one\ntwo\n# three")
+        XCTAssertEqual(lines.selectedRanges.count, 2)
+        choose(.heading(1), in: lines)
+        XCTAssertEqual(lines.string, "one\ntwo\nthree")
+    }
+
+    func testAColumnInOneLongLineDoesNotStopTheApp() {
+        let count = 800, line = String(repeating: "abcd **efg** ", count: 4000)
+        let view = editor(line, (0..<count).map { part($0 * 65, 1) })
+        let clock = ContinuousClock()
+        XCTAssertLessThan(clock.measure { view.toggleItalic(nil) }, .seconds(4 * slowness))
+        XCTAssertTrue(view.string.hasPrefix("*a*bcd **efg** abcd"))
+    }
 }

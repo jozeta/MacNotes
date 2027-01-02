@@ -126,6 +126,8 @@ private struct LineParser {
     private var literal: [Bool]
     /// How far to look for the ends of addresses, in all. Only a line full of unfinished links needs more.
     private var searchSteps: Int
+    /// The same for the ends of what starts with three symbols, which can be far away while the next start is near.
+    private var emphasisSteps: Int
     /// No link can end after this one.
     private let lastParenthesis: Int
     /// Where each code part starts, and its closing backtick.
@@ -135,6 +137,7 @@ private struct LineParser {
         self.units = units
         self.offset = offset
         searchSteps = 1000 + 8 * units.count
+        emphasisSteps = searchSteps
         lastParenthesis = units.lastIndex(of: Unit.closeParenthesis) ?? -1
         literal = Array(repeating: false, count: units.count)
         findLiterals()
@@ -326,9 +329,11 @@ private struct LineParser {
     }
 
     /// Where the first symbols are that can end a part of what started with three. Those that end something inside it do not.
-    private func firstClosing(_ unit: unichar, from start: Int, to end: Int) -> Int? {
+    private mutating func firstClosing(_ unit: unichar, from start: Int, to end: Int) -> Int? {
         var index = start + 1, open = [1: 0, 2: 0]
         while index < end {
+            emphasisSteps -= 1
+            if emphasisSteps < 0 { return nil }
             guard units[index] == unit, !literal[index] else {
                 index += 1
                 continue

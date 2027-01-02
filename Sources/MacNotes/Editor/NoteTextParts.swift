@@ -11,7 +11,8 @@ extension NoteTextView {
             // A column can go past the end of a line, where there is nothing to style.
             parts.removeAll { text.substring(with: $0).allSatisfy(\.isWhitespace) }
         }
-        toggle(parts.map { MarkdownEditing.wrapping(all, $0, with: symbol) })
+        let changes = MarkdownEditing.wrapping(all, parts, with: symbol)
+        toggle(zip(parts, changes).map { PartChange(part: $0, edit: $1.edit, isRemoving: $1.isRemoving) })
     }
 
     func toggleLines(_ style: LineStyle) {
@@ -19,21 +20,27 @@ extension NoteTextView {
         toggle(selectedBlocks.map { block in
             let edit = MarkdownEditing.toggleLines(in: all, selection: block, style: style)
             let plain = MarkdownEditing.toggleLines(in: all, selection: edit.range, style: .plain)
-            return (edit, style != .plain && plain.replacement == edit.replacement)
+            return PartChange(part: block, edit: edit, isRemoving: style != .plain && plain.replacement == edit.replacement)
         })
     }
 
+    private struct PartChange { let part: NSRange, edit: TextEdit, isRemoving: Bool }
+
     /// A style is taken away only if all parts have it. Otherwise the parts without it get it.
-    private func toggle(_ changes: [(edit: TextEdit, isRemoving: Bool)]) {
+    private func toggle(_ changes: [PartChange]) {
         guard changes.count > 1 else { return apply(changes.map(\.edit)) }
-        let adding = changes.filter { !$0.isRemoving }
-        var end = 0
-        // Two parts can share a symbol, which can be taken away only once.
-        apply((adding.isEmpty ? changes : adding).map(\.edit).filter { edit in
-            guard edit.range.location >= end else { return false }
-            end = NSMaxRange(edit.range)
-            return true
-        })
+        let isAdding = changes.contains { !$0.isRemoving }, text = string as NSString
+        var result: [(edit: TextEdit, isKept: Bool)] = []
+        for change in changes {
+            let isKept = isAdding && change.isRemoving, part = change.part
+            // What has the style already stays as it is, and selected.
+            let edit = isKept ? TextEdit(range: part, replacement: text.substring(with: part), selection: part) : change.edit
+            func overlapsLast() -> Bool { result.last.map { edit.range.location < NSMaxRange($0.edit.range) } ?? false }
+            // Two parts can share a symbol, which can be taken away only once. A real change goes before none.
+            while !isKept, result.last?.isKept == true, overlapsLast() { result.removeLast() }
+            if !overlapsLast() { result.append((edit, isKept)) }
+        }
+        apply(result.map(\.edit))
     }
 
     /// Parts on the same line, or on lines that follow each other, are one: a column becomes one list.

@@ -13,8 +13,10 @@ extension LibraryFile.Entry {
         // One of the trash would be deleted again, although someone has put the file back.
         if case .trashed = state { return nil }
         var entry = self
-        entry.missingSince = missingSince ?? now
-        return isFromElsewhere != true && now.timeIntervalSince(missingSince ?? now) < Self.longestWait ? entry : nil
+        // A day in the future would never pass.
+        let since = min(missingSince ?? now, now)
+        entry.missingSince = since
+        return isFromElsewhere != true && now.timeIntervalSince(since) < Self.longestWait ? entry : nil
     }
 }
 
@@ -23,7 +25,11 @@ extension NoteStore {
     /// chose for the note is kept until then. For the start, once the files are read.
     func keepMissing(_ entries: [String: LibraryFile.Entry], files: [TextFile]) {
         let present = Set(files.map(\.id)), unreadable = unreadableEntries, now = currentDate
-        let missing = entries.values.filter { !present.contains($0.id) }.compactMap { $0.missing(now: now) }
+        let gone = entries.values.filter { !present.contains($0.id) }, missing = gone.compactMap { $0.missing(now: now) }
+        // Otherwise the days would start again each time, and the name would still count as the note's own.
+        if missing.count < gone.count || missing.contains(where: { $0.missingSince != entries[$0.id]?.missingSince }) {
+            libraryIsUnsaved = true
+        }
         unreadableEntries = missing
         giveBackSettings(to: notes.indices.filter { entries[notes[$0].id]?.isAbout(knownHashes[notes[$0].id]) != true })
         // Never more in the library than the notes that are allowed. The last ones to go are the most likely to come back.

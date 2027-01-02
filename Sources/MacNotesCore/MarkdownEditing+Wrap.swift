@@ -5,14 +5,23 @@ extension MarkdownEditing {
     /// Puts `symbol` around the selection, or takes the style away if all of it has it. Several lines are wrapped one by one,
     /// because no style crosses a line break.
     public static func toggleWrap(in text: String, selection: NSRange, with symbol: String) -> TextEdit {
-        wrapping(text, selection, with: symbol).edit
+        var line: StyledLine?
+        return wrapping(text, selection, with: symbol, in: &line).edit
+    }
+
+    /// For several parts of the text, each as if it were the only one.
+    public static func wrapping(_ text: String, _ selections: [NSRange], with symbol: String) -> [(edit: TextEdit, isRemoving: Bool)] {
+        var line: StyledLine?
+        return selections.map { wrapping(text, $0, with: symbol, in: &line) }
     }
 
     /// Also whether the style is taken away. The length does not tell: symbols inside the selection go in both cases.
-    public static func wrapping(_ text: String, _ selection: NSRange, with symbol: String) -> (edit: TextEdit, isRemoving: Bool) {
+    private static func wrapping(
+        _ text: String, _ selection: NSRange, with symbol: String, in line: inout StyledLine?
+    ) -> (edit: TextEdit, isRemoving: Bool) {
         let string = text as NSString, length = (symbol as NSString).length
         let parts = wrappableParts(of: string, in: selection).map { part in
-            (range: part, styled: styledParts(of: text, near: part, by: symbol))
+            (range: part, styled: styledParts(of: text, near: part, by: symbol, in: &line))
         }
         let only = parts.count == 1 ? parts[0].range : NSRange(location: selection.location, length: 0)
         // Also when the symbols style nothing, such as those around a cursor.
@@ -53,8 +62,29 @@ extension MarkdownEditing {
         var whole: NSRange { open.union(close) }
     }
 
-    /// The parts with the style that the range touches, and whether all of the range has it.
-    private static func styledParts(of text: String, near range: NSRange, by symbol: String) -> (all: [StyledPart], isComplete: Bool) {
+    /// The parts of a line that have a style. It is read once for all selected parts of it, because a line can be very long.
+    private struct StyledLine {
+        let range: NSRange, parts: [StyledPart]
+        /// The parts and all symbols.
+        let covered: IndexSet
+    }
+
+    /// The parts with the style that the range touches, and whether all of the range has it. The range is within a line.
+    private static func styledParts(
+        of text: String, near range: NSRange, by symbol: String, in line: inout StyledLine?
+    ) -> (all: [StyledPart], isComplete: Bool) {
+        let string = text as NSString
+        let known = line.flatMap { $0.range.location <= range.location && NSMaxRange($0.range) >= NSMaxRange(range) ? $0 : nil }
+        let styled = known ?? styledLine(of: text, string.lineRange(for: range), by: symbol)
+        line = styled
+        let parts = styled.parts.filter { $0.whole.location <= NSMaxRange(range) && NSMaxRange($0.whole) >= range.location }
+        let isComplete = (range.location..<NSMaxRange(range)).allSatisfy {
+            styled.covered.contains($0) || isBlank(string.character(at: $0))
+        }
+        return (parts, !parts.isEmpty && isComplete)
+    }
+
+    private static func styledLine(of text: String, _ range: NSRange, by symbol: String) -> StyledLine {
         let length = (symbol as NSString).length, spans = MarkdownStyler.spans(in: text, range: range)
         let symbols = spans.filter { $0.kind == .symbol }.map(\.range)
         let opening = Dictionary(symbols.map { (NSMaxRange($0), $0) }) { first, _ in first }
@@ -67,14 +97,11 @@ extension MarkdownEditing {
                 open: NSRange(location: open.location, length: length),
                 close: NSRange(location: NSMaxRange(close) - length, length: length))
         }
-        .filter { $0.whole.location <= NSMaxRange(range) && NSMaxRange($0.whole) >= range.location }
-
-        var rest = IndexSet(integersIn: range.location..<NSMaxRange(range))
+        var covered = IndexSet()
         for range in (symbols + contents).sorted(by: { $0.location < $1.location }) {
-            rest.remove(integersIn: range.location..<NSMaxRange(range))
+            covered.insert(integersIn: range.location..<NSMaxRange(range))
         }
-        let string = text as NSString
-        return (parts, !parts.isEmpty && rest.allSatisfy { isBlank(string.character(at: $0)) })
+        return StyledLine(range: range, parts: parts, covered: covered)
     }
 
     private static func kind(of symbol: String) -> MarkdownSpan.Kind {

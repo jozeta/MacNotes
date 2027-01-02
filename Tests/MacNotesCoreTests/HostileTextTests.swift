@@ -206,4 +206,12 @@ final class HostileTextTests: XCTestCase {
         store.create(text: "[[s" + marks + "]]", color: .yellow, position: .desktop)
         XCTAssertLessThan(fastest { _ = store.notesLinking(to: id) }, .milliseconds(700) * slowness)
     }
+
+    func testSymbolsThatEndFarAwayAreReadInTime() {
+        let units = [("", "***a ***b*** ", "c*"), ("", "___a ___b___ ", "c_"), ("___a", "b_ ___a__a_", ""), ("", "b_[___b_", "")]
+        for (start, unit, end) in units {
+            let texts = [1: 600, 4: 2400].mapValues { start + String(repeating: unit, count: $0) + end }
+            assertLinear(unit) { _ = MarkdownStyler.spans(in: texts[$0] ?? "") }
+        }
+    }
 }
