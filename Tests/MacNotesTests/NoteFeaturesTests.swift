@@ -157,6 +157,28 @@ final class NoteFeaturesTests: XCTestCase {
         controller.focusChanged(to: nil)
         XCTAssertFalse(isVisible(work))
     }
+
+    func testAnotherGroupHidesNotesThatWereOpenedBefore() throws {
+        let home = try note(), used = try note()
+        for note in [home, used] { controller.store.update(note.id) { $0.group = "home" } }
+        func open() {
+            for note in [home, used] { controller.visibility.open(note.id) }
+            controller.updateWindows()
+        }
+        open()
+        controller.visibility.isInUse = { $0 == used.id }
+        controller.preferences.shownGroup = "work"
+        controller.visibility.group = "work"
+        controller.updateWindows()
+        XCTAssertEqual([isVisible(home), isVisible(used)], [false, true], "not the one that is being written in")
+        open()
+        controller.visibility.group = "work"
+        controller.focusChanged(to: .only("work"))
+        XCTAssertTrue(isVisible(home), "the same group is no change")
+        controller.focusChanged(to: .all)
+        controller.focusChanged(to: .only("work"))
+        XCTAssertEqual([isVisible(home), isVisible(used)], [false, true])
+    }
 }
 
 // MARK: Labels

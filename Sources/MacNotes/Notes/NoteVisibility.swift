@@ -11,18 +11,28 @@ final class NoteVisibility {
     /// The ids of those that exist.
     var groups = NoteGroup.standard.map(\.id)
     /// Chosen by hand.
-    var group: String?
+    var group: String? { didSet { groupChanged(from: shownGroup(oldValue, focus)) } }
     /// Set by a Focus, and stronger than the choice by hand.
-    var focus: FocusChoice?
-    var shownGroup: String? {
+    var focus: FocusChoice? { didSet { groupChanged(from: shownGroup(group, oldValue)) } }
+    var shownGroup: String? { shownGroup(group, focus) }
+
+    private func shownGroup(_ group: String?, _ focus: FocusChoice?) -> String? {
         switch focus {
         case nil: group
         case .all: nil
         case .only(let group): group
         }
     }
-    /// Opened although they belong to another app or group. They stay until the next change of app.
+
+    /// Who chooses a group wants to see only that, but not lose the note they are writing in.
+    private func groupChanged(from old: String?) {
+        if shownGroup != old { opened = opened.filter(isInUse) }
+    }
+
+    /// Opened although they belong to another app or group. They stay until the next change of app or group.
     private var opened: Set<String> = []
+    /// Whether a note has the keyboard, or one of its windows.
+    var isInUse: (String) -> Bool = { _ in false }
     private(set) var frontApp: String?
     private var onChange: () -> Void = {}
 
