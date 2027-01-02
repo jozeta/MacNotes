@@ -6,12 +6,32 @@ extension NotePaper {
     /// How much the paper covers of what is behind it.
     var opacity: CGFloat {
         guard theme.isTranslucent else { return 1 }
-        let isGlass = theme == .glass
-        // Without blur nothing evens out what is behind the text, so more of it is covered.
-        let middle = isGlass ? (effects.blurs ? 0.5 : 0.8) : 0.85, least = effects.blurs ? 0.15 : 0.72
-        let part = effects.seeThrough * 2
-        return part <= 1 ? 1 - (1 - middle) * part : middle - (middle - least) * (part - 1)
+        let least = leastOpacity
+        let middle = theme == .mac ? 0.85 : effects.blurs ? 0.5 : 0.8
+        // Also when the least is more than that, so that the slider always changes something.
+        let usual = max(middle, least + (1 - least) * 0.3), part = effects.seeThrough * 2
+        return part <= 1 ? 1 - (1 - usual) * part : usual - (usual - least) * (part - 1)
     }
+
+    /// Without blur nothing evens out what is behind the text, which may be as dark or light as the text itself.
+    private var leastOpacity: Double {
+        guard !effects.blurs else { return 0.15 }
+        var opacity = 0.7
+        while opacity < 1, NoteColors.contrast(textOnPaper, Theme.mix(paper, opacity, textOnPaper)) < 4.6 {
+            opacity = min(opacity + 0.02, 1)
+        }
+        return opacity
+    }
+
+    private var textOnPaper: RGB { RGB(hex: NoteColors.textIsDark(on: paper) ? 0x000000 : 0xFFFFFF) }
+
+    /// The hardest to read on. The same for all positions of the slider, so that the text need not be styled again.
+    var worstPaper: RGB {
+        theme.isTranslucent && !effects.blurs ? Theme.mix(paper, leastOpacity, textOnPaper) : paper
+    }
+
+    /// On the curled corner of Realistic. Not more than usual behind white text.
+    var cornerLight: CGFloat { min(0.56 * effects.shine, textColor == .white ? 0.28 : 1) }
 
     /// Light on the upper part. Not on a light note with white text, which it would make hard to read.
     var hasGloss: Bool {

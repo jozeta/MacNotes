@@ -182,7 +182,15 @@ final class NoteWindowController: NSWindowController, NSWindowDelegate {
     func applyStyle() {
         let style = controller.preferences.noteStyle, isDark = panel.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         guard shownStyle != style || shownColor != note.color || isShownDark != isDark else { return }
+        var styleBefore = shownStyle
+        styleBefore?.effects.seeThrough = style.effects.seeThrough
+        styleBefore?.effects.shine = style.effects.shine
+        let onlyPaperChanges = styleBefore == style && shownColor == note.color && isShownDark == isDark
         (shownStyle, shownColor, isShownDark) = (style, note.color, isDark)
+        if onlyPaperChanges {
+            textView.apply(effects: style.effects)
+            return content.apply(textView.paper, padding: style.padding)
+        }
         // First, because the room for the ribbon depends on where the text starts.
         textView.apply(style: style, color: note.color, isDark: isDark)
         content.apply(textView.paper, padding: style.padding)

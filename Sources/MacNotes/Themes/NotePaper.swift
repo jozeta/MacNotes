@@ -32,7 +32,7 @@ struct NotePaper {
 
     /// The text colour, fainter but still readable.
     func fadedTextColor(_ opacity: Double, contrast: Double = 4.5) -> NSColor {
-        textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: paper, contrast: contrast))
+        textColor.withAlphaComponent(NoteColors.textOpacity(opacity, on: worstPaper, contrast: contrast))
     }
 
     /// Behind highlighted text: amber that keeps dark or light text readable.
@@ -85,7 +85,7 @@ struct NotePaper {
             // The glued edge at the top, and light falling on the curled corner.
             let top = NSRect(x: rect.minX, y: rect.maxY - rect.height * 0.16, width: rect.width, height: rect.height * 0.16)
             NSGradient(starting: NSColor.black.withAlphaComponent(0.1), ending: .clear)?.draw(in: top, angle: -90)
-            NSGradient(colorsAndLocations: (.clear, 0), (.clear, 0.6), (NSColor.white.withAlphaComponent(0.56 * effects.shine), 0.88),
+            NSGradient(colorsAndLocations: (.clear, 0), (.clear, 0.6), (NSColor.white.withAlphaComponent(cornerLight), 0.88),
                        (NSColor.black.withAlphaComponent(0.08), 1))?.draw(in: rect, angle: -45)
         case .cartoon:
             Self.ink.setStroke()

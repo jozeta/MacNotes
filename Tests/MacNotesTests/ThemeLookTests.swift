@@ -1,5 +1,5 @@
 import AppKit
-@testable import MacNotesCore
+import MacNotesCore
 import XCTest
 @testable import MacNotes
 
@@ -146,13 +146,16 @@ final class ThemeLookTests: ExtrasTestCase {
     /// Nothing evens out what is behind the paper then.
     func testTextIsReadableWithoutBlurOnAnyWallpaper() {
         for theme in [ThemeID.mac, .glass] {
-            for color in NoteColors.presets.map(\.rgb) {
+            for color in NoteColors.presets.map(\.rgb) + [0x007AFF, 0x777777, 0x204080, 0xFF0000, 0x000000].map(RGB.init(hex:)) {
                 for isDark in [false, true] {
                     let paper = paper(theme, PaperEffects(seeThrough: 1, blurs: false), color: color, isDark: isDark)
                     let text = RGB(hex: paper.textColor == .black ? 0x000000 : 0xFFFFFF)
                     for behind in [RGB(hex: 0x000000), RGB(hex: 0xFFFFFF)] {
-                        let seen = Theme.mix(paper.paper, paper.opacity, behind)
-                        XCTAssertGreaterThanOrEqual(NoteColors.contrast(text, seen), 4.5, "\(theme) \(color) \(isDark) \(behind)")
+                        let seen = Theme.mix(paper.paper, paper.opacity, behind), place = "\(theme) \(color) \(isDark) \(behind)"
+                        XCTAssertGreaterThanOrEqual(NoteColors.contrast(text, seen), 4.5, place)
+                        // Ticked items and symbols.
+                        let faded = Theme.mix(text, paper.fadedTextColor(0.5).alphaComponent, seen)
+                        XCTAssertGreaterThanOrEqual(NoteColors.contrast(faded, seen), 4.49, place)
                     }
                 }
             }
@@ -183,6 +186,29 @@ final class ThemeLookTests: ExtrasTestCase {
             let pictures = try Set([0, 0.5, 1].map { try picture(theme, $0) })
             XCTAssertEqual(pictures.count, theme.shines ? 3 : 1, "\(theme)")
         }
+    }
+
+    /// The light on the curled corner falls on the text.
+    func testShineKeepsWhiteTextReadable() {
+        let dark = RGB(hex: 0x204080)
+        XCTAssertEqual(paper(.realistic, PaperEffects(shine: 1), color: dark).cornerLight, 0.28)
+        XCTAssertEqual(paper(.realistic, PaperEffects(shine: 0), color: dark).cornerLight, 0)
+        XCTAssertGreaterThan(paper(.realistic, PaperEffects(shine: 1)).cornerLight, 0.5)
+    }
+
+    /// A slider changes them many times a second, also of very long notes.
+    func testTheSlidersDoNotStyleTheTextAgain() throws {
+        preferences.noteStyle.theme = .glass
+        let note = try note("a"), view = try editor(note)
+        view.textStorage?.addAttribute(.foregroundColor, value: NSColor.red, range: NSRange(location: 0, length: 1))
+        preferences.noteStyle.effects.seeThrough = 0.9
+        preferences.noteStyle.effects.shine = 0.9
+        controller.changed()
+        XCTAssertEqual(color(0, view), .red)
+        XCTAssertEqual(view.style, preferences.noteStyle)
+        preferences.noteStyle.effects.blurs = false
+        controller.changed()
+        XCTAssertEqual(color(0, view), view.paper.textColor, "faded text depends on the blur")
     }
 
     func testAnOpenNoteFollowsTheEffects() throws {

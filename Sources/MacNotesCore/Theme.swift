@@ -203,7 +203,7 @@ public enum NoteColors {
         return contrast(color, RGB(red: mix(color.red), green: mix(color.green), blue: mix(color.blue)))
     }
 
-    static func contrast(_ one: RGB, _ other: RGB) -> Double {
+    public static func contrast(_ one: RGB, _ other: RGB) -> Double {
         let one = luminance(one), other = luminance(other)
         return (max(one, other) + 0.05) / (min(one, other) + 0.05)
     }

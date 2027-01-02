@@ -88,6 +88,12 @@ final class NoteTextView: NSTextView {
         if minSize.width > 0 { fill(minSize) }
     }
 
+    /// For how clear or shiny the paper is, which does not change the text.
+    func apply(effects: PaperEffects) {
+        style.effects = effects
+        paper = NotePaper(theme: paper.theme, color: paper.color, isDark: paper.isDark, effects: effects)
+    }
+
     func replaceTextFromDisk(_ text: String) {
         let cursor = selectedRange().location
         let beginning = LongText.shown(text)
