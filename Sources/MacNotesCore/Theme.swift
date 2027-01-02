@@ -8,6 +8,8 @@ public enum ThemeID: String, Codable, CaseIterable, Sendable {
     public var followsSystem: Bool { [.glass, .window, .widget, .list, .page].contains(self) }
     /// What is behind the note shines through.
     public var isTranslucent: Bool { self == .mac || self == .glass }
+    /// Light falls on its paper or its edge.
+    public var shines: Bool { [.glass, .realistic, .slate].contains(self) }
     /// The first line looks like a title, in the note's colour.
     public var hasTitleLine: Bool { [.widget, .list, .slate].contains(self) }
     /// The paper is not in the note's colour, so boxes and links are.
@@ -58,6 +60,32 @@ public enum NotePadding: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// How strong the effects of a theme are. Halfway is how the theme was made.
+public struct PaperEffects: Codable, Equatable, Sendable {
+    /// From solid paper to paper that is mostly clear. Only for themes that are translucent.
+    public var seeThrough: Double { didSet { seeThrough = Self.clamped(seeThrough) } }
+    /// From matt to shiny. Only for themes that shine.
+    public var shine: Double { didSet { shine = Self.clamped(shine) } }
+    /// Blurs what is behind translucent paper.
+    public var blurs: Bool
+
+    public init(seeThrough: Double = 0.5, shine: Double = 0.5, blurs: Bool = true) {
+        self.seeThrough = Self.clamped(seeThrough)
+        self.shine = Self.clamped(shine)
+        self.blurs = blurs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            seeThrough: try values.decodeIfPresent(Double.self, forKey: .seeThrough) ?? 0.5,
+            shine: try values.decodeIfPresent(Double.self, forKey: .shine) ?? 0.5,
+            blurs: try values.decodeIfPresent(Bool.self, forKey: .blurs) ?? true)
+    }
+
+    private static func clamped(_ value: Double) -> Double { min(max(value, 0), 1) }
+}
+
 /// How all notes look, apart from their colour.
 public struct NoteStyle: Codable, Equatable, Sendable {
     public static let fontSizes = 10.0...36.0
@@ -71,10 +99,11 @@ public struct NoteStyle: Codable, Equatable, Sendable {
     /// Off: long lines stay on one line, and the note scrolls sideways.
     public var wrapsText: Bool
     public var padding: NotePadding
+    public var effects: PaperEffects
 
     public init(
         theme: ThemeID = .mac, fontName: String? = nil, fontSize: Double = 14, shadow: ShadowStrength = .medium,
-        wrapsText: Bool = true, padding: NotePadding = .medium
+        wrapsText: Bool = true, padding: NotePadding = .medium, effects: PaperEffects = PaperEffects()
     ) {
         self.theme = theme
         self.fontName = fontName
@@ -82,6 +111,7 @@ public struct NoteStyle: Codable, Equatable, Sendable {
         self.shadow = shadow
         self.wrapsText = wrapsText
         self.padding = padding
+        self.effects = effects
     }
 
     public init(from decoder: Decoder) throws {
@@ -92,7 +122,8 @@ public struct NoteStyle: Codable, Equatable, Sendable {
             fontSize: try values.decode(Double.self, forKey: .fontSize),
             shadow: try values.decode(ShadowStrength.self, forKey: .shadow),
             wrapsText: try values.decodeIfPresent(Bool.self, forKey: .wrapsText) ?? true,
-            padding: try values.decodeIfPresent(NotePadding.self, forKey: .padding) ?? .medium
+            padding: try values.decodeIfPresent(NotePadding.self, forKey: .padding) ?? .medium,
+            effects: try values.decodeIfPresent(PaperEffects.self, forKey: .effects) ?? PaperEffects()
         )
     }
 

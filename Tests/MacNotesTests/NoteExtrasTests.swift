@@ -90,6 +90,12 @@ final class NoteExtrasTests: ExtrasTestCase {
         XCTAssertEqual(note.panel.alphaValue, NoteTransparency.medium.opacity)
     }
 
+    func testEachTransparencyLetsMoreThrough() {
+        let opacities = NoteTransparency.allCases.map(\.opacity)
+        XCTAssertEqual(opacities, opacities.sorted(by: >))
+        XCTAssertEqual(NoteTransparency.extraStrong.opacity, 0.35)
+    }
+
     // MARK: Labels by themselves
 
     func testTickingTheLastBoxGivesTheChosenLabel() throws {

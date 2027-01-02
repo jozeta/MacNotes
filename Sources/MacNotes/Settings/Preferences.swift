@@ -3,14 +3,15 @@ import MacNotesCore
 import Observation
 
 enum NoteTransparency: String, Codable, CaseIterable {
-    case light, medium, strong
+    case light, medium, strong, extraStrong
 
-    /// Never so little that the text is hard to read.
+    /// A note is solid again under the pointer, so it can be faint until then.
     var opacity: CGFloat {
         switch self {
         case .light: 0.85
         case .medium: 0.7
         case .strong: 0.5
+        case .extraStrong: 0.35
         }
     }
 }

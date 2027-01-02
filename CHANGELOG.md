@@ -4,6 +4,13 @@ All notable changes to MacNotes are listed here, newest first.
 
 ## Unreleased
 
+- New effects in Settings → Note Style: how see-through the paper of Mac and Glass is, whether what is behind it is blurred, and how much
+  Glass, Realistic and Slate shine.
+- Without the blur, notes no longer look solid for a moment when you change desktops. macOS draws the blur, and is late with it then.
+- "Make all notes transparent" is now "Fade all notes that are not in use", and "Transparent" in the ⋯ menu is "Fade When Not in Use".
+  They work as before, and there is a new strength, Extra Strong.
+- The Note Style settings scroll, so that they fit on a small screen.
+
 ## 0.6.1 (2026-12-31)
 
 - A very long note no longer stops MacNotes at every start. Above 250,000 characters, 10,000 lines or 50,000 Markdown symbols a note shows

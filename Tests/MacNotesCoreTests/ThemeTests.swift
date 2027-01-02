@@ -105,6 +105,15 @@ final class ThemeTests: XCTestCase {
         }
     }
 
+    func testEffectsAreKeptInRangeAndMissingInOlderSettings() throws {
+        let old = Data(#"{"theme":"glass","fontSize":18,"shadow":"light"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: old).effects, PaperEffects())
+        let style = NoteStyle(theme: .glass, effects: PaperEffects(seeThrough: 0.8, shine: 0.1, blurs: false))
+        XCTAssertEqual(try JSONDecoder().decode(NoteStyle.self, from: JSONEncoder().encode(style)), style)
+        let wild = Data(#"{"seeThrough":7,"shine":-3}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(PaperEffects.self, from: wild), PaperEffects(seeThrough: 1, shine: 0))
+    }
+
     func testTextWrapsUnlessTurnedOffAlsoInSettingsSavedBeforeTheOption() throws {
         XCTAssertTrue(NoteStyle.standard.wrapsText)
         XCTAssertEqual(NoteStyle.standard.padding, .medium)

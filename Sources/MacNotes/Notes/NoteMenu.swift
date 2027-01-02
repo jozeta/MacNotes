@@ -72,7 +72,7 @@ private struct Builder {
         if !note.isFolded { add("Fit to Text", #selector(NoteWindowController.fitToText), key: "t", [.command, .option]) }
         add("Lock Note", #selector(NoteWindowController.toggleLock), ticked: note.isLocked)
         let all = context.allAreTransparent
-        add("Transparent", all ? nil : #selector(NoteWindowController.toggleTransparent), ticked: all || note.isTransparent)
+        add("Fade When Not in Use", all ? nil : #selector(NoteWindowController.toggleTransparent), ticked: all || note.isTransparent)
         add("Pin in Library", #selector(NoteWindowController.togglePin), ticked: note.isPinned)
         result.addItem(.separator())
         add("Duplicate", #selector(NoteWindowController.duplicate))

@@ -76,7 +76,7 @@ final class NoteTextView: NSTextView {
 
     func apply(style: NoteStyle, color: RGB, isDark: Bool = false) {
         self.style = style
-        paper = NotePaper(theme: style.theme, color: color, isDark: isDark)
+        paper = NotePaper(theme: style.theme, color: color, isDark: isDark, effects: style.effects)
         textContainerInset = Self.inset(for: style.padding)
         layout.roundCheckboxes = style.theme == .mac || style.theme.followsSystem || style.theme == .slate
         layout.accent = style.theme.hasAccents ? (paper.accentColor, paper.tickColor) : nil

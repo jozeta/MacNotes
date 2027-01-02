@@ -11,8 +11,10 @@ struct NotePaper {
     let isDark: Bool
     /// What the text is on.
     let paper: RGB
+    let effects: PaperEffects
 
-    init(theme: ThemeID, color: RGB, isDark: Bool = false) {
+    init(theme: ThemeID, color: RGB, isDark: Bool = false, effects: PaperEffects = PaperEffects()) {
+        self.effects = effects
         self.theme = theme
         self.color = color
         self.isDark = isDark && theme.followsSystem
@@ -83,7 +85,7 @@ struct NotePaper {
             // The glued edge at the top, and light falling on the curled corner.
             let top = NSRect(x: rect.minX, y: rect.maxY - rect.height * 0.16, width: rect.width, height: rect.height * 0.16)
             NSGradient(starting: NSColor.black.withAlphaComponent(0.1), ending: .clear)?.draw(in: top, angle: -90)
-            NSGradient(colorsAndLocations: (.clear, 0), (.clear, 0.6), (NSColor.white.withAlphaComponent(0.28), 0.88),
+            NSGradient(colorsAndLocations: (.clear, 0), (.clear, 0.6), (NSColor.white.withAlphaComponent(0.56 * effects.shine), 0.88),
                        (NSColor.black.withAlphaComponent(0.08), 1))?.draw(in: rect, angle: -45)
         case .cartoon:
             Self.ink.setStroke()
@@ -97,6 +99,7 @@ struct NotePaper {
                 NSBezierPath(ovalIn: NSRect(x: rect.minX + 12, y: hole - 5, width: 10, height: 10)).fill()
             }
         }
+        if hasGloss { drawGloss(in: rect) }
         if theme.followsSystem { drawEdge(outline) }
     }
 
@@ -155,6 +158,8 @@ struct NotePaper {
 
 /// The paper behind a note's text.
 final class PaperView: NSView {
+    /// macOS draws the blur, and after a change of desktop it comes back late.
+    var showsBlur: Bool { !blur.isHidden }
     var paper = NotePaper(theme: .mac, color: .yellow) { didSet { update() } }
     private let blur = NSVisualEffectView()
     private let tint = PaperTintView()
@@ -179,11 +184,11 @@ final class PaperView: NSView {
 
     @objc private func update() {
         let isOpaque = !paper.theme.isTranslucent || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        blur.isHidden = isOpaque
+        blur.isHidden = isOpaque || !paper.effects.blurs
         // A light material behind dark text and the other way round keeps the text readable on any wallpaper.
         blur.appearance = NSAppearance(named: paper.textColor == .black ? .aqua : .darkAqua)
         tint.paper = paper
-        tint.opacity = isOpaque ? 1 : paper.theme == .glass ? 0.5 : 0.85
+        tint.opacity = isOpaque ? 1 : paper.opacity
         tint.needsDisplay = true
         updateMask()
     }

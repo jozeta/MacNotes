@@ -109,7 +109,7 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct StyleSettings: View {
+struct StyleSettings: View {
     @Bindable var preferences: Preferences
     let chooseColor: () -> Void
     private let families = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
@@ -158,16 +158,18 @@ private struct StyleSettings: View {
                 }
                 Toggle("Word wrap", isOn: $preferences.noteStyle.wrapsText)
             }
+            effects
             Section {
-                Picker("Transparency", selection: $preferences.transparency) {
+                Toggle("Fade all notes that are not in use", isOn: $preferences.allNotesAreTransparent)
+                Picker("How much", selection: $preferences.transparency) {
                     Text("Light").tag(NoteTransparency.light)
                     Text("Medium").tag(NoteTransparency.medium)
                     Text("Strong").tag(NoteTransparency.strong)
+                    Text("Extra Strong").tag(NoteTransparency.extraStrong)
                 }
                 .pickerStyle(.segmented)
-                Toggle("Make all notes transparent", isOn: $preferences.allNotesAreTransparent)
             } footer: {
-                Text("For one note, choose Transparent in its ⋯ menu. A note is solid while the pointer is over it or you write in it.")
+                Text("A note is solid while you use it or point at it. For one note, choose Fade When Not in Use in its ⋯ menu.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section {
@@ -180,6 +182,37 @@ private struct StyleSettings: View {
             }
         }
         .formStyle(.grouped)
+        .frame(maxHeight: 620) // the window must fit on a small screen
+    }
+
+    private var effects: some View {
+        Section {
+            slider("See-through paper", value: $preferences.noteStyle.effects.seeThrough, from: "Solid", to: "Clear")
+                .disabled(!preferences.noteStyle.theme.isTranslucent)
+            Toggle("Blur what is behind the paper", isOn: $preferences.noteStyle.effects.blurs)
+                .disabled(!preferences.noteStyle.theme.isTranslucent)
+            slider("Shine", value: $preferences.noteStyle.effects.shine, from: "Matt", to: "Shiny")
+                .disabled(!preferences.noteStyle.theme.shines)
+            Button("Restore Standard Effects") { preferences.noteStyle.effects = PaperEffects() }
+                .disabled(preferences.noteStyle.effects == PaperEffects())
+        } header: {
+            Text("Effects")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("See-through paper and blur are for Mac and Glass. Shine is for Glass, Realistic and Slate.")
+                Text("If notes look solid for a moment when you change desktops, turn off the blur.")
+            }
+            .font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func slider(_ title: String, value: Binding<Double>, from least: String, to most: String) -> some View {
+        LabeledContent(title) {
+            Slider(value: value, in: 0...1) { Text(title) } minimumValueLabel: { Text(least) } maximumValueLabel: { Text(most) }
+                .labelsHidden()
+                .frame(width: 240)
+                .accessibilityValue("\(Int((value.wrappedValue * 100).rounded())) percent")
+        }
     }
 }
 

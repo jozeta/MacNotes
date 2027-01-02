@@ -3,6 +3,30 @@ import MacNotesCore
 
 /// What the newer themes add to their paper. y goes up.
 extension NotePaper {
+    /// How much the paper covers of what is behind it.
+    var opacity: CGFloat {
+        guard theme.isTranslucent else { return 1 }
+        let isGlass = theme == .glass
+        // Without blur nothing evens out what is behind the text, so more of it is covered.
+        let middle = isGlass ? (effects.blurs ? 0.5 : 0.8) : 0.85, least = effects.blurs ? 0.15 : 0.72
+        let part = effects.seeThrough * 2
+        return part <= 1 ? 1 - (1 - middle) * part : middle - (middle - least) * (part - 1)
+    }
+
+    /// Light on the upper part. Not on a light note with white text, which it would make hard to read.
+    var hasGloss: Bool {
+        effects.shine > 0.5 && (theme == .slate || theme == .glass && (isDark || textColor == .black))
+    }
+
+    func drawGloss(in rect: CGRect) {
+        let isOnDark = textColor == .white, strength = effects.shine * 2 - 1
+        // On dark paper only behind the buttons, because it would take contrast from the text.
+        let height = isOnDark ? min(FramePlacement.stripHeight, rect.height) : rect.height * 0.45
+        let top = CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height)
+        NSGradient(starting: .white.withAlphaComponent((isOnDark ? 0.1 : 0.6) * strength), ending: .white.withAlphaComponent(0))?
+            .draw(in: top, angle: -90)
+    }
+
     func drawWindowBar(in rect: CGRect) {
         let bar = CGRect(x: rect.minX, y: rect.maxY - FramePlacement.stripHeight, width: rect.width, height: FramePlacement.stripHeight)
         (isDark ? NSColor.white.withAlphaComponent(0.07) : .black.withAlphaComponent(0.05)).setFill()
@@ -13,7 +37,7 @@ extension NotePaper {
 
     func drawSlate(in rect: CGRect) {
         NSGradient(starting: NSColor(RGB(hex: 0x34383D)), ending: NSColor(RGB(hex: 0x25282C)))?.draw(in: rect, angle: -80)
-        NSColor.white.withAlphaComponent(0.12).setFill()
+        NSColor.white.withAlphaComponent(0.24 * effects.shine).setFill()
         CGRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1).fill(using: .sourceOver)
     }
 
@@ -53,7 +77,7 @@ extension NotePaper {
     /// A thin edge, so that a white or dark note stands out from what is behind it.
     func drawEdge(_ outline: NSBezierPath) {
         let isGlass = theme == .glass, isWhite = isDark || isGlass
-        let opacity = isDark ? (isGlass ? 0.3 : 0.17) : isGlass ? 0.7 : 0.09
+        let glass = min((isDark ? 0.6 : 1.4) * effects.shine, 1), opacity = isGlass ? glass : isDark ? 0.17 : 0.09
         (isWhite ? NSColor.white : .black).withAlphaComponent(opacity).setStroke()
         outline.lineWidth = theme == .glass ? 2 : 1 // half of it is clipped away
         outline.stroke()

@@ -155,8 +155,12 @@ Open them from the menu bar icon → **Settings…**
 | Note Style | Shadow | None, Light, Medium or Strong | Medium |
 | Note Style | Padding | The space around the text: Small, Medium, Large or Extra Large | Medium |
 | Note Style | Word wrap | Continues long lines on the next line. When off, you scroll sideways | On |
-| Note Style | Transparency | How much transparent notes let through: Light, Medium or Strong | Medium |
-| Note Style | Make all notes transparent | Otherwise you choose it for each note in its ⋯ menu | Off |
+| Note Style | See-through paper | From solid to clear, for Mac and Glass. Without blur it stays more solid, so that the text is readable | Halfway |
+| Note Style | Blur what is behind the paper | For Mac and Glass. Turn it off if notes look solid for a moment when you change desktops | On |
+| Note Style | Shine | From matt to shiny, for Glass, Realistic and Slate | Halfway |
+| Note Style | Restore Standard Effects | Puts the three settings above back | |
+| Note Style | Fade all notes that are not in use | Otherwise you choose it for each note in its ⋯ menu | Off |
+| Note Style | How much | How faint faded notes are: Light, Medium, Strong or Extra Strong | Medium |
 | Note Style | Default colour | The colour of new notes: six to choose from, or any other | Yellow |
 | Groups | Name | Up to 12 groups. Deleting one keeps its notes, which are then always shown | Work, Home |
 | Groups | Add Group, Restore Standard Groups | Makes a new group, or brings back Work and Home with the notes that were in them | |
@@ -221,7 +225,7 @@ Open them from the menu bar icon → **Settings…**
 - **Show a note only with one app:** **⋯ → Show Only with App**, and choose one that is running. The note disappears when you
   go to another app.
 - **Lock a note:** **⋯ → Lock Note**. You can still tick its boxes, copy, move and colour it. Click the lock at its top to unlock it.
-- **See through a note:** **⋯ → Transparent**. It is solid while the pointer is over it, while you write in it, while its alarm rings,
+- **Make notes discreet:** **⋯ → Fade When Not in Use**, or all at once in Settings → Note Style. A note is solid while the pointer is over it, while you write in it, while its alarm rings,
   and when macOS is set to reduce transparency.
 - **Keep work and home apart:** give notes a group with **⋯ → Group**, then choose what to show under **Showing** in the menu
   bar menu. **Edit Groups…** opens the settings, where you make your own. Notes without a group are always shown. To let a Focus choose, add the MacNotes filter in System Settings →

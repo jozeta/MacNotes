@@ -1,5 +1,5 @@
 import AppKit
-import MacNotesCore
+@testable import MacNotesCore
 import XCTest
 @testable import MacNotes
 
@@ -113,5 +113,83 @@ final class ThemeLookTests: ExtrasTestCase {
         note.panel.appearance = NSAppearance(named: .aqua)
         note.applyStyle()
         XCTAssertEqual(view.paper.textColor, .black)
+    }
+
+    // MARK: Effects
+
+    private func paper(
+        _ theme: ThemeID, _ effects: PaperEffects = PaperEffects(), color: RGB = .yellow, isDark: Bool = false
+    ) -> NotePaper {
+        NotePaper(theme: theme, color: color, isDark: isDark, effects: effects)
+    }
+
+    func testPaperLooksAsBeforeUntilTheEffectsAreChanged() {
+        XCTAssertEqual(paper(.glass).opacity, 0.5)
+        XCTAssertEqual(paper(.mac).opacity, 0.85)
+        XCTAssertEqual(paper(.page).opacity, 1)
+        XCTAssertFalse(paper(.glass).hasGloss)
+    }
+
+    func testPaperLetsMoreOrLessThrough() {
+        for theme in [ThemeID.mac, .glass] {
+            for blurs in [true, false] {
+                let steps = stride(from: 0, through: 1, by: 0.1).map {
+                    paper(theme, PaperEffects(seeThrough: $0, blurs: blurs)).opacity
+                }
+                XCTAssertEqual(steps[0], 1)
+                for (more, less) in zip(steps, steps.dropFirst()) { XCTAssertGreaterThan(more, less, "\(theme) \(blurs)") }
+            }
+        }
+        XCTAssertEqual(paper(.kraft, PaperEffects(seeThrough: 1)).opacity, 1)
+    }
+
+    /// Nothing evens out what is behind the paper then.
+    func testTextIsReadableWithoutBlurOnAnyWallpaper() {
+        for theme in [ThemeID.mac, .glass] {
+            for color in NoteColors.presets.map(\.rgb) {
+                for isDark in [false, true] {
+                    let paper = paper(theme, PaperEffects(seeThrough: 1, blurs: false), color: color, isDark: isDark)
+                    let text = RGB(hex: paper.textColor == .black ? 0x000000 : 0xFFFFFF)
+                    for behind in [RGB(hex: 0x000000), RGB(hex: 0xFFFFFF)] {
+                        let seen = Theme.mix(paper.paper, paper.opacity, behind)
+                        XCTAssertGreaterThanOrEqual(NoteColors.contrast(text, seen), 4.5, "\(theme) \(color) \(isDark) \(behind)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The blur is drawn by macOS, and comes back late after a change of desktop.
+    func testBlurCanBeTurnedOff() {
+        let view = PaperView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        view.paper = paper(.glass)
+        XCTAssertEqual(view.showsBlur, !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+        view.paper = paper(.glass, PaperEffects(blurs: false))
+        XCTAssertFalse(view.showsBlur)
+    }
+
+    func testShineChangesOnlyPaperThatShines() throws {
+        func picture(_ theme: ThemeID, _ shine: Double) throws -> Data {
+            let image = try XCTUnwrap(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 120, pixelsHigh: 120, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+            paper(theme, PaperEffects(shine: shine)).draw(in: CGRect(x: 0, y: 0, width: 120, height: 120))
+            return try XCTUnwrap(image.tiffRepresentation)
+        }
+        for theme in ThemeID.allCases {
+            let pictures = try Set([0, 0.5, 1].map { try picture(theme, $0) })
+            XCTAssertEqual(pictures.count, theme.shines ? 3 : 1, "\(theme)")
+        }
+    }
+
+    func testAnOpenNoteFollowsTheEffects() throws {
+        preferences.noteStyle.theme = .glass
+        let note = try note("a")
+        preferences.noteStyle.effects.seeThrough = 1
+        controller.changed()
+        XCTAssertEqual(try editor(note).paper.effects.seeThrough, 1)
     }
 }

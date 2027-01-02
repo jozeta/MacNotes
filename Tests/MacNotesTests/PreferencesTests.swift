@@ -37,6 +37,14 @@ final class PreferencesTests: XCTestCase {
         XCTAssertLessThanOrEqual(few, height())
     }
 
+    func testTheStyleSettingsFitOnASmallScreen() {
+        let view = StyleSettings(preferences: Preferences(defaults: defaults()), chooseColor: {})
+        let host = NSHostingController(rootView: view.frame(width: 480).fixedSize(horizontal: false, vertical: true))
+        host.view.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(host.view.fittingSize.height, 400)
+        XCTAssertLessThanOrEqual(host.view.fittingSize.height, 640)
+    }
+
     func testRestoringLabelsKeepsTheirProperties() {
         let defaults = UserDefaults(suiteName: "macnotes-restored-labels")!
         defer { defaults.removePersistentDomain(forName: "macnotes-restored-labels") }
